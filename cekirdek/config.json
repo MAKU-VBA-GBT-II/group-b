@@ -1,0 +1,29 @@
+{
+  "aktif_arac": "claude",
+  "araclar": {
+    "claude": {
+      "aciklama": "Claude Code (resmi ACP adaptörü). Önce `claude` ile giriş yapılmış olmalı.",
+      "komut": "npx",
+      "argumanlar": ["-y", "@agentclientprotocol/claude-agent-acp"]
+    },
+    "codex": {
+      "aciklama": "Codex / ChatGPT (resmi ACP adaptörü). Önce `codex login` yapılmış olmalı.",
+      "komut": "npx",
+      "argumanlar": ["-y", "@agentclientprotocol/codex-acp"]
+    },
+    "vibe": {
+      "aciklama": "Mistral Vibe (mistral-vibe kurulumuyla gelir).",
+      "komut": "vibe-acp",
+      "argumanlar": []
+    },
+    "sahte": {
+      "aciklama": "Test için sahte ACP ajanı; yapay zekâ çağırmaz, komut çalıştırmaz.",
+      "komut": "node",
+      "argumanlar": ["cekirdek/sahte_ajan.mjs"]
+    }
+  },
+  "calisma_dizini": "..",
+  "log_dizini": "../logs",
+  "izin_modu": "sor",
+  "varsayilan_gorev": "data/lojistik_sevkiyat_g3_ornek.csv dosyasındaki satır sayısını bir kabuk komutuyla (ör. wc -l) say, ardından dosyayı okuyup kısa bir Türkçe özet çıkar: kaç sevkiyat var, hangi şehirler geçiyor, taşıma modlarının dağılımı ve durum (zamanında/gecikmeli/iptal) dağılımı. Hiçbir dosyayı değiştirme."
+}
