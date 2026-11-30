@@ -159,6 +159,7 @@ createInterface({ input: alt.stdout }).on("line", (satir) => {
 
 // ---------- ajandan gelen istek/bildirimler ----------
 let satirBasi = true;
+const sonGirdi = new Map();
 function yaz(metin) {
   process.stdout.write(metin);
   satirBasi = metin.endsWith("\n");
@@ -210,13 +211,25 @@ function guncellemeGoster(u) {
       kaydet("arac_izi", { islem: "arac_cagrisi", arac_id: u.toolCallId, baslik: u.title, tur_: u.kind, durum: u.status, girdi: u.rawInput });
       satir(renk.sari(`▶ [araç] ${u.title || u.kind || "araç"}${u.status ? ` (${u.status})` : ""}`));
       break;
-    case "tool_call_update":
+    case "tool_call_update": {
+      // Bazı ajanlar (ör. claude-agent-acp) komutu/girdiyi ilk tool_call'da boş gönderip
+      // sonraki güncellemede doldurur; izde görünmesi için ayrıca kaydediyoruz.
+      const girdi = u.rawInput && Object.keys(u.rawInput).length ? JSON.stringify(u.rawInput) : null;
+      if (girdi && girdi !== sonGirdi.get(u.toolCallId)) {
+        sonGirdi.set(u.toolCallId, girdi);
+        kaydet("arac_izi", { islem: "arac_girdisi", arac_id: u.toolCallId, baslik: u.title, girdi: u.rawInput });
+        const ozet = u.rawInput.command || u.rawInput.file_path || u.rawInput.path;
+        if (ozet) satir(renk.gri(`  │ ${String(ozet).slice(0, 160)}`));
+      }
+      if (u.rawOutput !== undefined)
+        kaydet("arac_izi", { islem: "arac_ciktisi", arac_id: u.toolCallId, cikti: String(typeof u.rawOutput === "string" ? u.rawOutput : JSON.stringify(u.rawOutput)).slice(0, 2000) });
       if (u.status) {
         kaydet("arac_izi", { islem: "arac_durumu", arac_id: u.toolCallId, durum: u.status });
         if (u.status === "completed" || u.status === "failed")
           satir((u.status === "completed" ? renk.yesil : renk.kirmizi)(`  └ [araç] ${u.title || u.toolCallId}: ${u.status}`));
       }
       break;
+    }
     case "plan":
       satir(renk.mavi("[plan]"));
       for (const e of u.entries || []) satir(renk.mavi(`  - [${e.status}] ${e.content}`));

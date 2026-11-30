@@ -25,5 +25,5 @@
   "calisma_dizini": "..",
   "log_dizini": "../logs",
   "izin_modu": "sor",
-  "varsayilan_gorev": "data/lojistik_sevkiyat_g3_ornek.csv dosyasındaki satır sayısını bir kabuk komutuyla (ör. wc -l) say, ardından dosyayı okuyup kısa bir Türkçe özet çıkar: kaç sevkiyat var, hangi şehirler geçiyor, taşıma modlarının dağılımı ve durum (zamanında/gecikmeli/iptal) dağılımı. Hiçbir dosyayı değiştirme."
+  "varsayilan_gorev": "data/lojistik_sevkiyat_g3_ornek.csv dosyasındaki satır sayısını bir kabuk komutuyla (ör. wc -l) say, ardından dosyayı okuyup kısa bir Türkçe özet çıkar: kaç sevkiyat var, hangi şehirler geçiyor, taşıma modlarının dağılımı ve durum (zamanında/gecikmeli/iptal) dağılımı. Özeti runs/cekirdek-test-ozeti.md dosyasına yaz; bunun dışında hiçbir dosyayı değiştirme."
 }
