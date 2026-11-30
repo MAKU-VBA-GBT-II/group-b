@@ -43,6 +43,7 @@ Girdi kapanırsa (ör. stdin yoksa) istek **reddedilir**. Ctrl+C ile `session/ca
 | `calisma_dizini` | Ajanın çalışacağı dizin (config dosyasına göre göreli, varsayılan repo kökü) |
 | `log_dizini` | Oturum kayıtlarının yazılacağı dizin |
 | `izin_modu` | `sor` (varsayılan), `evet` (hepsine bir kez izin), `hayir` (hepsini reddet) |
+| `oturum_modu` | `session/new` sonrası `session/set_mode` ile seçilecek ajan modu. Claude için `default` (Manual) her değişiklikten önce izin sordurur. Kullanıcının kendi ayarı `auto` olsa bile izinler Çekirdek'e gelir. Boş bırakılırsa ajanın kendi modu kullanılır |
 | `varsayilan_gorev` | Görev metni verilmezse kullanılan test görevi |
 
 Tanımlı araçlar: `claude` (`@agentclientprotocol/claude-agent-acp`), `codex` (`@agentclientprotocol/codex-acp`),

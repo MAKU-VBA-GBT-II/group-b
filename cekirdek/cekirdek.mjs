@@ -313,6 +313,21 @@ try {
   kaydet("oturum", { session_id: oturumId });
   satir(renk.mavi(`[çekirdek] session/new tamam: ${oturumId}`));
 
+  // İzinlerin her zaman Çekirdek'e sorulması için ajanın modunu ayardan seçiyoruz.
+  // (ör. Claude, kullanıcının kendi ayarına göre "auto" modda açılıp izin sormadan çalışabilir.)
+  const modlar = oturum.modes?.availableModes || [];
+  const istenenMod = ayar.oturum_modu;
+  if (istenenMod && oturum.modes?.currentModeId !== istenenMod) {
+    if (modlar.some((m) => m.id === istenenMod)) {
+      await istek("session/set_mode", { sessionId: oturumId, modeId: istenenMod });
+      kaydet("mod", { onceki: oturum.modes.currentModeId, yeni: istenenMod });
+      satir(renk.mavi(`[çekirdek] ajan modu: ${oturum.modes.currentModeId} -> ${istenenMod}`));
+    } else {
+      satir(renk.sari(`[çekirdek] uyarı: ajan "${istenenMod}" modunu desteklemiyor (mevcut: ${modlar.map((m) => m.id).join(", ") || "yok"})`));
+      kaydet("uyari", { mesaj: `oturum_modu desteklenmiyor: ${istenenMod}` });
+    }
+  }
+
   satir(renk.mavi(`[çekirdek] session/prompt gönderiliyor:\n  "${gorev}"\n`));
   const sonuc = await istek("session/prompt", { sessionId: oturumId, prompt: [{ type: "text", text: gorev }] });
   satir(renk.mavi(`\n[çekirdek] görev bitti, stopReason: ${sonuc.stopReason}`));
