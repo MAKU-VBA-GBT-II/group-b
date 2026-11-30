@@ -3,8 +3,8 @@
 _Oluşturma: 2026-12-01 · Veri sentetiktir (simülasyon ürünü)._
 
 ## Satır sayısı
-- `wc -l` çıktısı: **141** satır (1 başlık + 140 veri satırı; dosya CRLF satır sonlu, son satır `\r\n` ile bitiyor).
-- **Sevkiyat sayısı: 140** (`SVK-G3-0001` … , 2026-11-20 – 2026-11-26 arası, her gün 20 sevkiyat).
+- `wc -l` çıktısı: **141** satır (1 başlık + 140 veri satırı; dosya LF satır sonlu, son satır yeni satırla bitiyor).
+- **Sevkiyat sayısı: 140** (`SVK-G3-0001` … `SVK-G3-0140`, 2026-11-20 – 2026-11-26 arası, her gün 20 sevkiyat).
 
 ## Şehirler (8 şehir)
 Adana, Ankara, Antalya, Bursa, Gaziantep, İstanbul, İzmir, Trabzon.
