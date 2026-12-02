@@ -23,7 +23,7 @@ node cekirdek/cekirdek.mjs --arac claude "Ajan 2 (risk analizi) olarak calis: sk
 - **İzinler:** Ajan, 3 SKILL.md dosyasını (alma, işleme, teslim) okudu, ardından komut çalıştırmak için **4 kez izin istedi**; her biri terminalden elle `e` ile verildi (`izin_karari` kayıtları: `secenek: allow-once`, `kaynak: kullanici_terminal`, 21:58:25Z – 21:59:11Z).
 - **Sonuç (ajanın kendi özeti):** 6/6 test OK; 140 sevkiyat (134 aktif, 6 iptal), ortalama risk 13.13; yüksek riskli **SVK-G3-0093** (Trabzon → Adana, puan 70, +16 saat; KGM Ilgar Geçidi kapalı, Pozantı Kavşağı tek şerit). Red testi çıkış kodu `2`, `ERR_STALE_DATA`, sorunlu alan `uretim_zamani` → [`runs/ajan2_red_acp.json`](https://github.com/MAKU-VBA-GBT-II/group-b/blob/feature/ajan2-kanit/runs/ajan2_red_acp.json).
 - **Not:** İlk komut denemesi kullanıcının yerel Claude Code kancası (`Fact-Forcing Gate`) tarafından bir kez engellendi (kayıtta `failed`), ajan komutu yeniden denedi ve izin istedi. Kayıttaki Claude hesap e-postası gizlilik için `[e-posta gizlendi]` ile değiştirildi; başka değişiklik yapılmadı.
-- **Ajanın gözlemi (açık iş):** Red zarfında `referans_mesaj_id` `"BILINMIYOR"` çıkıyor; bayatlık denetimi Ajan 1 `mesaj_id`'sini okumadan önce hata veriyor.
+- **Ajanın gözlemi (düzeltildi):** Bu oturumdaki red zarfında `referans_mesaj_id` `"BILINMIYOR"` çıktı. Kök neden: `main()` `red_zarfi_olustur()`'u Ajan 1 `mesaj_id`'si olmadan çağırıyordu. Düzeltmeden sonra `al_ve_dogrula` geri gönderimde hataya Ajan 1 `mesaj_id`'sini ekliyor (ör. `MSG-G3-20261126-001`); JSON okunamıyorsa `"BILINMIYOR"` kalıyor. Testler: `test_red_zarfi_ajan1_mesaj_idsini_tasir`, `test_okunamayan_json_red_zarfi_bilinmiyor`. `runs/ajan2_red_acp.json` ACP oturumunun özgün çıktısı olarak değiştirilmeden bırakıldı.
 
 ---
 

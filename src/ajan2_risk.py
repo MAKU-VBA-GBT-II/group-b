@@ -62,8 +62,11 @@ class GeriGonderimHatasi(ValueError):
         self.gerekce = gerekce
         self.sorunlu_alanlar = sorunlu_alanlar or []
         self.hata_kodu = hata_kodu
+        # Reddedilen Ajan 1 paketinin mesaj_id'si; al_ve_dogrula doldurur.
+        self.referans_mesaj_id = None
 
-    def red_zarfi_olustur(self, referans_mesaj_id="BILINMIYOR", hedef_ajan="Ajan_1_WebToplayici"):
+    def red_zarfi_olustur(self, referans_mesaj_id=None, hedef_ajan="Ajan_1_WebToplayici"):
+        referans_mesaj_id = referans_mesaj_id or self.referans_mesaj_id or "BILINMIYOR"
         zaman_damgasi = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
         tarih_kisa = zaman_damgasi[:10].replace("-", "")
         return {
@@ -112,11 +115,32 @@ def _risk_seviyesi_belirle(puan):
     return "dusuk"
 
 
+def _ajan1_mesaj_id_oku(ajan1_yolu):
+    """Red zarfı için Ajan 1 paketinin mesaj_id'sini okur; okunamazsa None döner."""
+    try:
+        with open(ajan1_yolu, "r", encoding="utf-8-sig") as f:
+            paket = json.load(f)
+    except (OSError, ValueError):
+        return None
+    mesaj_id = paket.get("mesaj_id") if isinstance(paket, dict) else None
+    return mesaj_id if isinstance(mesaj_id, str) and mesaj_id.strip() else None
+
+
 def al_ve_dogrula(ajan1_yolu, sevkiyat_yolu, referans_tarih=None, max_yas_gun=3):
     """
     Alma Skill'i: Ajan 1 JSON paketini ve şirket sevkiyat CSV dosyasını okur,
     şema, tazelik, birim ve kaynak URL zorunluluklarını doğrular.
+    Geri gönderimde hata, red zarfı için Ajan 1 mesaj_id'sini taşır.
     """
+    try:
+        return _al_ve_dogrula(ajan1_yolu, sevkiyat_yolu, referans_tarih, max_yas_gun)
+    except GeriGonderimHatasi as hata:
+        if not hata.referans_mesaj_id:
+            hata.referans_mesaj_id = _ajan1_mesaj_id_oku(ajan1_yolu)
+        raise
+
+
+def _al_ve_dogrula(ajan1_yolu, sevkiyat_yolu, referans_tarih, max_yas_gun):
     if not os.path.exists(ajan1_yolu):
         raise GeriGonderimHatasi(f"Ajan 1 mesaj dosyası bulunamadı: {ajan1_yolu}")
     if not os.path.exists(sevkiyat_yolu):
