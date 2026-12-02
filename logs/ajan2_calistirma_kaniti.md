@@ -6,7 +6,24 @@
 **İlgili Görev / Issue:** [Issue #76: [Ajan 2] İnşa Haftası 1](https://github.com/MAKU-VBA-GBT-II/group-b/issues/76)  
 **İlgili PR:** [PR #81: docs(ajan2): Duyuru 11 ACP oturum kaydi ve calistirma kaniti](https://github.com/MAKU-VBA-GBT-II/group-b/pull/81)  
 **Sözleşme:** [docs/mesaj-bicimi.md](https://github.com/MAKU-VBA-GBT-II/group-b/blob/main/docs/mesaj-bicimi.md)  
-**Orijinal Oturum Kaydı (Transcript Export):** [`logs/oturum-antigravity-ajan2.jsonl`](https://github.com/MAKU-VBA-GBT-II/group-b/blob/feature/ajan2-kanit/logs/oturum-antigravity-ajan2.jsonl)
+**Çekirdek ACP Oturum Kaydı (Claude, elle izin):** [`logs/oturum-2026-12-02T21-52-20-058Z-claude.jsonl`](https://github.com/MAKU-VBA-GBT-II/group-b/blob/feature/ajan2-kanit/logs/oturum-2026-12-02T21-52-20-058Z-claude.jsonl)  
+**Antigravity Oturum Kaydı (Transcript Export):** [`logs/oturum-antigravity-ajan2.jsonl`](https://github.com/MAKU-VBA-GBT-II/group-b/blob/feature/ajan2-kanit/logs/oturum-antigravity-ajan2.jsonl)
+
+---
+
+## 0. Çekirdek Üzerinden Gerçek ACP Çalıştırması (2026-12-02)
+
+İnceleme önerisi doğrultusunda Ajan 2, grubun Çekirdek istemcisiyle (`cekirdek/cekirdek.mjs`, Zed ACP) **gerçek Claude ajanıyla** çalıştırıldı:
+
+```text
+node cekirdek/cekirdek.mjs --arac claude "Ajan 2 (risk analizi) olarak calis: skills/ajan2-alma, skills/ajan2-isleme ve skills/ajan2-teslim SKILL.md dosyalarini oku. Sonra ... python -m unittest tests/test_ajan2.py -v ... python src/ajan2_risk.py --referans-tarih 2026-11-28 ... red testi icin --referans-tarih 2026-12-05 --cikti-red-json runs/ajan2_red_acp.json ..."
+```
+
+- **Oturum:** `initialize` (protokol v1, `@agentclientprotocol/claude-agent-acp` 0.114.0) → `session/new` → mod `auto -> default` (Manual) → `session/prompt`; bitiş `stopReason: end_turn`, çıkış kodu `0`.
+- **İzinler:** Ajan, 3 SKILL.md dosyasını (alma, işleme, teslim) okudu, ardından komut çalıştırmak için **4 kez izin istedi**; her biri terminalden elle `e` ile verildi (`izin_karari` kayıtları: `secenek: allow-once`, `kaynak: kullanici_terminal`, 21:58:25Z – 21:59:11Z).
+- **Sonuç (ajanın kendi özeti):** 6/6 test OK; 140 sevkiyat (134 aktif, 6 iptal), ortalama risk 13.13; yüksek riskli **SVK-G3-0093** (Trabzon → Adana, puan 70, +16 saat; KGM Ilgar Geçidi kapalı, Pozantı Kavşağı tek şerit). Red testi çıkış kodu `2`, `ERR_STALE_DATA`, sorunlu alan `uretim_zamani` → [`runs/ajan2_red_acp.json`](https://github.com/MAKU-VBA-GBT-II/group-b/blob/feature/ajan2-kanit/runs/ajan2_red_acp.json).
+- **Not:** İlk komut denemesi kullanıcının yerel Claude Code kancası (`Fact-Forcing Gate`) tarafından bir kez engellendi (kayıtta `failed`), ajan komutu yeniden denedi ve izin istedi. Kayıttaki Claude hesap e-postası gizlilik için `[e-posta gizlendi]` ile değiştirildi; başka değişiklik yapılmadı.
+- **Ajanın gözlemi (açık iş):** Red zarfında `referans_mesaj_id` `"BILINMIYOR"` çıkıyor; bayatlık denetimi Ajan 1 `mesaj_id`'sini okumadan önce hata veriyor.
 
 ---
 
