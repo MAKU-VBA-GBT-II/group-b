@@ -17,13 +17,21 @@ Bu dosya, Ajan 1'in kullandığı kaynakları, erişim tarihlerini ve kontrol so
 ## 2. KGM Günlük Yol Durumu Bülteni
 - URL: https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx
 - Erişim tarihi: 2026-12-02
-- Bülten tarihi: 1.12.2026 (güncelleme 07:55)
-- Alınan kayıtlar: "Kar ve Tipi Nedeniyle Kapalı Yollar" tablosundaki 12 kayıt (durum: kapali), bülten maddelerinden 2 kapalı kayıt (İzmir Çevre yolu Bornova bağlantı kolu gece kapanışı; Antalya-Alanya Alanya Tünelleri istikameti). Diğer bülten maddeleri (şerit işaretlemesi, kontrollü geçiş, dikkat uyarıları) pakete alınmadı, çünkü kapalı ya da tek şerit değiller.
-- Tabloda "1-34 toplam 34" yazıyor, bu not dosyasında 12 kapalı yol kaydı kullanılıyor. Tamamı için sayfanın alt kısmını yeniden kontrol etmek gerekebilir.
-- Kış programı kodları (D: daimi açık, I: imkan bulundukça açık, PD: program dışı) kayıt bazında notlara eklenmedi; durum alanı kapali olarak yazıldı.
+- Bülten tarihi: 2.12.2026 (tablo güncelleme: `2.12.2026 21:05:00`)
+- Alınan kayıtlar:
+  - **"Kar ve Tipi Nedeniyle Kapalı Yollar" tablosu:** Sayfadaki tabloda sayfalama yoktur; `SIRA NO 1–21` arası **21 kayıt** doğrudan listelenmektedir ve tamamı (`durum: kapali`) pakete alınmıştır. (Notun önceki sürümünde geçen `"1-34 toplam 34"` ifadesi, `yol.kgm.gov.tr/kapaliyollar` harita/liste görünümündeki veya önceki günkü toplam kapalı yol sayısından kalmaydı ve ilk koşumda yalnızca 12 kayıt kopyalanmıştı; 2 Aralık 21:05 canlı kontrolünde bülten sayfasındaki tablonun tamamı olan 21 kaydın hepsi eksiksiz eklendi.)
+  - **"Yol Durum Bülteni" metin maddeleri (9 madde):** Yalnızca `kapali` veya `tek_serit` olan 7 madde pakete alındı:
+    - `kapali` (5): Aydın-Denizli otoyolu (Aydın istikameti kapalı), Ermenek-Mut yolu (03.12.2026 10:00–17:00 planlı patlatma kapanışı), Selçuk-Kuşadası yolu (heyelan, Kuşadası yönü kapalı), Tosya-İskilip yolu (köprü yapımı, trafiğe kapalı), Yedisu-Erzincan İl Sınırı yolu (köprü bakım onarımı, Erzincan istikameti kapalı).
+    - `tek_serit` (2): Adana-Şanlıurfa otoyolu (2 şerit kapalı, sol şeritten kontrollü), İyidere-Rize-Pazar yolu (bölünmüş yolun her iki yönü tek şeritten kontrollü).
+    - Alınmayan 2 madde: Kınalı-Malkara yolu (alt geçit ayak imalatı / trafik işaretlerine dikkat uyarısı) ve Nurdağı-Gaziantep yolu (yol yapım çalışması / kontrollü geçiş); kapalı veya tek şerit daralması belirtilmediği için kapsam dışı bırakıldı.
+- Kış programı kodları (D: daimi açık, I: imkan bulundukça açık, PD: program dışı) sözleşmedeki `kgm_yol_durumu` şemasında ayrı alan olmadığı için pakette `durum: kapali` olarak işlendi.
 - robots.txt kontrol edildi: evet. https://www.kgm.gov.tr/robots.txt sayfası bulunamadı (404), dolayısıyla robots.txt ile tanımlı bir tarama engeli yok.
-- Kullanım koşulları kontrol edildi: Sayfa alt kısmındaki "Site Kullanım Şartları" bağlantısı: https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/Root/SiteKullanimSartlari.aspx. Bulunan ek belgeler: Bilgi Güvenliği Politikası (kurumsal) ve Kişisel Verilerin İşlenmesine İlişkin Aydınlatma Metni. Toplanan veriler kişisel veri içermez.
-- Tarayıcı gerekti mi: hayır, bülten sayfası HTML olarak açılıp kayıtlar kopyalandı.
+- Kullanım koşulları kontrol edildi: evet. https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/Root/SiteKullanimSartlari.aspx sayfasının tam metni okundu. Özet sonuçlar:
+  - **Madde 1 (Telif ve Kullanım):** Sitedeki tüm içerik KGM'ye aittir (`© Tüm hakları saklıdır`). **Kaynak gösterilmek kaydıyla eğitim, araştırma ve bilgilendirme amacıyla kullanılabilir; ticari amaçla kullanılamaz; değiştirilemez, çoğaltılamaz, dağıtılamaz veya başka bir platformda yayımlanamaz.**
+  - **Madde 7 (Güvenlik / Erişim):** Otomatik erişim (`bot`/`scraping`) kelimesi açıkça geçmemekle birlikte, sistem güvenliğini tehdit eden, çalışmasını engelleyen, veri bütünlüğünü bozan veya yetkisiz erişim girişiminde bulunan faaliyetler yasaklanmıştır.
+  - **Madde 4 & 8 (Sorumluluk ve KVKK):** Bilgiler bilgilendirme amaçlıdır; ziyaret sırasında teknik erişim logları (IP, erişim zamanı, ziyaret edilen sayfalar) 6698 sayılı KVKK kapsamında tutulabilir, kişisel veri toplanmaz.
+  - **Değerlendirme:** Çalışma ticari amaç taşımayan ders/eğitim projesi olduğu için Madde 1 kapsamında kaynak (`kaynak: KGM`, `kaynak_url`) gösterilerek özet yol durumu kayıtları kullanılmaktadır; ham sayfa veya doküman çoğaltılıp yayımlanmamaktadır.
+- Tarayıcı gerekti mi: evet (güncel 2.12.2026 21:05 tablosu ve Site Kullanım Şartları sayfası tarayıcıda okundu).
 - Kişisel veri: toplanmadı.
 
 ## 3. Akaryakıt fiyatı (Petrol Ofisi)

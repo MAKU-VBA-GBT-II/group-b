@@ -14,7 +14,7 @@ MGM uyarı haritasını headless tarayıcıda açıp il renklerini okumak. Yorum
 
 ## Adımlar
 1. Kaynağın robots.txt ve kullanım koşullarının notta "evet" olarak işaretli olduğunu kontrol et.
-2. `python src/ajan1_alma.py` çalıştır. Script 26 ve 27 Kasım haritalarını açar, istekler arasında 3 saniye bekler.
+2. `python src/ajan1_alma.py` çalıştır. Script MGM'nin bugün (`Gun=1`) ve yarın (`Gun=2`) haritalarını açar, istekler arasında 3 saniye bekler.
 3. Çıktıdaki `data/ajan1_mgm_ekran.png` görüntüsüne bak. Harita yüklenmiş mi?
 4. `data/ajan1_ham.json` dosyasında renk kayıtları dolu mu kontrol et.
 
@@ -29,5 +29,5 @@ MGM uyarı haritasını headless tarayıcıda açıp il renklerini okumak. Yorum
 - Çalıştırır: src/ajan1_alma.py
 
 ## Nasıl çalıştırılır
-Ajana (Claude Code): "ajan1-alma skill'ini kullanarak MGM haritasından veriyi çek ve data/ajan1_ham.json'a yaz."
+Ajana: "ajan1-alma skill'ini kullanarak MGM haritasından veriyi çek ve data/ajan1_ham.json'a yaz."
 Elle: `python src/ajan1_alma.py`

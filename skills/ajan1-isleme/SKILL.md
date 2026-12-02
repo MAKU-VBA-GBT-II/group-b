@@ -7,10 +7,10 @@ description: Ajan 1'in ham verisini (data/ajan1_ham.json) Ortak Mesaj Biçimi'ne
 
 ## Girdiler
 - data/ajan1_ham.json (ajan1-alma çıktısı)
-- Biçim: docs/mesaj-bicimi.md (Ajan 1 → Ajan 2 bölümü). Bu dosya main'de yoksa #73'teki sözleşme kullanılır.
+- Biçim: docs/mesaj-bicimi.md (Ajan 1 → Ajan 2 bölümü).
 
 ## Çıktılar
-- Onay paketi: data/ajan1_gercek_ciktisi.json (durum: onay)
+- Onay paketi: data/ajan1_gercek_ciktisi_2aralik.json (durum: onay; önceki koşum: data/ajan1_gercek_ciktisi.json)
 - Red zarfı (gerekirse): data/ajan1_red.json (durum: red)
 
 ## Dönüşüm kuralları

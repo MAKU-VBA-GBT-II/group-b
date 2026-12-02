@@ -7,8 +7,8 @@ description: Ajan 1'in onay paketini doğrular, teslim kaydını logs/ klasörü
 
 ## Adımlar
 1. Paketi doğrula:
-   `python -c "import json;d=json.load(open('data/ajan1_gercek_ciktisi.json',encoding='utf-8'));print(d['durum'], d['mesaj_id'], len(d['veri']['akaryakit_fiyatlari']))"`
-   Çıktı `onay MSG-G3-... 8` olmalı.
+   `python -c "import json;d=json.load(open('data/ajan1_gercek_ciktisi_2aralik.json',encoding='utf-8'));print(d['durum'], d['mesaj_id'], d['uretim_zamani'], len(d['veri']['mgm_uyarilari']), len(d['veri']['kgm_yol_durumu']), len(d['veri']['akaryakit_fiyatlari']))"`
+   Çıktıda `durum` değeri `onay` olmalı; `mgm_uyarilari`, `kgm_yol_durumu` ve `akaryakit_fiyatlari` (`8`) sayıları paketle tutarlı olmalı.
 2. docs/kaynak-notlari-ajan1.md içindeki kontrol işaretleri gerçekten yapılanlarla aynı mı bak.
 3. logs/ajan1-oturum.md dosyasının var olduğunu ve ACP çalıştırma kaydını içerdiğini kontrol et.
 4. Kontrol listesini (#75) PR açıklamasına işle.
