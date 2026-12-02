@@ -17,6 +17,9 @@ Ajan, görev aldığında ilgili `SKILL.md` dosyasını okuyup talimatları izle
 | dq-analiz | `skills/dq-analiz/SKILL.md` | DQ — Ece Naz Aktürk | Sevkiyat verisinden 5 metrik, gözlem ve eylem önerisi çıkarır | Görev #49 için bu skill'i oku; `docs/analiz-g2.md` hazırla |
 | dq-test | `skills/dq-test/SKILL.md` | DQ — Ece Naz Aktürk | G2 test senaryolarını tanımlar ve PR doğrulamasını yürütür | Görev #50 için bu skill'i oku; `tests/test-cases.md` hazırla |
 | pm-rapor | `skills/pm-rapor/SKILL.md` | PM — Sude Çukurtaş | Haftalık raporu commit/Issue geçmişinden hazırlar | Ajana: "pm-rapor skill'ini oku" |
+| ajan1-alma | `skills/ajan1-alma/SKILL.md` | Ajan 1 — Sema Coşkun | MGM uyarı haritasını headless tarayıcıda (Playwright) açıp il renklerini okur, ham veriyi üretir | `python src/ajan1_alma.py` |
+| ajan1-isleme | `skills/ajan1-isleme/SKILL.md` | Ajan 1 — Sema Coşkun | Ham veriyi Ortak Mesaj Biçimi'ne çevirir, zorunlu alanları ekler, kural ihlalinde red zarfı üretir | Ajana: "ajan1-isleme skill'ini kullan" |
+| ajan1-teslim | `skills/ajan1-teslim/SKILL.md` | Ajan 1 — Sema Coşkun | Onay paketini doğrular, teslim kaydını ve kontrol listesini hazırlar | Ajana: "ajan1-teslim skill'ini kullan" |
 
 ## Devir teslim zinciri (Görev 2)
 DQ şema/sözlük → BE veri simülasyonu (ve paralel FE taslak) → DQ BE PR inceleme/onay → DQ analiz & FE nihai görseller → DQ test & PM rapor.
