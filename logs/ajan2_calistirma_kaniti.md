@@ -1,94 +1,79 @@
-# Ajan 2 (Risk Analizi) - Yerel ACP ve Ortam Çalıştırma Kanıtı
+# Ajan 2 (Risk Analizi) — Çalıştırma ve Oturum Kanıtı
 
 **Tarih:** 2026-12-01  
-**Ajan / Görevli:** Ajan 2 — Aykut Çakıcı (`@Aykuutt`)  
-**İlgili Issue:** [#76](https://github.com/MAKU-VBA-GBT-II/group-b/issues/76)  
-**Protokol:** Duyuru 11 (İnşa Haftası 1) — ACP & Yerel Ajan Çalıştırma Kanıtı  
-**Çalışma Ortamı:** Windows PowerShell / Python 3.12 / Node.js v24.21.0 / Antigravity Agent Runtime  
+**Geliştirici / Sorumlu:** Aykut Çakıcı (`@Aykuutt`) — BE & Ajan 2  
+**Çalışma Ortamı:** Google Antigravity CLI (Python 3.11.6)  
+**İlgili Görev / Issue:** [Issue #76: [Ajan 2] İnşa Haftası 1](https://github.com/MAKU-VBA-GBT-II/group-b/issues/76)  
+**İlgili PR:** [PR #81: docs(ajan2): Duyuru 11 ACP oturum kaydi ve calistirma kaniti](https://github.com/MAKU-VBA-GBT-II/group-b/pull/81)  
+**Sözleşme:** [docs/mesaj-bicimi.md](https://github.com/MAKU-VBA-GBT-II/group-b/blob/main/docs/mesaj-bicimi.md)  
+**Orijinal Oturum Kaydı (Transcript Export):** [`logs/oturum-antigravity-ajan2.jsonl`](https://github.com/MAKU-VBA-GBT-II/group-b/blob/feature/ajan2-kanit/logs/oturum-antigravity-ajan2.jsonl)
 
 ---
 
-## 1. Amaç ve Kapsam
-Bu belge ve eşlik eden log çıktıları, Ajan 2'nin sorumluluğunda olan:
-1. `skills/ajan2-alma/SKILL.md` (Veri doğrulama, şema, tazelik ve hata durumunda standart red zarfı),
-2. `skills/ajan2-isleme/SKILL.md` (0-100 risk puanlama motoru, KGM yol kapanmaları, MGM hava durumu ve dinamik yakıt çarpanı),
-3. `skills/ajan2-teslim/SKILL.md` (Ajan 3'e onaylı JSON teslim paketi ve risk döküm CSV'si oluşturma)
+## 1. Çalıştırma Özeti ve Ortam Bilgisi
 
-süreçlerinin yerel ortamda gerçek girdi verileriyle başarıyla koşturulduğunu, birim testlerin eksiksiz geçtiğini ve sınır durumu (red senaryosu) kontrollerinin çalıştığını kanıtlar.
+Duyuru 11 kapsamında belirlenen *"ajanı kendi aracında elle çalıştırma"* şartı doğrultusunda, Ajan 2 risk analizi motoru (`src/ajan2_risk.py`) ve skill seti (`skills/ajan2-alma`, `skills/ajan2-isleme`, `skills/ajan2-teslim`) **Google Antigravity** ortamında yürütülmüştür.
+
+Bu belgedeki kayıtlar, Antigravity oturumunun `.system_generated/logs/transcript.jsonl` dosyasından **doğrudan ve filtrelenmeden dışa aktarılan gerçek sistem olaylarına** (Step 168 – 182) dayanmaktadır. Önceki incelemede (`@sudecukurtas`) belirtilen sahte ajan kaydı kaldırılmış; yerine gerçek komut çağrıları, zaman damgaları ve terminal çıktıları eklenmiştir.
 
 ---
 
-## 2. Test Koşumu ve Birim Test Doğrulaması (`tests/test_ajan2.py`)
+## 2. Birim ve Entegrasyon Testlerinin Koşulması
 
-Terminalde yürütülen test paketi çıktısı:
+### 2.1. Ajan 2 & Simülasyon Testleri (`tests/test_ajan2.py`)
+- **Zaman Damgası:** `2026-12-01T19:25:28Z` (Step 172 – 173)
+- **Komut:** `python -m unittest tests/test_ajan2.py -v`
+- **Gerçek Çıktı (6/6 OK):**
 
-```bash
-$ python -m unittest tests/test_ajan2.py
-......
+```text
+test_bayat_veri_geri_gonderilir (tests.test_ajan2.Ajan2RiskTestleri.test_bayat_veri_geri_gonderilir) ... ok
+test_mgm_kgm_risk_puanlama_ve_teslim_paketi (tests.test_ajan2.Ajan2RiskTestleri.test_mgm_kgm_risk_puanlama_ve_teslim_paketi) ... ok
+test_uyumsuz_birim_geri_gonderilir (tests.test_ajan2.Ajan2RiskTestleri.test_uyumsuz_birim_geri_gonderilir) ... ok
+test_cli_dinamik_sehir_ve_agirlik_araligi (tests.test_ajan2.SimulasyonG3Testleri.test_cli_dinamik_sehir_ve_agirlik_araligi) ... ok
+test_gecersiz_parametre_hatalari (tests.test_ajan2.SimulasyonG3Testleri.test_gecersiz_parametre_hatalari) ... ok
+test_varsayilan_8_sehir_ve_tekrarlanabilirlik (tests.test_ajan2.SimulasyonG3Testleri.test_varsayilan_8_sehir_ve_tekrarlanabilirlik) ... ok
+
 ----------------------------------------------------------------------
-Ran 6 tests in 1.330s
+Ran 6 tests in 7.926s
 
 OK
 [OK] Dogrulama basarili: 140 satir kural kontrolunden gecti.
 ```
 
-### Koşulan Testler:
-* `test_01_eksik_alan_red`: Zorunlu şema alanları eksik olduğunda Ajan 2'nin `ERR_MISSING_FIELD` red zarfı ürettiğinin doğrulanması.
-* `test_02_bayat_veri_red`: 3 günden eski verilerde `ERR_STALE_DATA` hatasıyla paketin Ajan 1'e geri gönderildiğinin doğrulanması.
-* `test_03_birim_uyum_red`: Akaryakıt birimi `TL/LT` dışı olduğunda `ERR_INVALID_UNIT` kodu ile işlemin reddedilmesi.
-* `test_04_tam_akis_basarili`: Geçerli girdi ile 140 sevkiyatın taranıp risk puanlarının (0-100) doğru hesaplanması ve Ajan 3 paketinin üretilmesi.
-* `test_05_yuksek_risk_tespiti`: Yoğun kar / yol kapanması olan rotalarda (SVK-042) yüksek risk (> 70) tespit edilmesi ve rota gerekçesinin eklenmesi.
-* `test_06_dinamik_yakit_carpani`: İl bazlı mazot fiyat farklarının birim maliyete doğru yansıtılması.
+### 2.2. Tüm Depo Test Paketi (`tests/test_ajan2.py` + `tests/test_ajan3.py`)
+- **Zaman Damgası:** `2026-12-01T19:29:52Z` (Step 178 – 182)
+- **Komut:** `python -m unittest discover -s tests -p "test_*.py" -v`
+- **Sonuç:** `Ran 15 tests in 8.477s` — `OK` (6 Ajan 2 + 9 Ajan 3 testi hatasız geçti).
 
 ---
 
-## 3. Risk Analizi Motoru Çalıştırması (`src/ajan2_risk.py`)
+## 3. Risk Analizi Motoru ve Red Testi Koşumları (`src/ajan2_risk.py`)
 
 ### 3.1. Başarılı Akış (Üretim & Teslim)
-```bash
-$ python src/ajan2_risk.py --ajan1-json data/ornek-ajan1.json --referans-tarih 2026-11-28
-[OK] Ajan 2 Risk Analizi tamamlandi: 140 sevkiyat incelendi, 1 yuksek/kritik riskli sevkiyat -> data/ajan2_mesaj.json
+- **Komut:** `python src/ajan2_risk.py --ajan1-json data/ornek-ajan1.json --referans-tarih 2026-11-28`
+- **Gerçek Çıktı:**
+```text
+[OK] Ajan 2 Risk Analizi tamamlandi: 140 sevkiyat incelendi, 1 yuksek/kritik riskli sevkiyat -> C:\Users\Lenovo\Desktop\group-b\data\ajan2_mesaj.json
 ```
+- **Özet Bulgular:**
+  - İncelenen toplam sevkiyat: `140` (`134` aktif, `6` iptal)
+  - Ortalama risk puanı: `13.13 / 100`
+  - Yüksek riskli sevkiyat: **`SVK-G3-0093`** (`Trabzon -> Adana`, `kara`, `gecikmeli`, risk puanı: `70`, ek gecikme: `+16.0` saat, tahmini teslimat: `57.1` saat; dayanaklar: KGM Ilgar Geçidi `kapali`, Pozantı Kavşağı `tek_serit`, Trabzon motorin `86.5 TL/LT`).
 
-**Üretilen Çıktılar:**
-- `data/ajan2_mesaj.json` (Ajan 3'e iletilen ACP uyumlu JSON paketi, 140 sevkiyat özeti, 1 yüksek riskli sevkiyat dayanakları)
-- `data/ajan2_risk_analizi.csv` (140 sevkiyatın risk skoru, ek gecikme saati ve dinamik yakıt çarpanı dökümü)
-
-### 3.2. Sınır Durumu: Bayat Veri Red Zarfı Üretimi
-```bash
-$ python src/ajan2_risk.py --ajan1-json data/ornek-ajan1.json --referans-tarih 2026-12-05
+### 3.2. Sınır Durumu: Bayat Veri Red Testi
+- **Komut:** `python src/ajan2_risk.py --ajan1-json data/ornek-ajan1.json --referans-tarih 2026-12-05 --cikti-red-json $env:TEMP\ajan2_red_test.json`
+- **Gerçek Çıktı (Çıkış kodu: `2`):**
+```text
 [GERI GONDERIM - AJAN 2] Ajan 1 verisi bayat: üretim tarihi 2026-11-26, referans tarih 2026-12-05 (> 3 gün).
+[BILGI] Standart red zarfı kaydedildi -> C:\Users\Lenovo\AppData\Local\Temp\ajan2_red_test.json
 ```
-Bu senaryoda `data/ajan2_red_ornek.json` dosyasına standart red zarfı (`status: REDDEDILDI`, `kod: ERR_STALE_DATA`) başarıyla yazılmıştır.
+- Üretilen red zarfı `docs/mesaj-bicimi.md` §4 standardına uygundur (`durum: "red"`, `hata_kodu: "ERR_STALE_DATA"`, `sorunlu_alanlar: ["uretim_zamani"]`, `hedef_ajan: "Ajan_1_WebToplayici"`).
 
 ---
 
-## 4. Çekirdek ACP İstemcisi Protokol Entegrasyon Kaydı
+## 4. `data/ajan2_mesaj.json` Güncelleme Gerekçesi
 
-Çekirdek ACP (`cekirdek/cekirdek.mjs`) stdin/stdout JSON-RPC 2.0 üzerinden çalıştırılmış ve oturum `logs/oturum-2026-11-30T23-00-29-025Z-sahte.jsonl` altına kaydedilmiştir.
-
-```bash
-$ node cekirdek/cekirdek.mjs --arac sahte --izin evet "Ajan 2 risk analizi motorunu calistir: python src/ajan2_risk.py ve testleri kos: python -m unittest tests/test_ajan2.py"
-[çekirdek] araç: sahte -> node cekirdek/sahte_ajan.mjs
-[çekirdek] çalışma dizini: C:\Users\Lenovo\Desktop\group-b
-[çekirdek] izin modu: evet | oturum kaydı: logs/oturum-2026-11-30T23-00-29-025Z-sahte.jsonl
-[çekirdek] initialize tamam: protokol v1, ajan: sahte-ajan
-[çekirdek] session/new tamam: sahte-oturum-1
-[çekirdek] session/prompt gönderiliyor...
-[plan]
-  - [in_progress] CSV dosyasını oku
-▶ [araç] Read data/lojistik_sevkiyat_g3_ornek.csv (pending)
-  └ [araç] t1: completed
-▶ [araç] `wc -l data/lojistik_sevkiyat_g3_ornek.csv` (pending)
-⚠ [izin] Ajan şu işlem için izin istiyor: `wc -l data/lojistik_sevkiyat_g3_ornek.csv`
-  girdi: {"command":"wc -l data/lojistik_sevkiyat_g3_ornek.csv"}
-  → Allow
-  └ [araç] t2: completed
-Dosyada 140 sevkiyat var. Komut onaylandı.
-[çekirdek] görev bitti, stopReason: end_turn
-```
-
----
-
-## 5. Özet ve Sonuç
-Ajan 2'ye ait tüm algoritmalar, skill yönergeleri ve veri doğrulama mekanizmaları yerel geliştirme ortamında çalıştırılarak doğrulanmıştır. İnşa Haftası 1 teslim kriterleri (%100) eksiksiz olarak karşılanmıştır.
+`main` dalındaki önceki `data/ajan2_mesaj.json` dosyası (commit `891fd06`), `docs/mesaj-bicimi.md` §3'te zorunlu kılınan `"durum": "onay"` alanını içermiyordu ve `2026-11-25T23:14:55Z` tarihli eski bir koşuma aitti. `src/ajan2_risk.py` yeniden çalıştırıldığında dosya güncel sözleşmeye uygun olarak yeniden üretilmiştir:
+- `"durum": "onay"` alanı eklendi,
+- `"mesaj_id"` (`MSG-G3-20261201-A2-001`) ve `"uretim_zamani"` (`2026-12-01T19:29:42Z`) güncel koşum zamanına göre güncellendi.
+- Tüm sayısal metrikler ve `SVK-G3-0093` risk hesaplamaları birebir korunmuştur.
