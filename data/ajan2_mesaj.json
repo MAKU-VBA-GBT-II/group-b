@@ -1,9 +1,10 @@
 {
-  "mesaj_id": "MSG-G3-20261125-A2-001",
-  "uretim_zamani": "2026-11-25T23:14:55Z",
+  "mesaj_id": "MSG-G3-20261202-A2-001",
+  "uretim_zamani": "2026-12-02T21:58:52Z",
   "kaynak_ajan": "Ajan_2_RiskAnaliz",
   "hedef_ajan": "Ajan_3_Denetim",
   "referans_mesaj_id": "MSG-G3-20261126-001",
+  "durum": "onay",
   "kaynaklar": [
     {
       "kaynak": "KGM",

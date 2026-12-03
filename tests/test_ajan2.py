@@ -143,6 +143,29 @@ class Ajan2RiskTestleri(unittest.TestCase):
                 )
             self.assertIn("bayat", str(ctx.exception).lower())
 
+    def test_red_zarfi_ajan1_mesaj_idsini_tasir(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ajan1_yolu = os.path.join(tmp, "bayat.json")
+            with open(ajan1_yolu, "w", encoding="utf-8") as f:
+                json.dump(_ornek_ajan1_paketi(uretim_zamani="2026-11-10T09:00:00Z"), f)
+            with self.assertRaises(ajan2_risk.GeriGonderimHatasi) as ctx:
+                ajan2_risk.al_ve_dogrula(
+                    ajan1_yolu, self.csv_yolu, referans_tarih=date(2026, 11, 26), max_yas_gun=3
+                )
+            zarf = ctx.exception.red_zarfi_olustur()
+            self.assertEqual(zarf["referans_mesaj_id"], "MSG-G3-TEST-001")
+            self.assertEqual(zarf["durum"], "red")
+            self.assertEqual(zarf["hata_kodu"], "ERR_STALE_DATA")
+
+    def test_okunamayan_json_red_zarfi_bilinmiyor(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ajan1_yolu = os.path.join(tmp, "bozuk.json")
+            with open(ajan1_yolu, "w", encoding="utf-8") as f:
+                f.write("{bozuk")
+            with self.assertRaises(ajan2_risk.GeriGonderimHatasi) as ctx:
+                ajan2_risk.al_ve_dogrula(ajan1_yolu, self.csv_yolu)
+            self.assertEqual(ctx.exception.red_zarfi_olustur()["referans_mesaj_id"], "BILINMIYOR")
+
     def test_uyumsuz_birim_geri_gonderilir(self):
         with tempfile.TemporaryDirectory() as tmp:
             ajan1_yolu = os.path.join(tmp, "birim.json")
