@@ -6,10 +6,10 @@ description: Ajan 2 için Ajan 1 web veri paketini ve şirket sevkiyat verisini 
 # ajan2-alma — Ajan 2 Girdi Alma ve Doğrulama Skill'i
 
 ## Amaç
-Ajan 1'den gelen ortak JSON mesajını (`data/ornek-ajan1.json` veya `data/ajan1_mesaj.json`) ve şirket içi sentetik sevkiyat verisini (`data/lojistik_sevkiyat_g3_ornek.csv`) alır; `docs/mesaj-bicimi.md` ve `docs/veri-sozlugu.md` (v3.0) standartlarına göre doğrular. Eksik, bayat veya uyumsuz veri tespitinde standart red zarfı üreterek işi gerekçesiyle Ajan 1'e geri gönderir.
+Ajan 1'in gerçek çıktısını (en güncel `data/ajan1_gercek_ciktisi*.json`; Çekirdek zincirinde `--ajan1-json` ile verilen dosya) ve şirket içi sentetik sevkiyat verisini (`data/lojistik_sevkiyat_g3_ornek.csv`) alır; `docs/mesaj-bicimi.md` ve `docs/veri-sozlugu.md` (v3.0) standartlarına göre doğrular. Eksik, bayat veya uyumsuz veri tespitinde standart red zarfı üreterek işi gerekçesiyle Ajan 1'e geri gönderir.
 
 ## Girdiler
-- Ajan 1 mesaj paketi: `--ajan1-json` (varsayılan: `data/ornek-ajan1.json`)
+- Ajan 1 mesaj paketi: `--ajan1-json` (varsayılan: `durum: onay` olan ve `uretim_zamani` en yeni `data/ajan1_gercek_ciktisi*.json`; hiç yoksa `data/ajan1_mesaj.json`). Seçilen dosya `[BILGI] Ajan 1 girdisi: ...` satırıyla yazdırılır. Örnek/sahte ara dosya yalnızca testlerde kullanılır.
 - Sevkiyat veri seti: `--sevkiyat-csv` (varsayılan: `data/lojistik_sevkiyat_g3_ornek.csv`)
 - Red zarfı çıktı dosyası: `--cikti-red-json` (hata durumunda üretilecek red JSON dosyası)
 - Tazelik sınırı: `--max-yas-gun` (varsayılan `3` gün)
@@ -40,8 +40,11 @@ Herhangi bir kural ihlal edildiğinde `GeriGonderimHatasi` fırlatılır ve `doc
 
 ## Nasıl Çalıştırılır
 ```bash
-# Başarılı girdi doğrulama:
-python src/ajan2_risk.py --ajan1-json data/ornek-ajan1.json --sevkiyat-csv data/lojistik_sevkiyat_g3_ornek.csv
+# Gerçek Ajan 1 çıktısıyla (varsayılan girdi seçimi):
+python src/ajan2_risk.py --cikti-red-json data/ajan2_red.json
+
+# Belirli bir Ajan 1 paketiyle:
+python src/ajan2_risk.py --ajan1-json data/ajan1_gercek_ciktisi_2aralik.json --sevkiyat-csv data/lojistik_sevkiyat_g3_ornek.csv
 
 # Red testi ve red zarfı kaydı:
 python src/ajan2_risk.py --ajan1-json data/bozuk_girdi.json --cikti-red-json data/ajan2_red_ornek.json

@@ -1,60 +1,70 @@
 {
-  "mesaj_id": "MSG-G3-20261202-A2-001",
-  "uretim_zamani": "2026-12-02T21:58:52Z",
+  "mesaj_id": "MSG-G3-20261205-A2-001",
+  "uretim_zamani": "2026-12-05T21:08:10Z",
   "kaynak_ajan": "Ajan_2_RiskAnaliz",
   "hedef_ajan": "Ajan_3_Denetim",
-  "referans_mesaj_id": "MSG-G3-20261126-001",
+  "referans_mesaj_id": "MSG-G3-20261202-A1-001",
   "durum": "onay",
   "kaynaklar": [
     {
+      "kaynak": "MGM",
+      "kaynak_url": "https://www.mgm.gov.tr/Meteouyari/turkiye.aspx?Gun=1",
+      "erisim_tarihi": "2026-12-01"
+    },
+    {
+      "kaynak": "MGM",
+      "kaynak_url": "https://www.mgm.gov.tr/Meteouyari/turkiye.aspx?Gun=2",
+      "erisim_tarihi": "2026-12-01"
+    },
+    {
       "kaynak": "KGM",
       "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
-      "erisim_tarihi": "2026-11-26"
+      "erisim_tarihi": "2026-12-02"
     },
     {
       "kaynak": "AKARYAKIT",
       "kaynak_url": "https://www.petrolofisi.com.tr/akaryakit-fiyatlari",
-      "erisim_tarihi": "2026-11-26"
+      "erisim_tarihi": "2026-12-02"
     }
   ],
   "ozet": {
     "toplam_sevkiyat": 140,
     "aktif_sevkiyat": 134,
     "iptal_sevkiyat": 6,
-    "yuksek_ve_kritik_risk_sayisi": 1,
-    "ortalama_risk_puani": 13.13,
-    "ortalama_motorin_tl": 86.1,
-    "genel_yakit_carpani": 1.0129,
+    "yuksek_ve_kritik_risk_sayisi": 20,
+    "ortalama_risk_puani": 39.81,
+    "ortalama_motorin_tl": 89.8,
+    "genel_yakit_carpani": 1.0565,
     "en_riskli_rotalar": [
-      {
-        "rota": "Gaziantep -> Trabzon",
-        "aktif_sevkiyat": 1,
-        "ortalama_risk_puani": 55.0,
-        "yuksek_riskli_adet": 0
-      },
       {
         "rota": "Bursa -> Trabzon",
         "aktif_sevkiyat": 2,
-        "ortalama_risk_puani": 45.0,
-        "yuksek_riskli_adet": 0
+        "ortalama_risk_puani": 75.0,
+        "yuksek_riskli_adet": 2
+      },
+      {
+        "rota": "Istanbul -> Adana",
+        "aktif_sevkiyat": 2,
+        "ortalama_risk_puani": 70.0,
+        "yuksek_riskli_adet": 2
       },
       {
         "rota": "Trabzon -> Adana",
         "aktif_sevkiyat": 3,
-        "ortalama_risk_puani": 40.0,
+        "ortalama_risk_puani": 70.0,
+        "yuksek_riskli_adet": 2
+      },
+      {
+        "rota": "Adana -> Antalya",
+        "aktif_sevkiyat": 1,
+        "ortalama_risk_puani": 70.0,
         "yuksek_riskli_adet": 1
       },
       {
-        "rota": "Gaziantep -> Bursa",
-        "aktif_sevkiyat": 2,
-        "ortalama_risk_puani": 40.0,
-        "yuksek_riskli_adet": 0
-      },
-      {
-        "rota": "Izmir -> Trabzon",
-        "aktif_sevkiyat": 1,
-        "ortalama_risk_puani": 35.0,
-        "yuksek_riskli_adet": 0
+        "rota": "Antalya -> Adana",
+        "aktif_sevkiyat": 6,
+        "ortalama_risk_puani": 65.83,
+        "yuksek_riskli_adet": 4
       }
     ]
   },
@@ -66,34 +76,1097 @@
       "tasima_modu": "kara",
       "durum": "gecikmeli",
       "baz_ucret_tl": "5253.50",
-      "yakit_etkili_ucret_tl": "5345.96",
-      "risk_puani": 70,
-      "risk_seviyesi": "yuksek",
+      "yakit_etkili_ucret_tl": "5575.01",
+      "risk_puani": 100,
+      "risk_seviyesi": "kritik",
       "ek_gecikme_saat": 16.0,
       "tahmini_teslim_suresi_saat": "57.1",
       "risk_nedenleri": [
         "operasyonel_gecikme",
-        "kgm_kapali_Ilgar Geçidi",
-        "kgm_tek_serit_Pozantı Kavşağı (Ankara-Niğde Otoyolu)"
+        "yuksek_akaryakit_maliyeti",
+        "mgm_sari_Adana",
+        "kgm_kapali_Artvin-Ardanuç-Yalnızçam (Bülbülan Geçidi) (08-05)",
+        "kgm_tek_serit_Adana-Şanlıurfa otoyolu 6-10 km (Şanlıurfa yönü)"
       ],
       "dayanak_kaynaklar": [
         {
           "kaynak": "AKARYAKIT",
-          "detay": "Trabzon motorin 86.5 TL/LT",
+          "detay": "Trabzon motorin 90.2 TL/LT",
           "kaynak_url": "https://www.petrolofisi.com.tr/akaryakit-fiyatlari",
-          "erisim_tarihi": "2026-11-26"
+          "erisim_tarihi": "2026-12-02"
+        },
+        {
+          "kaynak": "MGM",
+          "detay": "Adana sari (renk_sari_yarin)",
+          "kaynak_url": "https://www.mgm.gov.tr/Meteouyari/turkiye.aspx?Gun=2",
+          "erisim_tarihi": "2026-12-01"
         },
         {
           "kaynak": "KGM",
-          "detay": "Ilgar Geçidi (kapali)",
+          "detay": "Artvin-Ardanuç-Yalnızçam (Bülbülan Geçidi) (08-05) (kapali)",
           "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
-          "erisim_tarihi": "2026-11-26"
+          "erisim_tarihi": "2026-12-02"
         },
         {
           "kaynak": "KGM",
-          "detay": "Pozantı Kavşağı (Ankara-Niğde Otoyolu) (tek_serit)",
+          "detay": "Ovit Dağı Geçidi (53-35) (kapali) [ayni sehir, puana eklenmedi]",
           "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
-          "erisim_tarihi": "2026-11-26"
+          "erisim_tarihi": "2026-12-02"
+        },
+        {
+          "kaynak": "KGM",
+          "detay": "Trabzon-Gümüşhane İl Sınırı-Salmankaş Geçidi (29-26) (kapali) [ayni sehir, puana eklenmedi]",
+          "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+          "erisim_tarihi": "2026-12-02"
+        },
+        {
+          "kaynak": "KGM",
+          "detay": "OF-ÇAYKARA-BAYBURT (SOĞANLI GEÇİDİ) (915-01) (kapali) [ayni sehir, puana eklenmedi]",
+          "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+          "erisim_tarihi": "2026-12-02"
+        },
+        {
+          "kaynak": "KGM",
+          "detay": "OF-ÇAYKARA-BAYBURT (SOĞANLI GEÇİDİ) (915-02) (kapali) [ayni sehir, puana eklenmedi]",
+          "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+          "erisim_tarihi": "2026-12-02"
+        },
+        {
+          "kaynak": "KGM",
+          "detay": "Adana-Şanlıurfa otoyolu 6-10 km (Şanlıurfa yönü) (tek_serit)",
+          "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+          "erisim_tarihi": "2026-12-02"
+        }
+      ]
+    },
+    {
+      "sevkiyat_id": "SVK-G3-0059",
+      "tarih": "2026-11-22",
+      "rota": "Bursa -> Trabzon",
+      "tasima_modu": "kara",
+      "durum": "gecikmeli",
+      "baz_ucret_tl": "6251.50",
+      "yakit_etkili_ucret_tl": "6567.83",
+      "risk_puani": 85,
+      "risk_seviyesi": "kritik",
+      "ek_gecikme_saat": 12.0,
+      "tahmini_teslim_suresi_saat": "43.9",
+      "risk_nedenleri": [
+        "operasyonel_gecikme",
+        "yuksek_akaryakit_maliyeti",
+        "mgm_sari_Bursa",
+        "kgm_kapali_Artvin-Ardanuç-Yalnızçam (Bülbülan Geçidi) (08-05)"
+      ],
+      "dayanak_kaynaklar": [
+        {
+          "kaynak": "AKARYAKIT",
+          "detay": "Bursa motorin 89.3 TL/LT",
+          "kaynak_url": "https://www.petrolofisi.com.tr/akaryakit-fiyatlari",
+          "erisim_tarihi": "2026-12-02"
+        },
+        {
+          "kaynak": "MGM",
+          "detay": "Bursa sari (renk_sari_bugun)",
+          "kaynak_url": "https://www.mgm.gov.tr/Meteouyari/turkiye.aspx?Gun=1",
+          "erisim_tarihi": "2026-12-01"
+        },
+        {
+          "kaynak": "MGM",
+          "detay": "Bursa sari (renk_sari_yarin)",
+          "kaynak_url": "https://www.mgm.gov.tr/Meteouyari/turkiye.aspx?Gun=2",
+          "erisim_tarihi": "2026-12-01"
+        },
+        {
+          "kaynak": "KGM",
+          "detay": "Artvin-Ardanuç-Yalnızçam (Bülbülan Geçidi) (08-05) (kapali)",
+          "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+          "erisim_tarihi": "2026-12-02"
+        },
+        {
+          "kaynak": "KGM",
+          "detay": "Ovit Dağı Geçidi (53-35) (kapali) [ayni sehir, puana eklenmedi]",
+          "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+          "erisim_tarihi": "2026-12-02"
+        },
+        {
+          "kaynak": "KGM",
+          "detay": "Trabzon-Gümüşhane İl Sınırı-Salmankaş Geçidi (29-26) (kapali) [ayni sehir, puana eklenmedi]",
+          "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+          "erisim_tarihi": "2026-12-02"
+        },
+        {
+          "kaynak": "KGM",
+          "detay": "OF-ÇAYKARA-BAYBURT (SOĞANLI GEÇİDİ) (915-01) (kapali) [ayni sehir, puana eklenmedi]",
+          "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+          "erisim_tarihi": "2026-12-02"
+        },
+        {
+          "kaynak": "KGM",
+          "detay": "OF-ÇAYKARA-BAYBURT (SOĞANLI GEÇİDİ) (915-02) (kapali) [ayni sehir, puana eklenmedi]",
+          "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+          "erisim_tarihi": "2026-12-02"
+        }
+      ]
+    },
+    {
+      "sevkiyat_id": "SVK-G3-0072",
+      "tarih": "2026-11-23",
+      "rota": "Trabzon -> Adana",
+      "tasima_modu": "kara",
+      "durum": "zamaninda",
+      "baz_ucret_tl": "2467.50",
+      "yakit_etkili_ucret_tl": "2618.51",
+      "risk_puani": 80,
+      "risk_seviyesi": "kritik",
+      "ek_gecikme_saat": 16.0,
+      "tahmini_teslim_suresi_saat": "34.1",
+      "risk_nedenleri": [
+        "yuksek_akaryakit_maliyeti",
+        "mgm_sari_Adana",
+        "kgm_kapali_Artvin-Ardanuç-Yalnızçam (Bülbülan Geçidi) (08-05)",
+        "kgm_tek_serit_Adana-Şanlıurfa otoyolu 6-10 km (Şanlıurfa yönü)"
+      ],
+      "dayanak_kaynaklar": [
+        {
+          "kaynak": "AKARYAKIT",
+          "detay": "Trabzon motorin 90.2 TL/LT",
+          "kaynak_url": "https://www.petrolofisi.com.tr/akaryakit-fiyatlari",
+          "erisim_tarihi": "2026-12-02"
+        },
+        {
+          "kaynak": "MGM",
+          "detay": "Adana sari (renk_sari_yarin)",
+          "kaynak_url": "https://www.mgm.gov.tr/Meteouyari/turkiye.aspx?Gun=2",
+          "erisim_tarihi": "2026-12-01"
+        },
+        {
+          "kaynak": "KGM",
+          "detay": "Artvin-Ardanuç-Yalnızçam (Bülbülan Geçidi) (08-05) (kapali)",
+          "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+          "erisim_tarihi": "2026-12-02"
+        },
+        {
+          "kaynak": "KGM",
+          "detay": "Ovit Dağı Geçidi (53-35) (kapali) [ayni sehir, puana eklenmedi]",
+          "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+          "erisim_tarihi": "2026-12-02"
+        },
+        {
+          "kaynak": "KGM",
+          "detay": "Trabzon-Gümüşhane İl Sınırı-Salmankaş Geçidi (29-26) (kapali) [ayni sehir, puana eklenmedi]",
+          "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+          "erisim_tarihi": "2026-12-02"
+        },
+        {
+          "kaynak": "KGM",
+          "detay": "OF-ÇAYKARA-BAYBURT (SOĞANLI GEÇİDİ) (915-01) (kapali) [ayni sehir, puana eklenmedi]",
+          "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+          "erisim_tarihi": "2026-12-02"
+        },
+        {
+          "kaynak": "KGM",
+          "detay": "OF-ÇAYKARA-BAYBURT (SOĞANLI GEÇİDİ) (915-02) (kapali) [ayni sehir, puana eklenmedi]",
+          "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+          "erisim_tarihi": "2026-12-02"
+        },
+        {
+          "kaynak": "KGM",
+          "detay": "Adana-Şanlıurfa otoyolu 6-10 km (Şanlıurfa yönü) (tek_serit)",
+          "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+          "erisim_tarihi": "2026-12-02"
+        }
+      ]
+    },
+    {
+      "sevkiyat_id": "SVK-G3-0022",
+      "tarih": "2026-11-21",
+      "rota": "Antalya -> Adana",
+      "tasima_modu": "hava",
+      "durum": "gecikmeli",
+      "baz_ucret_tl": "6035.50",
+      "yakit_etkili_ucret_tl": "6447.12",
+      "risk_puani": 75,
+      "risk_seviyesi": "yuksek",
+      "ek_gecikme_saat": 0.0,
+      "tahmini_teslim_suresi_saat": "26.3",
+      "risk_nedenleri": [
+        "operasyonel_gecikme",
+        "yuksek_akaryakit_maliyeti",
+        "mgm_sari_Antalya",
+        "mgm_sari_Adana"
+      ],
+      "dayanak_kaynaklar": [
+        {
+          "kaynak": "AKARYAKIT",
+          "detay": "Antalya motorin 90.8 TL/LT",
+          "kaynak_url": "https://www.petrolofisi.com.tr/akaryakit-fiyatlari",
+          "erisim_tarihi": "2026-12-02"
+        },
+        {
+          "kaynak": "MGM",
+          "detay": "Antalya sari (renk_sari_bugun)",
+          "kaynak_url": "https://www.mgm.gov.tr/Meteouyari/turkiye.aspx?Gun=1",
+          "erisim_tarihi": "2026-12-01"
+        },
+        {
+          "kaynak": "MGM",
+          "detay": "Antalya sari (renk_sari_yarin)",
+          "kaynak_url": "https://www.mgm.gov.tr/Meteouyari/turkiye.aspx?Gun=2",
+          "erisim_tarihi": "2026-12-01"
+        },
+        {
+          "kaynak": "MGM",
+          "detay": "Adana sari (renk_sari_yarin)",
+          "kaynak_url": "https://www.mgm.gov.tr/Meteouyari/turkiye.aspx?Gun=2",
+          "erisim_tarihi": "2026-12-01"
+        }
+      ]
+    },
+    {
+      "sevkiyat_id": "SVK-G3-0104",
+      "tarih": "2026-11-25",
+      "rota": "Bursa -> Istanbul",
+      "tasima_modu": "hava",
+      "durum": "gecikmeli",
+      "baz_ucret_tl": "3003.50",
+      "yakit_etkili_ucret_tl": "3155.48",
+      "risk_puani": 75,
+      "risk_seviyesi": "yuksek",
+      "ek_gecikme_saat": 0.0,
+      "tahmini_teslim_suresi_saat": "20.2",
+      "risk_nedenleri": [
+        "operasyonel_gecikme",
+        "yuksek_akaryakit_maliyeti",
+        "mgm_sari_Bursa",
+        "mgm_sari_İstanbul"
+      ],
+      "dayanak_kaynaklar": [
+        {
+          "kaynak": "AKARYAKIT",
+          "detay": "Bursa motorin 89.3 TL/LT",
+          "kaynak_url": "https://www.petrolofisi.com.tr/akaryakit-fiyatlari",
+          "erisim_tarihi": "2026-12-02"
+        },
+        {
+          "kaynak": "MGM",
+          "detay": "Bursa sari (renk_sari_bugun)",
+          "kaynak_url": "https://www.mgm.gov.tr/Meteouyari/turkiye.aspx?Gun=1",
+          "erisim_tarihi": "2026-12-01"
+        },
+        {
+          "kaynak": "MGM",
+          "detay": "Bursa sari (renk_sari_yarin)",
+          "kaynak_url": "https://www.mgm.gov.tr/Meteouyari/turkiye.aspx?Gun=2",
+          "erisim_tarihi": "2026-12-01"
+        },
+        {
+          "kaynak": "MGM",
+          "detay": "İstanbul sari (renk_sari_bugun)",
+          "kaynak_url": "https://www.mgm.gov.tr/Meteouyari/turkiye.aspx?Gun=1",
+          "erisim_tarihi": "2026-12-01"
+        },
+        {
+          "kaynak": "MGM",
+          "detay": "İstanbul sari (renk_sari_yarin)",
+          "kaynak_url": "https://www.mgm.gov.tr/Meteouyari/turkiye.aspx?Gun=2",
+          "erisim_tarihi": "2026-12-01"
+        }
+      ]
+    },
+    {
+      "sevkiyat_id": "SVK-G3-0003",
+      "tarih": "2026-11-20",
+      "rota": "Istanbul -> Adana",
+      "tasima_modu": "kara",
+      "durum": "zamaninda",
+      "baz_ucret_tl": "5985.00",
+      "yakit_etkili_ucret_tl": "6217.22",
+      "risk_puani": 70,
+      "risk_seviyesi": "yuksek",
+      "ek_gecikme_saat": 4.0,
+      "tahmini_teslim_suresi_saat": "22.2",
+      "risk_nedenleri": [
+        "yuksek_akaryakit_maliyeti",
+        "mgm_sari_İstanbul",
+        "mgm_sari_Adana",
+        "kgm_tek_serit_Adana-Şanlıurfa otoyolu 6-10 km (Şanlıurfa yönü)"
+      ],
+      "dayanak_kaynaklar": [
+        {
+          "kaynak": "AKARYAKIT",
+          "detay": "Istanbul motorin 88.3 TL/LT",
+          "kaynak_url": "https://www.petrolofisi.com.tr/akaryakit-fiyatlari",
+          "erisim_tarihi": "2026-12-02"
+        },
+        {
+          "kaynak": "MGM",
+          "detay": "İstanbul sari (renk_sari_bugun)",
+          "kaynak_url": "https://www.mgm.gov.tr/Meteouyari/turkiye.aspx?Gun=1",
+          "erisim_tarihi": "2026-12-01"
+        },
+        {
+          "kaynak": "MGM",
+          "detay": "İstanbul sari (renk_sari_yarin)",
+          "kaynak_url": "https://www.mgm.gov.tr/Meteouyari/turkiye.aspx?Gun=2",
+          "erisim_tarihi": "2026-12-01"
+        },
+        {
+          "kaynak": "MGM",
+          "detay": "Adana sari (renk_sari_yarin)",
+          "kaynak_url": "https://www.mgm.gov.tr/Meteouyari/turkiye.aspx?Gun=2",
+          "erisim_tarihi": "2026-12-01"
+        },
+        {
+          "kaynak": "KGM",
+          "detay": "Adana-Şanlıurfa otoyolu 6-10 km (Şanlıurfa yönü) (tek_serit)",
+          "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+          "erisim_tarihi": "2026-12-02"
+        }
+      ]
+    },
+    {
+      "sevkiyat_id": "SVK-G3-0008",
+      "tarih": "2026-11-20",
+      "rota": "Adana -> Antalya",
+      "tasima_modu": "kara",
+      "durum": "zamaninda",
+      "baz_ucret_tl": "1498.50",
+      "yakit_etkili_ucret_tl": "1592.01",
+      "risk_puani": 70,
+      "risk_seviyesi": "yuksek",
+      "ek_gecikme_saat": 4.0,
+      "tahmini_teslim_suresi_saat": "15.6",
+      "risk_nedenleri": [
+        "yuksek_akaryakit_maliyeti",
+        "mgm_sari_Adana",
+        "mgm_sari_Antalya",
+        "kgm_tek_serit_Adana-Şanlıurfa otoyolu 6-10 km (Şanlıurfa yönü)"
+      ],
+      "dayanak_kaynaklar": [
+        {
+          "kaynak": "AKARYAKIT",
+          "detay": "Adana motorin 90.3 TL/LT",
+          "kaynak_url": "https://www.petrolofisi.com.tr/akaryakit-fiyatlari",
+          "erisim_tarihi": "2026-12-02"
+        },
+        {
+          "kaynak": "MGM",
+          "detay": "Adana sari (renk_sari_yarin)",
+          "kaynak_url": "https://www.mgm.gov.tr/Meteouyari/turkiye.aspx?Gun=2",
+          "erisim_tarihi": "2026-12-01"
+        },
+        {
+          "kaynak": "MGM",
+          "detay": "Antalya sari (renk_sari_bugun)",
+          "kaynak_url": "https://www.mgm.gov.tr/Meteouyari/turkiye.aspx?Gun=1",
+          "erisim_tarihi": "2026-12-01"
+        },
+        {
+          "kaynak": "MGM",
+          "detay": "Antalya sari (renk_sari_yarin)",
+          "kaynak_url": "https://www.mgm.gov.tr/Meteouyari/turkiye.aspx?Gun=2",
+          "erisim_tarihi": "2026-12-01"
+        },
+        {
+          "kaynak": "KGM",
+          "detay": "Adana-Şanlıurfa otoyolu 6-10 km (Şanlıurfa yönü) (tek_serit)",
+          "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+          "erisim_tarihi": "2026-12-02"
+        }
+      ]
+    },
+    {
+      "sevkiyat_id": "SVK-G3-0024",
+      "tarih": "2026-11-21",
+      "rota": "Istanbul -> Adana",
+      "tasima_modu": "kara",
+      "durum": "zamaninda",
+      "baz_ucret_tl": "1680.50",
+      "yakit_etkili_ucret_tl": "1745.70",
+      "risk_puani": 70,
+      "risk_seviyesi": "yuksek",
+      "ek_gecikme_saat": 4.0,
+      "tahmini_teslim_suresi_saat": "21.8",
+      "risk_nedenleri": [
+        "yuksek_akaryakit_maliyeti",
+        "mgm_sari_İstanbul",
+        "mgm_sari_Adana",
+        "kgm_tek_serit_Adana-Şanlıurfa otoyolu 6-10 km (Şanlıurfa yönü)"
+      ],
+      "dayanak_kaynaklar": [
+        {
+          "kaynak": "AKARYAKIT",
+          "detay": "Istanbul motorin 88.3 TL/LT",
+          "kaynak_url": "https://www.petrolofisi.com.tr/akaryakit-fiyatlari",
+          "erisim_tarihi": "2026-12-02"
+        },
+        {
+          "kaynak": "MGM",
+          "detay": "İstanbul sari (renk_sari_bugun)",
+          "kaynak_url": "https://www.mgm.gov.tr/Meteouyari/turkiye.aspx?Gun=1",
+          "erisim_tarihi": "2026-12-01"
+        },
+        {
+          "kaynak": "MGM",
+          "detay": "İstanbul sari (renk_sari_yarin)",
+          "kaynak_url": "https://www.mgm.gov.tr/Meteouyari/turkiye.aspx?Gun=2",
+          "erisim_tarihi": "2026-12-01"
+        },
+        {
+          "kaynak": "MGM",
+          "detay": "Adana sari (renk_sari_yarin)",
+          "kaynak_url": "https://www.mgm.gov.tr/Meteouyari/turkiye.aspx?Gun=2",
+          "erisim_tarihi": "2026-12-01"
+        },
+        {
+          "kaynak": "KGM",
+          "detay": "Adana-Şanlıurfa otoyolu 6-10 km (Şanlıurfa yönü) (tek_serit)",
+          "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+          "erisim_tarihi": "2026-12-02"
+        }
+      ]
+    },
+    {
+      "sevkiyat_id": "SVK-G3-0043",
+      "tarih": "2026-11-22",
+      "rota": "Adana -> Istanbul",
+      "tasima_modu": "kara",
+      "durum": "zamaninda",
+      "baz_ucret_tl": "5426.50",
+      "yakit_etkili_ucret_tl": "5765.11",
+      "risk_puani": 70,
+      "risk_seviyesi": "yuksek",
+      "ek_gecikme_saat": 4.0,
+      "tahmini_teslim_suresi_saat": "23.8",
+      "risk_nedenleri": [
+        "yuksek_akaryakit_maliyeti",
+        "mgm_sari_Adana",
+        "mgm_sari_İstanbul",
+        "kgm_tek_serit_Adana-Şanlıurfa otoyolu 6-10 km (Şanlıurfa yönü)"
+      ],
+      "dayanak_kaynaklar": [
+        {
+          "kaynak": "AKARYAKIT",
+          "detay": "Adana motorin 90.3 TL/LT",
+          "kaynak_url": "https://www.petrolofisi.com.tr/akaryakit-fiyatlari",
+          "erisim_tarihi": "2026-12-02"
+        },
+        {
+          "kaynak": "MGM",
+          "detay": "Adana sari (renk_sari_yarin)",
+          "kaynak_url": "https://www.mgm.gov.tr/Meteouyari/turkiye.aspx?Gun=2",
+          "erisim_tarihi": "2026-12-01"
+        },
+        {
+          "kaynak": "MGM",
+          "detay": "İstanbul sari (renk_sari_bugun)",
+          "kaynak_url": "https://www.mgm.gov.tr/Meteouyari/turkiye.aspx?Gun=1",
+          "erisim_tarihi": "2026-12-01"
+        },
+        {
+          "kaynak": "MGM",
+          "detay": "İstanbul sari (renk_sari_yarin)",
+          "kaynak_url": "https://www.mgm.gov.tr/Meteouyari/turkiye.aspx?Gun=2",
+          "erisim_tarihi": "2026-12-01"
+        },
+        {
+          "kaynak": "KGM",
+          "detay": "Adana-Şanlıurfa otoyolu 6-10 km (Şanlıurfa yönü) (tek_serit)",
+          "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+          "erisim_tarihi": "2026-12-02"
+        }
+      ]
+    },
+    {
+      "sevkiyat_id": "SVK-G3-0054",
+      "tarih": "2026-11-22",
+      "rota": "Antalya -> Adana",
+      "tasima_modu": "kara",
+      "durum": "zamaninda",
+      "baz_ucret_tl": "1345.00",
+      "yakit_etkili_ucret_tl": "1436.73",
+      "risk_puani": 70,
+      "risk_seviyesi": "yuksek",
+      "ek_gecikme_saat": 4.0,
+      "tahmini_teslim_suresi_saat": "16.4",
+      "risk_nedenleri": [
+        "yuksek_akaryakit_maliyeti",
+        "mgm_sari_Antalya",
+        "mgm_sari_Adana",
+        "kgm_tek_serit_Adana-Şanlıurfa otoyolu 6-10 km (Şanlıurfa yönü)"
+      ],
+      "dayanak_kaynaklar": [
+        {
+          "kaynak": "AKARYAKIT",
+          "detay": "Antalya motorin 90.8 TL/LT",
+          "kaynak_url": "https://www.petrolofisi.com.tr/akaryakit-fiyatlari",
+          "erisim_tarihi": "2026-12-02"
+        },
+        {
+          "kaynak": "MGM",
+          "detay": "Antalya sari (renk_sari_bugun)",
+          "kaynak_url": "https://www.mgm.gov.tr/Meteouyari/turkiye.aspx?Gun=1",
+          "erisim_tarihi": "2026-12-01"
+        },
+        {
+          "kaynak": "MGM",
+          "detay": "Antalya sari (renk_sari_yarin)",
+          "kaynak_url": "https://www.mgm.gov.tr/Meteouyari/turkiye.aspx?Gun=2",
+          "erisim_tarihi": "2026-12-01"
+        },
+        {
+          "kaynak": "MGM",
+          "detay": "Adana sari (renk_sari_yarin)",
+          "kaynak_url": "https://www.mgm.gov.tr/Meteouyari/turkiye.aspx?Gun=2",
+          "erisim_tarihi": "2026-12-01"
+        },
+        {
+          "kaynak": "KGM",
+          "detay": "Adana-Şanlıurfa otoyolu 6-10 km (Şanlıurfa yönü) (tek_serit)",
+          "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+          "erisim_tarihi": "2026-12-02"
+        }
+      ]
+    },
+    {
+      "sevkiyat_id": "SVK-G3-0066",
+      "tarih": "2026-11-23",
+      "rota": "Adana -> Istanbul",
+      "tasima_modu": "kara",
+      "durum": "zamaninda",
+      "baz_ucret_tl": "3660.50",
+      "yakit_etkili_ucret_tl": "3888.92",
+      "risk_puani": 70,
+      "risk_seviyesi": "yuksek",
+      "ek_gecikme_saat": 4.0,
+      "tahmini_teslim_suresi_saat": "24.2",
+      "risk_nedenleri": [
+        "yuksek_akaryakit_maliyeti",
+        "mgm_sari_Adana",
+        "mgm_sari_İstanbul",
+        "kgm_tek_serit_Adana-Şanlıurfa otoyolu 6-10 km (Şanlıurfa yönü)"
+      ],
+      "dayanak_kaynaklar": [
+        {
+          "kaynak": "AKARYAKIT",
+          "detay": "Adana motorin 90.3 TL/LT",
+          "kaynak_url": "https://www.petrolofisi.com.tr/akaryakit-fiyatlari",
+          "erisim_tarihi": "2026-12-02"
+        },
+        {
+          "kaynak": "MGM",
+          "detay": "Adana sari (renk_sari_yarin)",
+          "kaynak_url": "https://www.mgm.gov.tr/Meteouyari/turkiye.aspx?Gun=2",
+          "erisim_tarihi": "2026-12-01"
+        },
+        {
+          "kaynak": "MGM",
+          "detay": "İstanbul sari (renk_sari_bugun)",
+          "kaynak_url": "https://www.mgm.gov.tr/Meteouyari/turkiye.aspx?Gun=1",
+          "erisim_tarihi": "2026-12-01"
+        },
+        {
+          "kaynak": "MGM",
+          "detay": "İstanbul sari (renk_sari_yarin)",
+          "kaynak_url": "https://www.mgm.gov.tr/Meteouyari/turkiye.aspx?Gun=2",
+          "erisim_tarihi": "2026-12-01"
+        },
+        {
+          "kaynak": "KGM",
+          "detay": "Adana-Şanlıurfa otoyolu 6-10 km (Şanlıurfa yönü) (tek_serit)",
+          "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+          "erisim_tarihi": "2026-12-02"
+        }
+      ]
+    },
+    {
+      "sevkiyat_id": "SVK-G3-0075",
+      "tarih": "2026-11-23",
+      "rota": "Adana -> Bursa",
+      "tasima_modu": "kara",
+      "durum": "zamaninda",
+      "baz_ucret_tl": "3111.50",
+      "yakit_etkili_ucret_tl": "3305.66",
+      "risk_puani": 70,
+      "risk_seviyesi": "yuksek",
+      "ek_gecikme_saat": 4.0,
+      "tahmini_teslim_suresi_saat": "22.0",
+      "risk_nedenleri": [
+        "yuksek_akaryakit_maliyeti",
+        "mgm_sari_Adana",
+        "mgm_sari_Bursa",
+        "kgm_tek_serit_Adana-Şanlıurfa otoyolu 6-10 km (Şanlıurfa yönü)"
+      ],
+      "dayanak_kaynaklar": [
+        {
+          "kaynak": "AKARYAKIT",
+          "detay": "Adana motorin 90.3 TL/LT",
+          "kaynak_url": "https://www.petrolofisi.com.tr/akaryakit-fiyatlari",
+          "erisim_tarihi": "2026-12-02"
+        },
+        {
+          "kaynak": "MGM",
+          "detay": "Adana sari (renk_sari_yarin)",
+          "kaynak_url": "https://www.mgm.gov.tr/Meteouyari/turkiye.aspx?Gun=2",
+          "erisim_tarihi": "2026-12-01"
+        },
+        {
+          "kaynak": "MGM",
+          "detay": "Bursa sari (renk_sari_bugun)",
+          "kaynak_url": "https://www.mgm.gov.tr/Meteouyari/turkiye.aspx?Gun=1",
+          "erisim_tarihi": "2026-12-01"
+        },
+        {
+          "kaynak": "MGM",
+          "detay": "Bursa sari (renk_sari_yarin)",
+          "kaynak_url": "https://www.mgm.gov.tr/Meteouyari/turkiye.aspx?Gun=2",
+          "erisim_tarihi": "2026-12-01"
+        },
+        {
+          "kaynak": "KGM",
+          "detay": "Adana-Şanlıurfa otoyolu 6-10 km (Şanlıurfa yönü) (tek_serit)",
+          "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+          "erisim_tarihi": "2026-12-02"
+        }
+      ]
+    },
+    {
+      "sevkiyat_id": "SVK-G3-0113",
+      "tarih": "2026-11-25",
+      "rota": "Antalya -> Adana",
+      "tasima_modu": "kara",
+      "durum": "zamaninda",
+      "baz_ucret_tl": "2494.00",
+      "yakit_etkili_ucret_tl": "2664.09",
+      "risk_puani": 70,
+      "risk_seviyesi": "yuksek",
+      "ek_gecikme_saat": 4.0,
+      "tahmini_teslim_suresi_saat": "17.6",
+      "risk_nedenleri": [
+        "yuksek_akaryakit_maliyeti",
+        "mgm_sari_Antalya",
+        "mgm_sari_Adana",
+        "kgm_tek_serit_Adana-Şanlıurfa otoyolu 6-10 km (Şanlıurfa yönü)"
+      ],
+      "dayanak_kaynaklar": [
+        {
+          "kaynak": "AKARYAKIT",
+          "detay": "Antalya motorin 90.8 TL/LT",
+          "kaynak_url": "https://www.petrolofisi.com.tr/akaryakit-fiyatlari",
+          "erisim_tarihi": "2026-12-02"
+        },
+        {
+          "kaynak": "MGM",
+          "detay": "Antalya sari (renk_sari_bugun)",
+          "kaynak_url": "https://www.mgm.gov.tr/Meteouyari/turkiye.aspx?Gun=1",
+          "erisim_tarihi": "2026-12-01"
+        },
+        {
+          "kaynak": "MGM",
+          "detay": "Antalya sari (renk_sari_yarin)",
+          "kaynak_url": "https://www.mgm.gov.tr/Meteouyari/turkiye.aspx?Gun=2",
+          "erisim_tarihi": "2026-12-01"
+        },
+        {
+          "kaynak": "MGM",
+          "detay": "Adana sari (renk_sari_yarin)",
+          "kaynak_url": "https://www.mgm.gov.tr/Meteouyari/turkiye.aspx?Gun=2",
+          "erisim_tarihi": "2026-12-01"
+        },
+        {
+          "kaynak": "KGM",
+          "detay": "Adana-Şanlıurfa otoyolu 6-10 km (Şanlıurfa yönü) (tek_serit)",
+          "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+          "erisim_tarihi": "2026-12-02"
+        }
+      ]
+    },
+    {
+      "sevkiyat_id": "SVK-G3-0138",
+      "tarih": "2026-11-26",
+      "rota": "Antalya -> Adana",
+      "tasima_modu": "kara",
+      "durum": "zamaninda",
+      "baz_ucret_tl": "2364.00",
+      "yakit_etkili_ucret_tl": "2525.22",
+      "risk_puani": 70,
+      "risk_seviyesi": "yuksek",
+      "ek_gecikme_saat": 4.0,
+      "tahmini_teslim_suresi_saat": "17.3",
+      "risk_nedenleri": [
+        "yuksek_akaryakit_maliyeti",
+        "mgm_sari_Antalya",
+        "mgm_sari_Adana",
+        "kgm_tek_serit_Adana-Şanlıurfa otoyolu 6-10 km (Şanlıurfa yönü)"
+      ],
+      "dayanak_kaynaklar": [
+        {
+          "kaynak": "AKARYAKIT",
+          "detay": "Antalya motorin 90.8 TL/LT",
+          "kaynak_url": "https://www.petrolofisi.com.tr/akaryakit-fiyatlari",
+          "erisim_tarihi": "2026-12-02"
+        },
+        {
+          "kaynak": "MGM",
+          "detay": "Antalya sari (renk_sari_bugun)",
+          "kaynak_url": "https://www.mgm.gov.tr/Meteouyari/turkiye.aspx?Gun=1",
+          "erisim_tarihi": "2026-12-01"
+        },
+        {
+          "kaynak": "MGM",
+          "detay": "Antalya sari (renk_sari_yarin)",
+          "kaynak_url": "https://www.mgm.gov.tr/Meteouyari/turkiye.aspx?Gun=2",
+          "erisim_tarihi": "2026-12-01"
+        },
+        {
+          "kaynak": "MGM",
+          "detay": "Adana sari (renk_sari_yarin)",
+          "kaynak_url": "https://www.mgm.gov.tr/Meteouyari/turkiye.aspx?Gun=2",
+          "erisim_tarihi": "2026-12-01"
+        },
+        {
+          "kaynak": "KGM",
+          "detay": "Adana-Şanlıurfa otoyolu 6-10 km (Şanlıurfa yönü) (tek_serit)",
+          "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+          "erisim_tarihi": "2026-12-02"
+        }
+      ]
+    },
+    {
+      "sevkiyat_id": "SVK-G3-0006",
+      "tarih": "2026-11-20",
+      "rota": "Adana -> Gaziantep",
+      "tasima_modu": "kara",
+      "durum": "gecikmeli",
+      "baz_ucret_tl": "2543.50",
+      "yakit_etkili_ucret_tl": "2702.21",
+      "risk_puani": 65,
+      "risk_seviyesi": "yuksek",
+      "ek_gecikme_saat": 4.0,
+      "tahmini_teslim_suresi_saat": "30.0",
+      "risk_nedenleri": [
+        "operasyonel_gecikme",
+        "yuksek_akaryakit_maliyeti",
+        "mgm_sari_Adana",
+        "kgm_tek_serit_Adana-Şanlıurfa otoyolu 6-10 km (Şanlıurfa yönü)"
+      ],
+      "dayanak_kaynaklar": [
+        {
+          "kaynak": "AKARYAKIT",
+          "detay": "Adana motorin 90.3 TL/LT",
+          "kaynak_url": "https://www.petrolofisi.com.tr/akaryakit-fiyatlari",
+          "erisim_tarihi": "2026-12-02"
+        },
+        {
+          "kaynak": "MGM",
+          "detay": "Adana sari (renk_sari_yarin)",
+          "kaynak_url": "https://www.mgm.gov.tr/Meteouyari/turkiye.aspx?Gun=2",
+          "erisim_tarihi": "2026-12-01"
+        },
+        {
+          "kaynak": "KGM",
+          "detay": "Adana-Şanlıurfa otoyolu 6-10 km (Şanlıurfa yönü) (tek_serit)",
+          "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+          "erisim_tarihi": "2026-12-02"
+        }
+      ]
+    },
+    {
+      "sevkiyat_id": "SVK-G3-0017",
+      "tarih": "2026-11-20",
+      "rota": "Izmir -> Adana",
+      "tasima_modu": "kara",
+      "durum": "gecikmeli",
+      "baz_ucret_tl": "1850.50",
+      "yakit_etkili_ucret_tl": "1952.83",
+      "risk_puani": 65,
+      "risk_seviyesi": "yuksek",
+      "ek_gecikme_saat": 4.0,
+      "tahmini_teslim_suresi_saat": "28.9",
+      "risk_nedenleri": [
+        "operasyonel_gecikme",
+        "yuksek_akaryakit_maliyeti",
+        "mgm_sari_Adana",
+        "kgm_tek_serit_Adana-Şanlıurfa otoyolu 6-10 km (Şanlıurfa yönü)"
+      ],
+      "dayanak_kaynaklar": [
+        {
+          "kaynak": "AKARYAKIT",
+          "detay": "Izmir motorin 89.7 TL/LT",
+          "kaynak_url": "https://www.petrolofisi.com.tr/akaryakit-fiyatlari",
+          "erisim_tarihi": "2026-12-02"
+        },
+        {
+          "kaynak": "MGM",
+          "detay": "Adana sari (renk_sari_yarin)",
+          "kaynak_url": "https://www.mgm.gov.tr/Meteouyari/turkiye.aspx?Gun=2",
+          "erisim_tarihi": "2026-12-01"
+        },
+        {
+          "kaynak": "KGM",
+          "detay": "Adana-Şanlıurfa otoyolu 6-10 km (Şanlıurfa yönü) (tek_serit)",
+          "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+          "erisim_tarihi": "2026-12-02"
+        }
+      ]
+    },
+    {
+      "sevkiyat_id": "SVK-G3-0052",
+      "tarih": "2026-11-22",
+      "rota": "Antalya -> Trabzon",
+      "tasima_modu": "kara",
+      "durum": "zamaninda",
+      "baz_ucret_tl": "3053.00",
+      "yakit_etkili_ucret_tl": "3261.21",
+      "risk_puani": 65,
+      "risk_seviyesi": "yuksek",
+      "ek_gecikme_saat": 12.0,
+      "tahmini_teslim_suresi_saat": "36.1",
+      "risk_nedenleri": [
+        "yuksek_akaryakit_maliyeti",
+        "mgm_sari_Antalya",
+        "kgm_kapali_Artvin-Ardanuç-Yalnızçam (Bülbülan Geçidi) (08-05)"
+      ],
+      "dayanak_kaynaklar": [
+        {
+          "kaynak": "AKARYAKIT",
+          "detay": "Antalya motorin 90.8 TL/LT",
+          "kaynak_url": "https://www.petrolofisi.com.tr/akaryakit-fiyatlari",
+          "erisim_tarihi": "2026-12-02"
+        },
+        {
+          "kaynak": "MGM",
+          "detay": "Antalya sari (renk_sari_bugun)",
+          "kaynak_url": "https://www.mgm.gov.tr/Meteouyari/turkiye.aspx?Gun=1",
+          "erisim_tarihi": "2026-12-01"
+        },
+        {
+          "kaynak": "MGM",
+          "detay": "Antalya sari (renk_sari_yarin)",
+          "kaynak_url": "https://www.mgm.gov.tr/Meteouyari/turkiye.aspx?Gun=2",
+          "erisim_tarihi": "2026-12-01"
+        },
+        {
+          "kaynak": "KGM",
+          "detay": "Artvin-Ardanuç-Yalnızçam (Bülbülan Geçidi) (08-05) (kapali)",
+          "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+          "erisim_tarihi": "2026-12-02"
+        },
+        {
+          "kaynak": "KGM",
+          "detay": "Ovit Dağı Geçidi (53-35) (kapali) [ayni sehir, puana eklenmedi]",
+          "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+          "erisim_tarihi": "2026-12-02"
+        },
+        {
+          "kaynak": "KGM",
+          "detay": "Trabzon-Gümüşhane İl Sınırı-Salmankaş Geçidi (29-26) (kapali) [ayni sehir, puana eklenmedi]",
+          "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+          "erisim_tarihi": "2026-12-02"
+        },
+        {
+          "kaynak": "KGM",
+          "detay": "OF-ÇAYKARA-BAYBURT (SOĞANLI GEÇİDİ) (915-01) (kapali) [ayni sehir, puana eklenmedi]",
+          "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+          "erisim_tarihi": "2026-12-02"
+        },
+        {
+          "kaynak": "KGM",
+          "detay": "OF-ÇAYKARA-BAYBURT (SOĞANLI GEÇİDİ) (915-02) (kapali) [ayni sehir, puana eklenmedi]",
+          "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+          "erisim_tarihi": "2026-12-02"
+        }
+      ]
+    },
+    {
+      "sevkiyat_id": "SVK-G3-0090",
+      "tarih": "2026-11-24",
+      "rota": "Trabzon -> Bursa",
+      "tasima_modu": "kara",
+      "durum": "zamaninda",
+      "baz_ucret_tl": "4546.50",
+      "yakit_etkili_ucret_tl": "4824.75",
+      "risk_puani": 65,
+      "risk_seviyesi": "yuksek",
+      "ek_gecikme_saat": 12.0,
+      "tahmini_teslim_suresi_saat": "31.3",
+      "risk_nedenleri": [
+        "yuksek_akaryakit_maliyeti",
+        "mgm_sari_Bursa",
+        "kgm_kapali_Artvin-Ardanuç-Yalnızçam (Bülbülan Geçidi) (08-05)"
+      ],
+      "dayanak_kaynaklar": [
+        {
+          "kaynak": "AKARYAKIT",
+          "detay": "Trabzon motorin 90.2 TL/LT",
+          "kaynak_url": "https://www.petrolofisi.com.tr/akaryakit-fiyatlari",
+          "erisim_tarihi": "2026-12-02"
+        },
+        {
+          "kaynak": "MGM",
+          "detay": "Bursa sari (renk_sari_bugun)",
+          "kaynak_url": "https://www.mgm.gov.tr/Meteouyari/turkiye.aspx?Gun=1",
+          "erisim_tarihi": "2026-12-01"
+        },
+        {
+          "kaynak": "MGM",
+          "detay": "Bursa sari (renk_sari_yarin)",
+          "kaynak_url": "https://www.mgm.gov.tr/Meteouyari/turkiye.aspx?Gun=2",
+          "erisim_tarihi": "2026-12-01"
+        },
+        {
+          "kaynak": "KGM",
+          "detay": "Artvin-Ardanuç-Yalnızçam (Bülbülan Geçidi) (08-05) (kapali)",
+          "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+          "erisim_tarihi": "2026-12-02"
+        },
+        {
+          "kaynak": "KGM",
+          "detay": "Ovit Dağı Geçidi (53-35) (kapali) [ayni sehir, puana eklenmedi]",
+          "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+          "erisim_tarihi": "2026-12-02"
+        },
+        {
+          "kaynak": "KGM",
+          "detay": "Trabzon-Gümüşhane İl Sınırı-Salmankaş Geçidi (29-26) (kapali) [ayni sehir, puana eklenmedi]",
+          "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+          "erisim_tarihi": "2026-12-02"
+        },
+        {
+          "kaynak": "KGM",
+          "detay": "OF-ÇAYKARA-BAYBURT (SOĞANLI GEÇİDİ) (915-01) (kapali) [ayni sehir, puana eklenmedi]",
+          "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+          "erisim_tarihi": "2026-12-02"
+        },
+        {
+          "kaynak": "KGM",
+          "detay": "OF-ÇAYKARA-BAYBURT (SOĞANLI GEÇİDİ) (915-02) (kapali) [ayni sehir, puana eklenmedi]",
+          "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+          "erisim_tarihi": "2026-12-02"
+        }
+      ]
+    },
+    {
+      "sevkiyat_id": "SVK-G3-0129",
+      "tarih": "2026-11-26",
+      "rota": "Bursa -> Trabzon",
+      "tasima_modu": "kara",
+      "durum": "zamaninda",
+      "baz_ucret_tl": "2330.00",
+      "yakit_etkili_ucret_tl": "2447.90",
+      "risk_puani": 65,
+      "risk_seviyesi": "yuksek",
+      "ek_gecikme_saat": 12.0,
+      "tahmini_teslim_suresi_saat": "30.5",
+      "risk_nedenleri": [
+        "yuksek_akaryakit_maliyeti",
+        "mgm_sari_Bursa",
+        "kgm_kapali_Artvin-Ardanuç-Yalnızçam (Bülbülan Geçidi) (08-05)"
+      ],
+      "dayanak_kaynaklar": [
+        {
+          "kaynak": "AKARYAKIT",
+          "detay": "Bursa motorin 89.3 TL/LT",
+          "kaynak_url": "https://www.petrolofisi.com.tr/akaryakit-fiyatlari",
+          "erisim_tarihi": "2026-12-02"
+        },
+        {
+          "kaynak": "MGM",
+          "detay": "Bursa sari (renk_sari_bugun)",
+          "kaynak_url": "https://www.mgm.gov.tr/Meteouyari/turkiye.aspx?Gun=1",
+          "erisim_tarihi": "2026-12-01"
+        },
+        {
+          "kaynak": "MGM",
+          "detay": "Bursa sari (renk_sari_yarin)",
+          "kaynak_url": "https://www.mgm.gov.tr/Meteouyari/turkiye.aspx?Gun=2",
+          "erisim_tarihi": "2026-12-01"
+        },
+        {
+          "kaynak": "KGM",
+          "detay": "Artvin-Ardanuç-Yalnızçam (Bülbülan Geçidi) (08-05) (kapali)",
+          "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+          "erisim_tarihi": "2026-12-02"
+        },
+        {
+          "kaynak": "KGM",
+          "detay": "Ovit Dağı Geçidi (53-35) (kapali) [ayni sehir, puana eklenmedi]",
+          "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+          "erisim_tarihi": "2026-12-02"
+        },
+        {
+          "kaynak": "KGM",
+          "detay": "Trabzon-Gümüşhane İl Sınırı-Salmankaş Geçidi (29-26) (kapali) [ayni sehir, puana eklenmedi]",
+          "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+          "erisim_tarihi": "2026-12-02"
+        },
+        {
+          "kaynak": "KGM",
+          "detay": "OF-ÇAYKARA-BAYBURT (SOĞANLI GEÇİDİ) (915-01) (kapali) [ayni sehir, puana eklenmedi]",
+          "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+          "erisim_tarihi": "2026-12-02"
+        },
+        {
+          "kaynak": "KGM",
+          "detay": "OF-ÇAYKARA-BAYBURT (SOĞANLI GEÇİDİ) (915-02) (kapali) [ayni sehir, puana eklenmedi]",
+          "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+          "erisim_tarihi": "2026-12-02"
+        }
+      ]
+    },
+    {
+      "sevkiyat_id": "SVK-G3-0034",
+      "tarih": "2026-11-21",
+      "rota": "Trabzon -> Izmir",
+      "tasima_modu": "kara",
+      "durum": "gecikmeli",
+      "baz_ucret_tl": "5946.50",
+      "yakit_etkili_ucret_tl": "6310.43",
+      "risk_puani": 60,
+      "risk_seviyesi": "yuksek",
+      "ek_gecikme_saat": 12.0,
+      "tahmini_teslim_suresi_saat": "41.2",
+      "risk_nedenleri": [
+        "operasyonel_gecikme",
+        "yuksek_akaryakit_maliyeti",
+        "kgm_kapali_Artvin-Ardanuç-Yalnızçam (Bülbülan Geçidi) (08-05)"
+      ],
+      "dayanak_kaynaklar": [
+        {
+          "kaynak": "AKARYAKIT",
+          "detay": "Trabzon motorin 90.2 TL/LT",
+          "kaynak_url": "https://www.petrolofisi.com.tr/akaryakit-fiyatlari",
+          "erisim_tarihi": "2026-12-02"
+        },
+        {
+          "kaynak": "KGM",
+          "detay": "Artvin-Ardanuç-Yalnızçam (Bülbülan Geçidi) (08-05) (kapali)",
+          "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+          "erisim_tarihi": "2026-12-02"
+        },
+        {
+          "kaynak": "KGM",
+          "detay": "Ovit Dağı Geçidi (53-35) (kapali) [ayni sehir, puana eklenmedi]",
+          "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+          "erisim_tarihi": "2026-12-02"
+        },
+        {
+          "kaynak": "KGM",
+          "detay": "Trabzon-Gümüşhane İl Sınırı-Salmankaş Geçidi (29-26) (kapali) [ayni sehir, puana eklenmedi]",
+          "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+          "erisim_tarihi": "2026-12-02"
+        },
+        {
+          "kaynak": "KGM",
+          "detay": "OF-ÇAYKARA-BAYBURT (SOĞANLI GEÇİDİ) (915-01) (kapali) [ayni sehir, puana eklenmedi]",
+          "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+          "erisim_tarihi": "2026-12-02"
+        },
+        {
+          "kaynak": "KGM",
+          "detay": "OF-ÇAYKARA-BAYBURT (SOĞANLI GEÇİDİ) (915-02) (kapali) [ayni sehir, puana eklenmedi]",
+          "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+          "erisim_tarihi": "2026-12-02"
         }
       ]
     }
