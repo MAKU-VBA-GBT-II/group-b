@@ -1,6 +1,6 @@
 {
   "mesaj_id": "MSG-G3-20261205-A2-001",
-  "uretim_zamani": "2026-12-05T21:08:10Z",
+  "uretim_zamani": "2026-12-05T23:09:25Z",
   "kaynak_ajan": "Ajan_2_RiskAnaliz",
   "hedef_ajan": "Ajan_3_Denetim",
   "referans_mesaj_id": "MSG-G3-20261202-A1-001",
@@ -66,7 +66,10 @@
         "ortalama_risk_puani": 65.83,
         "yuksek_riskli_adet": 4
       }
-    ]
+    ],
+    "ajan1_mesaj_id": "MSG-G3-20261202-A1-001",
+    "ajan1_uretim_zamani": "2026-12-02T18:37:00Z",
+    "uretim_zamani": "2026-12-05T23:09:25Z"
   },
   "yuksek_riskli_sevkiyatlar": [
     {
@@ -137,7 +140,9 @@
           "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
           "erisim_tarihi": "2026-12-02"
         }
-      ]
+      ],
+      "ajan1_mesaj_id": "MSG-G3-20261202-A1-001",
+      "uretim_zamani": "2026-12-05T23:09:25Z"
     },
     {
       "sevkiyat_id": "SVK-G3-0059",
@@ -206,7 +211,9 @@
           "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
           "erisim_tarihi": "2026-12-02"
         }
-      ]
+      ],
+      "ajan1_mesaj_id": "MSG-G3-20261202-A1-001",
+      "uretim_zamani": "2026-12-05T23:09:25Z"
     },
     {
       "sevkiyat_id": "SVK-G3-0072",
@@ -275,7 +282,9 @@
           "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
           "erisim_tarihi": "2026-12-02"
         }
-      ]
+      ],
+      "ajan1_mesaj_id": "MSG-G3-20261202-A1-001",
+      "uretim_zamani": "2026-12-05T23:09:25Z"
     },
     {
       "sevkiyat_id": "SVK-G3-0022",
@@ -320,7 +329,9 @@
           "kaynak_url": "https://www.mgm.gov.tr/Meteouyari/turkiye.aspx?Gun=2",
           "erisim_tarihi": "2026-12-01"
         }
-      ]
+      ],
+      "ajan1_mesaj_id": "MSG-G3-20261202-A1-001",
+      "uretim_zamani": "2026-12-05T23:09:25Z"
     },
     {
       "sevkiyat_id": "SVK-G3-0104",
@@ -371,7 +382,9 @@
           "kaynak_url": "https://www.mgm.gov.tr/Meteouyari/turkiye.aspx?Gun=2",
           "erisim_tarihi": "2026-12-01"
         }
-      ]
+      ],
+      "ajan1_mesaj_id": "MSG-G3-20261202-A1-001",
+      "uretim_zamani": "2026-12-05T23:09:25Z"
     },
     {
       "sevkiyat_id": "SVK-G3-0003",
@@ -422,7 +435,9 @@
           "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
           "erisim_tarihi": "2026-12-02"
         }
-      ]
+      ],
+      "ajan1_mesaj_id": "MSG-G3-20261202-A1-001",
+      "uretim_zamani": "2026-12-05T23:09:25Z"
     },
     {
       "sevkiyat_id": "SVK-G3-0008",
@@ -473,7 +488,9 @@
           "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
           "erisim_tarihi": "2026-12-02"
         }
-      ]
+      ],
+      "ajan1_mesaj_id": "MSG-G3-20261202-A1-001",
+      "uretim_zamani": "2026-12-05T23:09:25Z"
     },
     {
       "sevkiyat_id": "SVK-G3-0024",
@@ -524,7 +541,9 @@
           "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
           "erisim_tarihi": "2026-12-02"
         }
-      ]
+      ],
+      "ajan1_mesaj_id": "MSG-G3-20261202-A1-001",
+      "uretim_zamani": "2026-12-05T23:09:25Z"
     },
     {
       "sevkiyat_id": "SVK-G3-0043",
@@ -575,7 +594,9 @@
           "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
           "erisim_tarihi": "2026-12-02"
         }
-      ]
+      ],
+      "ajan1_mesaj_id": "MSG-G3-20261202-A1-001",
+      "uretim_zamani": "2026-12-05T23:09:25Z"
     },
     {
       "sevkiyat_id": "SVK-G3-0054",
@@ -626,7 +647,9 @@
           "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
           "erisim_tarihi": "2026-12-02"
         }
-      ]
+      ],
+      "ajan1_mesaj_id": "MSG-G3-20261202-A1-001",
+      "uretim_zamani": "2026-12-05T23:09:25Z"
     },
     {
       "sevkiyat_id": "SVK-G3-0066",
@@ -677,7 +700,9 @@
           "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
           "erisim_tarihi": "2026-12-02"
         }
-      ]
+      ],
+      "ajan1_mesaj_id": "MSG-G3-20261202-A1-001",
+      "uretim_zamani": "2026-12-05T23:09:25Z"
     },
     {
       "sevkiyat_id": "SVK-G3-0075",
@@ -728,7 +753,9 @@
           "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
           "erisim_tarihi": "2026-12-02"
         }
-      ]
+      ],
+      "ajan1_mesaj_id": "MSG-G3-20261202-A1-001",
+      "uretim_zamani": "2026-12-05T23:09:25Z"
     },
     {
       "sevkiyat_id": "SVK-G3-0113",
@@ -779,7 +806,9 @@
           "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
           "erisim_tarihi": "2026-12-02"
         }
-      ]
+      ],
+      "ajan1_mesaj_id": "MSG-G3-20261202-A1-001",
+      "uretim_zamani": "2026-12-05T23:09:25Z"
     },
     {
       "sevkiyat_id": "SVK-G3-0138",
@@ -830,7 +859,9 @@
           "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
           "erisim_tarihi": "2026-12-02"
         }
-      ]
+      ],
+      "ajan1_mesaj_id": "MSG-G3-20261202-A1-001",
+      "uretim_zamani": "2026-12-05T23:09:25Z"
     },
     {
       "sevkiyat_id": "SVK-G3-0006",
@@ -869,7 +900,9 @@
           "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
           "erisim_tarihi": "2026-12-02"
         }
-      ]
+      ],
+      "ajan1_mesaj_id": "MSG-G3-20261202-A1-001",
+      "uretim_zamani": "2026-12-05T23:09:25Z"
     },
     {
       "sevkiyat_id": "SVK-G3-0017",
@@ -908,7 +941,9 @@
           "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
           "erisim_tarihi": "2026-12-02"
         }
-      ]
+      ],
+      "ajan1_mesaj_id": "MSG-G3-20261202-A1-001",
+      "uretim_zamani": "2026-12-05T23:09:25Z"
     },
     {
       "sevkiyat_id": "SVK-G3-0052",
@@ -976,7 +1011,9 @@
           "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
           "erisim_tarihi": "2026-12-02"
         }
-      ]
+      ],
+      "ajan1_mesaj_id": "MSG-G3-20261202-A1-001",
+      "uretim_zamani": "2026-12-05T23:09:25Z"
     },
     {
       "sevkiyat_id": "SVK-G3-0090",
@@ -1044,7 +1081,9 @@
           "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
           "erisim_tarihi": "2026-12-02"
         }
-      ]
+      ],
+      "ajan1_mesaj_id": "MSG-G3-20261202-A1-001",
+      "uretim_zamani": "2026-12-05T23:09:25Z"
     },
     {
       "sevkiyat_id": "SVK-G3-0129",
@@ -1112,7 +1151,9 @@
           "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
           "erisim_tarihi": "2026-12-02"
         }
-      ]
+      ],
+      "ajan1_mesaj_id": "MSG-G3-20261202-A1-001",
+      "uretim_zamani": "2026-12-05T23:09:25Z"
     },
     {
       "sevkiyat_id": "SVK-G3-0034",
@@ -1168,7 +1209,9 @@
           "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
           "erisim_tarihi": "2026-12-02"
         }
-      ]
+      ],
+      "ajan1_mesaj_id": "MSG-G3-20261202-A1-001",
+      "uretim_zamani": "2026-12-05T23:09:25Z"
     }
   ]
 }

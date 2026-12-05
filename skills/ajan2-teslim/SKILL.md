@@ -6,7 +6,7 @@ description: Ajan 2 risk analizi çıktısını ortak JSON mesaj formatına (Aja
 # ajan2-teslim — Ajan 2 Teslim ve Mesaj Paketleme Skill'i
 
 ## Amaç
-`src/ajan2_risk.py` tarafından üretilen risk puanlarını, rota özetini ve yüksek riskli sevkiyat listesini `docs/mesaj-bicimi.md` sözleşmesine uygun olarak Ajan 3'ün (`Ajan_3_Denetim`) beklediği ortak JSON mesaj biçimine (`data/ornek-ajan2.json`) ve tam risk tablosuna (`data/ajan2_risk_analizi.csv`) dönüştürür.
+`src/ajan2_risk.py` tarafından üretilen risk puanlarını, rota özetini ve yüksek riskli sevkiyat listesini `docs/mesaj-bicimi.md` sözleşmesine uygun olarak Ajan 3'ün (`Ajan_3_Denetim`) beklediği ortak JSON mesaj biçimine (örnek: `data/ornek-ajan2.json`; Çekirdek koşusunda `runs/<oturum-id>/ajan2.json`) ve tam risk tablosuna dönüştürür.
 
 ## Çıktı Formatı ve Kurallar
 1. **JSON Mesaj Zarfı (`data/ornek-ajan2.json`):**
@@ -18,8 +18,19 @@ description: Ajan 2 risk analizi çıktısını ortak JSON mesaj formatına (Aja
    - `referans_mesaj_id`: Ajan 1 mesaj ID'si
    - `kaynaklar`: Kullanılan tüm benzersiz dış `kaynak_url` ve `erisim_tarihi` listesi
    - `ozet` ve `yuksek_riskli_sevkiyatlar`
-2. **CSV Raporu (`data/ajan2_risk_analizi.csv`):** Tüm sevkiyatların risk puanı, seviyesi, ek gecikme saati ve yakıt etkili ücreti.
+2. **CSV Raporu:** Tüm sevkiyatların risk puanı, seviyesi, ek gecikme saati, yakıt etkili ücreti, `kaynak_url_listesi`, `ajan1_mesaj_id` ve `uretim_zamani`. Yol: `--cikti` verildiyse aynı klasörde `ajan2_risk.csv`, yoksa `data/ajan2_risk_analizi.csv`.
 3. **Teslim Öncesi Doğrulama:** `yuksek_riskli_sevkiyatlar` içindeki her kaydın en az bir geçerli `kaynak_url` + `erisim_tarihi` kanıtı taşıması zorunludur; aksi halde teslim paketi yazılmaz ve `GeriGonderimHatasi` fırlatılır.
+4. **İzlenebilirlik:** Her sayı kaynağını ve üretim zamanını taşır: `ozet` ve her sevkiyat kaydında `ajan1_mesaj_id` ve `uretim_zamani`; `ozet.ajan1_uretim_zamani`; her sevkiyatta `dayanak_kaynaklar` (`kaynak_url`, `erisim_tarihi`).
+5. **Çıktı yolu:** `--cikti runs/<oturum-id>/ajan2.json` (Çekirdek); verilmezse `data/ajan2_mesaj.json`.
+
+## Ajan 3 Reddine Yanıt (`--red-json`)
+```bash
+python src/ajan2_risk.py --ajan1-json runs/<id>/ajan1.json --cikti runs/<id>/ajan2.json --red-json runs/<id>/ajan3_red.json
+```
+- Zarf `durum: red` ve `hedef_ajan: Ajan_2_RiskAnaliz` olmalıdır; değilse çıkış kodu `1`.
+- `sorunlu_alanlar` Ajan 1'in getirdiği veriyi gösteriyorsa (`kaynak_url`, `erisim_tarihi`, `kaynaklar`, `veri.`), Ajan 2 düzeltemez: reddi gerekçesi ve Ajan 3 red kimliğiyle `ajan2_red.json` olarak Ajan 1'e aktarır (çıkış kodu `2`).
+- Aksi halde yeniden hesaplar; yeni paket `mesaj_id` `...-A2-002` olur ve `geri_gonderme` alanında yanıt verilen red (`red_mesaj_id`, `kaynak_ajan`, `gerekce`, `sorunlu_alanlar`) yazılır (çıkış kodu `0`).
+- Tur sayısı ve üst sınır (en fazla 2) Çekirdek'tedir.
 
 ## Örnek Çıktı Parçası
 ```json
