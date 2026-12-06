@@ -1,27 +1,24 @@
 ---
 name: ajan3-teslim
-description: Riskli sevkiyatlar için resmi duyuru bağlantılı şeffaf müşteri mesajları üretir ve ACP uyumlu teslim paketi hazırlar.
+description: Onaylanan riskli sevkiyatlar için resmi duyuru bağlantılı şeffaf müşteri mesajları üretir ve Çekirdek oturum klasörüne ACP teslim paketi + Markdown raporu yazar.
 ---
 
-# ajan3-teslim — Ajan 3 Müşteri Mesajı ve Nihai Teslim Skill'i
+# ajan3-teslim — Ajan 3 Müşteri Mesajı ve Nihai Teslim Skill'i (İnşa Haftası 2)
 
 ## Amaç
-Denetimden geçen kritik riskli sevkiyatlar için müşteriye iletilecek şeffaf, resmi Karayolları (KGM) veya Meteoroloji (MGM) dayanak bağlantılarını içeren bilgilendirme metinlerini oluşturur. Nihai sonuçları `docs/oneri.md` §6 ve `docs/veri-sozlugu.md` v3.0 standartlarında ACP JSON paketi (`data/ajan3_mesaj.json`) ve yönetim denetim raporu (`data/ajan3_denetim_raporu.md`) olarak teslim eder.
+Denetimden geçen kritik riskli sevkiyatlar için müşteriye iletilecek şeffaf, resmi Karayolları (KGM) veya Meteoroloji (MGM) dayanak bağlantılarını içeren bilgilendirme metinlerini oluşturur. Nihai sonuçları Çekirdek oturum klasörüne (`runs/<oturum-id>/`) standart JSON paketi (`durum: "onay"`) ve yönetim denetim raporu olarak teslim eder.
 
-## Girdiler
-- Onaylanan yüksek riskli sevkiyatlar listesi
-- Ajan 2 kaynak nesneleri
-
-## Çıktılar
-- **`data/ajan3_mesaj.json`**: Çekirdek ve Arayüz modülünün beklediği nihai ACP mesaj paketi.
-- **`data/ajan3_denetim_raporu.md`**: Yönetim ve PM incelemesi için Markdown formatında denetim raporu.
+## Çıktılar (Parametreli — Çekirdek Uyumlu)
+- **`--cikti` / `--cikti-json`** (`runs/<oturum-id>/ajan3.json`, varsayılan `data/ajan3_mesaj.json`): `durum: "onay"`, `denetim_ozeti`, `denetlenen_yuksek_riskli_sevkiyatlar` ve `musteri_bildirim_mesajlari` alanlarını içeren nihai ACP mesaj paketi.
+- **`--cikti-md`** (`runs/<oturum-id>/ajan3_rapor.md`, varsayılan `data/ajan3_denetim_raporu.md`): Kullanıcıya ve yönetime sunulacak Markdown denetim ve müşteri bilgilendirme raporu.
+- **`--cikti-red-json`** (`runs/<oturum-id>/ajan3_red.json`): Yalnızca denetim reddi durumunda yazılan `docs/mesaj-bicimi.md` §4 standart red zarfı (çıkış kodu `2`).
 
 ## Müşteri Mesajı Standartları
 1. Sevkiyat takip numarası (`sevkiyat_id`), güzergah ve tahmini ek gecikme süresi net belirtilir.
 2. Gecikmenin dayandığı resmi KGM veya MGM duyurusu **tıklanabilir web bağlantısı** olarak mesaja eklenir.
-3. Şirketin kurumsal ve profesyonel dil standardı korunur.
+3. Kodda ve çıktılarda kişisel veri, API anahtarı veya `.env` bilgisi bulunmaz.
 
-## Nasıl Çalıştırılır
+## Nasıl Çalıştırılır (Çekirdek Akışı)
 ```bash
-python src/ajan3_denetim.py --cikti-json data/ajan3_mesaj.json --cikti-md data/ajan3_denetim_raporu.md
+python src/ajan3_denetim.py --ajan2-json runs/<oturum-id>/ajan2.json --cikti runs/<oturum-id>/ajan3.json
 ```
