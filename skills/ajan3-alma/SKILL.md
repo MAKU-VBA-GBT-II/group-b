@@ -1,36 +1,35 @@
 ---
 name: ajan3-alma
-description: Ajan 3 için Ajan 2 risk analiz paketini alır; şema, tazelik, sayısal tutarlılık ve şirket veri seti uyumunu denetler.
+description: Ajan 3 için Ajan 2'nin gerçek risk analiz paketini alır; şema, tazelik, sayısal tutarlılık, kaynak zorunluluğu ve şirket veri seti uyumunu denetler.
 ---
 
-# ajan3-alma — Ajan 3 Girdi Alma ve Doğrulama Skill'i
+# ajan3-alma — Ajan 3 Girdi Alma ve Doğrulama Skill'i (İnşa Haftası 2)
 
 ## Amaç
-Ajan 2'den gelen risk analiz sonuç paketini (`data/ajan2_mesaj.json`) ve şirket sevkiyat veri setini (`data/lojistik_sevkiyat_g3_ornek.csv`) alır; `docs/veri-sozlugu.md` (v3.0) ve Duyuru 10 şartlarına göre doğrular. Eksik, bayat veya tutarsız girdi durumunda işi gerekçesiyle Ajan 2'ye geri gönderir.
+Çekirdek üzerinden gelen gerçek Ajan 2 risk analiz paketini (`runs/<oturum-id>/ajan2.json`, varsayılan `data/ajan2_mesaj.json`) ve şirket sevkiyat veri setini (`data/lojistik_sevkiyat_g3_ornek.csv`) alır; `docs/mesaj-bicimi.md` ve `docs/veri-sozlugu.md` (v3.0) kurallarına göre doğrular. Eksik, bayat, tutarsız veya eşik üstü risk tespitinde standart red zarfı üreterek işi gerekçesiyle ilgili ajana (`Ajan_1_WebToplayici` veya `Ajan_2_RiskAnaliz`) geri gönderir.
 
-## Girdiler
-- Ajan 2 mesaj paketi: `--ajan2-json` (varsayılan `data/ajan2_mesaj.json`)
-- Şirket sevkiyat verisi: `--sevkiyat-csv` (varsayılan `data/lojistik_sevkiyat_g3_ornek.csv`)
+## Girdiler (Parametreli — Çekirdek Uyumlu)
+- `--ajan2-json`: Ajan 2 mesaj paketi (`runs/<oturum-id>/ajan2.json`, varsayılan `data/ajan2_mesaj.json`)
+- `--sevkiyat-csv`: Şirket sevkiyat verisi (varsayılan `data/lojistik_sevkiyat_g3_ornek.csv`)
+- `--max-yas-gun`: Paket tazelik üst sınırı (varsayılan `7`)
+- `--referans-tarih`: Tazelik kontrolü için referans tarih `YYYY-MM-DD` (varsayılan: bugün)
+- `--zorunlu-kaynaklar`: Opsiyonel virgülle ayrılmış zorunlu dış kaynak listesi (örn. `MGM,KGM,AKARYAKIT`)
+- `--max-ort-risk`: Opsiyonel ortalama risk üst sınırı (gerçek koşuda red döngüsü tetikleme senaryosu)
 
 ## Kontrol Kuralları
 1. **Zarf ve Kimlik Denetimi:** `mesaj_id`, `uretim_zamani`, `kaynak_ajan` (`Ajan_2_RiskAnaliz`), `hedef_ajan` (`Ajan_3_Denetim`) alanları doğrulanır.
-2. **Tazelik Denetimi:** Ajan 2 paketinin üretim zamanı 7 günden eski olamaz.
-3. **Sayısal Tutarlılık:** `toplam_sevkiyat == aktif_sevkiyat + iptal_sevkiyat` eşitliği sağlanmalı, ortalama risk puanı 0–100 arasında olmalıdır.
-4. **Kaynak İzlenebilirliği:** Paketteki tüm dayanak kaynaklarda geçerli `http://` veya `https://` `kaynak_url` bulunmalıdır.
-5. **Veri Kümesi Eşleşmesi:** Riskli olarak bildirilen sevkiyat kimlikleri (`sevkiyat_id`) şirketin aktif sevkiyat veri setinde mevcut olmalıdır.
+2. **Tazelik Denetimi:** Ajan 2 paketinin üretim zamanı `--max-yas-gun` (varsayılan 7 gün) sınırını aşamaz (`ERR_STALE_DATA`).
+3. **Sayısal Tutarlılık:** `toplam_sevkiyat == aktif_sevkiyat + iptal_sevkiyat` eşitliği sağlanmalı, risk puanları 0–100 arasında olmalıdır (`ERR_NUMERICAL_INCONSISTENCY`, `ERR_INVALID_RISK_SCORE`).
+4. **Kaynak İzlenebilirliği:** Tüm dayanak kaynaklarda geçerli `http://` veya `https://` `kaynak_url` bulunmalıdır (`ERR_INVALID_URL` / `ERR_MISSING_SOURCE` ➔ `hedef_ajan: Ajan_1_WebToplayici`).
+5. **Veri Kümesi Eşleşmesi:** Riskli olarak bildirilen `sevkiyat_id` kayıtları şirket CSV veri setinde mevcut olmalıdır (`ERR_UNKNOWN_SHIPMENT`).
 
-## Nasıl Çalıştırılır
+## Nasıl Çalıştırılır (Çekirdek Akışı)
 ```bash
-python src/ajan3_denetim.py --ajan2-json data/ajan2_mesaj.json --sevkiyat-csv data/lojistik_sevkiyat_g3_ornek.csv
+python src/ajan3_denetim.py --ajan2-json runs/<oturum-id>/ajan2.json --cikti runs/<oturum-id>/ajan3.json
 ```
 
-## Geri Gönderim (Reddetme) Protokolü (Duyuru 11 & docs/mesaj-bicimi.md §4)
-Girdide kural ihlali tespit edildiğinde standart red zarfı (`durum: red`, `hata_kodu`, `sorunlu_alanlar`) üretilir ve iş gerekçesiyle Ajan 2'ye iade edilir:
-1. `toplam_sevkiyat != aktif_sevkiyat + iptal_sevkiyat` sayısal uyumsuzluğu (`ERR_NUMERICAL_INCONSISTENCY`).
-2. 0–100 aralığı dışında kalan risk puanları veya bayat tarihli paket (`ERR_STALE_DATA`).
-3. Eksik `kaynak_url` veya şirket veri setinde bulunmayan `sevkiyat_id` (`ERR_SCHEMA_MISSING`).
-
-Örnek red zarfı kanıtı: `data/ajan3_red_ornek.json`.
-```bash
-python src/ajan3_denetim.py --red-ornek
-```
+## Geri Gönderim (Reddetme) Protokolü (Duyuru 12 & `docs/mesaj-bicimi.md` §4)
+Kural ihlali veya denetim politikası aşımı tespit edildiğinde:
+- `runs/<oturum-id>/ajan3_red.json` (veya `--cikti-red-json`) dosyasına standart red zarfı (`durum: red`, `hedef_ajan`, `referans_mesaj_id`, `gerekce`, `sorunlu_alanlar`, `hata_kodu`) yazılır.
+- Betik Çekirdek'in yakalaması için **`2` çıkış koduyla** sonlanır (`0` = onay, `2` = red zarfı yazıldı, `1` = sistem/dosya hatası).
+- Gerçek koşuda red döngüsünü sınamak için `--max-ort-risk` veya `--zorunlu-kaynaklar` eşiği kullanılabilir.

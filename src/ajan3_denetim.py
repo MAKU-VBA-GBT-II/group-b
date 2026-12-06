@@ -18,6 +18,23 @@ KOK_DIZIN = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 class GeriGonderimHatasi(ValueError):
     """Ajan 2 çıktısı şema, tazelik, sayısal tutarlılık veya kaynak kuralını ihlal ettiğinde fırlatılır."""
 
+    def __init__(
+        self,
+        gerekce,
+        sorunlu_alanlar=None,
+        hata_kodu="ERR_VALIDATION_FAILED",
+        hedef_ajan="Ajan_2_RiskAnaliz",
+        referans_mesaj_id=None,
+    ):
+        super().__init__(gerekce)
+        self.gerekce = gerekce
+        self.sorunlu_alanlar = (
+            list(sorunlu_alanlar) if sorunlu_alanlar else ["paket"]
+        )
+        self.hata_kodu = hata_kodu
+        self.hedef_ajan = hedef_ajan
+        self.referans_mesaj_id = referans_mesaj_id
+
 
 def red_zarfi_uret(
     ajan2_paketi,
@@ -26,9 +43,10 @@ def red_zarfi_uret(
     hata_kodu="ERR_GENERIC",
     cikti_yolu=None,
     zaman_damgasi=None,
+    hedef_ajan="Ajan_2_RiskAnaliz",
 ):
     """
-    Duyuru 11 ve docs/mesaj-bicimi.md §4 Standardı:
+    Duyuru 11/12 ve docs/mesaj-bicimi.md §4 Standardı:
     Ajan 2 girdisinde kural ihlali tespit edildiğinde standart red zarfı üretir.
     """
     zaman_str = (
@@ -36,17 +54,19 @@ def red_zarfi_uret(
         if zaman_damgasi
         else datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     )
-    gun_str = datetime.now(timezone.utc).strftime("%Y%m%d")
+    gun_str = zaman_str[:10].replace("-", "")
     mesaj_id = f"MSG-G3-{gun_str}-RED-001"
+
+    ref_id = "BILINMIYOR"
+    if isinstance(ajan2_paketi, dict) and ajan2_paketi.get("mesaj_id"):
+        ref_id = ajan2_paketi["mesaj_id"]
 
     red_paketi = {
         "mesaj_id": mesaj_id,
         "uretim_zamani": zaman_str,
         "kaynak_ajan": "Ajan_3_Denetim",
-        "hedef_ajan": "Ajan_2_RiskAnaliz",
-        "referans_mesaj_id": (
-            ajan2_paketi.get("mesaj_id") if isinstance(ajan2_paketi, dict) else "BILINMIYOR"
-        ),
+        "hedef_ajan": hedef_ajan,
+        "referans_mesaj_id": ref_id,
         "durum": "red",
         "gerekce": gerekce,
         "sorunlu_alanlar": sorunlu_alanlar if isinstance(sorunlu_alanlar, list) else [str(sorunlu_alanlar)],
@@ -87,14 +107,29 @@ def _url_gecerli_mi(url):
     return bool(re.match(r"^https?://[^\s/$.?#].[^\s]*$", url.strip()))
 
 
-def al_ve_denetle(ajan2_paketi, sevkiyat_kayitlari=None, bugun=None):
+def al_ve_denetle(
+    ajan2_paketi,
+    sevkiyat_kayitlari=None,
+    bugun=None,
+    max_yas_gun=7,
+    zorunlu_kaynaklar=None,
+    max_ort_risk=None,
+):
     """
-    Duyuru 10 Kural 1 (Alma Skill'i):
-    Ajan 2'den gelen JSON mesaj paketini alır; şema, tazelik, sayısal tutarlılık
-    ve şirket verisiyle uyumluluk açısından doğrular. Kural dışı durumda GeriGonderimHatasi fırlatır.
+    Duyuru 10/12 Kural 1 (Alma Skill'i):
+    Ajan 2'den gelen JSON mesaj paketini alır; şema, tazelik, sayısal tutarlılık,
+    denetim politikası ve şirket verisiyle uyumluluk açısından doğrular.
+    Kural dışı durumda yapılandırılmış GeriGonderimHatasi fırlatır.
     """
     if not isinstance(ajan2_paketi, dict):
-        raise GeriGonderimHatasi("Ajan 2 girdi paketi geçerli bir JSON/sözlük nesnesi olmalıdır.")
+        raise GeriGonderimHatasi(
+            "Ajan 2 girdi paketi geçerli bir JSON/sözlük nesnesi olmalıdır.",
+            sorunlu_alanlar=["paket"],
+            hata_kodu="ERR_SCHEMA_MISSING",
+            hedef_ajan="Ajan_2_RiskAnaliz",
+        )
+
+    ref_id = ajan2_paketi.get("mesaj_id")
 
     zorunlu_kok_alanlar = [
         "mesaj_id",
@@ -107,44 +142,115 @@ def al_ve_denetle(ajan2_paketi, sevkiyat_kayitlari=None, bugun=None):
     ]
     for alan in zorunlu_kok_alanlar:
         if alan not in ajan2_paketi:
-            raise GeriGonderimHatasi(f"Ajan 2 paketinde zorunlu alan eksik: '{alan}'")
+            raise GeriGonderimHatasi(
+                f"Ajan 2 paketinde zorunlu alan eksik: '{alan}'",
+                sorunlu_alanlar=[alan],
+                hata_kodu="ERR_SCHEMA_MISSING",
+                hedef_ajan="Ajan_2_RiskAnaliz",
+                referans_mesaj_id=ref_id,
+            )
 
     if not re.match(r"^MSG-[A-Z0-9\-]+$", ajan2_paketi["mesaj_id"]):
-        raise GeriGonderimHatasi(f"Geçersiz mesaj_id formatı: '{ajan2_paketi['mesaj_id']}'")
+        raise GeriGonderimHatasi(
+            f"Geçersiz mesaj_id formatı: '{ajan2_paketi['mesaj_id']}'",
+            sorunlu_alanlar=["mesaj_id"],
+            hata_kodu="ERR_SCHEMA_MISSING",
+            hedef_ajan="Ajan_2_RiskAnaliz",
+            referans_mesaj_id=ref_id,
+        )
 
     if ajan2_paketi["kaynak_ajan"] != "Ajan_2_RiskAnaliz":
         raise GeriGonderimHatasi(
-            f"Beklenmeyen kaynak ajan: '{ajan2_paketi['kaynak_ajan']}'. 'Ajan_2_RiskAnaliz' bekleniyordu."
+            f"Beklenmeyen kaynak ajan: '{ajan2_paketi['kaynak_ajan']}'. 'Ajan_2_RiskAnaliz' bekleniyordu.",
+            sorunlu_alanlar=["kaynak_ajan"],
+            hata_kodu="ERR_SCHEMA_MISSING",
+            hedef_ajan="Ajan_2_RiskAnaliz",
+            referans_mesaj_id=ref_id,
         )
 
     if ajan2_paketi["hedef_ajan"] != "Ajan_3_Denetim":
         raise GeriGonderimHatasi(
-            f"Beklenmeyen hedef ajan: '{ajan2_paketi['hedef_ajan']}'. 'Ajan_3_Denetim' bekleniyordu."
+            f"Beklenmeyen hedef ajan: '{ajan2_paketi['hedef_ajan']}'. 'Ajan_3_Denetim' bekleniyordu.",
+            sorunlu_alanlar=["hedef_ajan"],
+            hata_kodu="ERR_SCHEMA_MISSING",
+            hedef_ajan="Ajan_2_RiskAnaliz",
+            referans_mesaj_id=ref_id,
         )
 
     uretim_tarihi = _tarih_cozumle(ajan2_paketi["uretim_zamani"])
     referans_bugun = bugun if bugun is not None else date.today()
     fark_gun = abs((referans_bugun - uretim_tarihi).days)
-    if fark_gun > 7:
+    if fark_gun > max_yas_gun:
         raise GeriGonderimHatasi(
-            f"Ajan 2 veri paketi bayat ({fark_gun} gün önce üretilmiş). En fazla 7 gün izin verilir."
+            f"Ajan 2 veri paketi bayat ({fark_gun} gün önce üretilmiş). En fazla {max_yas_gun} gün izin verilir.",
+            sorunlu_alanlar=["uretim_zamani"],
+            hata_kodu="ERR_STALE_DATA",
+            hedef_ajan="Ajan_2_RiskAnaliz",
+            referans_mesaj_id=ref_id,
         )
 
     kaynaklar = ajan2_paketi.get("kaynaklar", [])
     if not isinstance(kaynaklar, list) or len(kaynaklar) == 0:
-        raise GeriGonderimHatasi("Ajan 2 paketinde en az 1 dayanak kaynak listelenmelidir.")
+        raise GeriGonderimHatasi(
+            "Ajan 2 paketinde en az 1 dayanak kaynak listelenmelidir.",
+            sorunlu_alanlar=["kaynaklar"],
+            hata_kodu="ERR_MISSING_SOURCE",
+            hedef_ajan="Ajan_1_WebToplayici",
+            referans_mesaj_id=ref_id,
+        )
 
-    for k in kaynaklar:
+    mevcut_kaynak_adlari = set()
+    for idx, k in enumerate(kaynaklar):
         if not isinstance(k, dict):
-            raise GeriGonderimHatasi(f"Geçersiz kaynak formatı: {k}")
+            raise GeriGonderimHatasi(
+                f"Geçersiz kaynak formatı: {k}",
+                sorunlu_alanlar=[f"kaynaklar[{idx}]"],
+                hata_kodu="ERR_SCHEMA_MISSING",
+                hedef_ajan="Ajan_1_WebToplayici",
+                referans_mesaj_id=ref_id,
+            )
         if "kaynak" not in k or "kaynak_url" not in k:
-            raise GeriGonderimHatasi(f"Kaynakta 'kaynak' veya 'kaynak_url' eksik: {k}")
+            raise GeriGonderimHatasi(
+                f"Kaynakta 'kaynak' veya 'kaynak_url' eksik: {k}",
+                sorunlu_alanlar=[f"kaynaklar[{idx}].kaynak_url"],
+                hata_kodu="ERR_SCHEMA_MISSING",
+                hedef_ajan="Ajan_1_WebToplayici",
+                referans_mesaj_id=ref_id,
+            )
         if not _url_gecerli_mi(k["kaynak_url"]):
-            raise GeriGonderimHatasi(f"Kaynak URL formatı geçersiz: '{k.get('kaynak_url')}'")
+            raise GeriGonderimHatasi(
+                f"Kaynak URL formatı geçersiz: '{k.get('kaynak_url')}'",
+                sorunlu_alanlar=[f"kaynaklar[{idx}].kaynak_url"],
+                hata_kodu="ERR_INVALID_URL",
+                hedef_ajan="Ajan_1_WebToplayici",
+                referans_mesaj_id=ref_id,
+            )
+        mevcut_kaynak_adlari.add(str(k["kaynak"]).strip().upper())
+
+    if zorunlu_kaynaklar:
+        eksik_kaynaklar = [
+            zk.strip().upper()
+            for zk in zorunlu_kaynaklar
+            if zk.strip() and zk.strip().upper() not in mevcut_kaynak_adlari
+        ]
+        if eksik_kaynaklar:
+            raise GeriGonderimHatasi(
+                f"Zorunlu dış veri kaynakları eksik: {', '.join(eksik_kaynaklar)}.",
+                sorunlu_alanlar=["kaynaklar"],
+                hata_kodu="ERR_MISSING_SOURCE",
+                hedef_ajan="Ajan_1_WebToplayici",
+                referans_mesaj_id=ref_id,
+            )
 
     ozet = ajan2_paketi.get("ozet", {})
     if not isinstance(ozet, dict):
-        raise GeriGonderimHatasi("Özet alanı geçerli bir sözlük olmalıdır.")
+        raise GeriGonderimHatasi(
+            "Özet alanı geçerli bir sözlük olmalıdır.",
+            sorunlu_alanlar=["ozet"],
+            hata_kodu="ERR_SCHEMA_MISSING",
+            hedef_ajan="Ajan_2_RiskAnaliz",
+            referans_mesaj_id=ref_id,
+        )
 
     zorunlu_ozet_alanlar = [
         "toplam_sevkiyat",
@@ -154,50 +260,122 @@ def al_ve_denetle(ajan2_paketi, sevkiyat_kayitlari=None, bugun=None):
     ]
     for alan in zorunlu_ozet_alanlar:
         if alan not in ozet:
-            raise GeriGonderimHatasi(f"Özet alanında zorunlu metrik eksik: '{alan}'")
+            raise GeriGonderimHatasi(
+                f"Özet alanında zorunlu metrik eksik: '{alan}'",
+                sorunlu_alanlar=[f"ozet.{alan}"],
+                hata_kodu="ERR_SCHEMA_MISSING",
+                hedef_ajan="Ajan_2_RiskAnaliz",
+                referans_mesaj_id=ref_id,
+            )
 
     toplam = ozet["toplam_sevkiyat"]
     aktif = ozet["aktif_sevkiyat"]
     iptal = ozet["iptal_sevkiyat"]
     if not (isinstance(toplam, int) and isinstance(aktif, int) and isinstance(iptal, int)):
-        raise GeriGonderimHatasi("Sevkiyat sayıları tam sayı olmalıdır.")
+        raise GeriGonderimHatasi(
+            "Sevkiyat sayıları tam sayı olmalıdır.",
+            sorunlu_alanlar=["ozet.toplam_sevkiyat", "ozet.aktif_sevkiyat", "ozet.iptal_sevkiyat"],
+            hata_kodu="ERR_NUMERICAL_INCONSISTENCY",
+            hedef_ajan="Ajan_2_RiskAnaliz",
+            referans_mesaj_id=ref_id,
+        )
     if toplam != aktif + iptal:
         raise GeriGonderimHatasi(
-            f"Sayısal tutarsızlık: toplam ({toplam}) != aktif ({aktif}) + iptal ({iptal})"
+            f"Sayısal tutarsızlık: toplam ({toplam}) != aktif ({aktif}) + iptal ({iptal})",
+            sorunlu_alanlar=["ozet.toplam_sevkiyat", "ozet.aktif_sevkiyat", "ozet.iptal_sevkiyat"],
+            hata_kodu="ERR_NUMERICAL_INCONSISTENCY",
+            hedef_ajan="Ajan_2_RiskAnaliz",
+            referans_mesaj_id=ref_id,
         )
 
-    ort_risk = ozet["ortalama_risk_puani"]
-    if not (0.0 <= float(ort_risk) <= 100.0):
-        raise GeriGonderimHatasi(f"Ortalama risk puanı 0-100 aralığı dışında: {ort_risk}")
+    ort_risk = float(ozet["ortalama_risk_puani"])
+    if not (0.0 <= ort_risk <= 100.0):
+        raise GeriGonderimHatasi(
+            f"Ortalama risk puanı 0-100 aralığı dışında: {ort_risk}",
+            sorunlu_alanlar=["ozet.ortalama_risk_puani"],
+            hata_kodu="ERR_INVALID_RISK_SCORE",
+            hedef_ajan="Ajan_2_RiskAnaliz",
+            referans_mesaj_id=ref_id,
+        )
+
+    if max_ort_risk is not None and ort_risk > float(max_ort_risk):
+        raise GeriGonderimHatasi(
+            f"Ortalama risk puanı ({ort_risk}) denetim üst sınırını ({max_ort_risk}) aşıyor; "
+            f"Ajan 2 risk ağırlıklarının yeniden doğrulanması gerekiyor.",
+            sorunlu_alanlar=["ozet.ortalama_risk_puani"],
+            hata_kodu="ERR_AUDIT_THRESHOLD_EXCEEDED",
+            hedef_ajan="Ajan_2_RiskAnaliz",
+            referans_mesaj_id=ref_id,
+        )
 
     yuksek_riskler = ajan2_paketi.get("yuksek_riskli_sevkiyatlar", [])
     if not isinstance(yuksek_riskler, list):
-        raise GeriGonderimHatasi("'yuksek_riskli_sevkiyatlar' bir liste olmalıdır.")
+        raise GeriGonderimHatasi(
+            "'yuksek_riskli_sevkiyatlar' bir liste olmalıdır.",
+            sorunlu_alanlar=["yuksek_riskli_sevkiyatlar"],
+            hata_kodu="ERR_SCHEMA_MISSING",
+            hedef_ajan="Ajan_2_RiskAnaliz",
+            referans_mesaj_id=ref_id,
+        )
 
-    for sev in yuksek_riskler:
+    for idx, sev in enumerate(yuksek_riskler):
         if not isinstance(sev, dict):
-            raise GeriGonderimHatasi(f"Geçersiz riskli sevkiyat nesnesi: {sev}")
+            raise GeriGonderimHatasi(
+                f"Geçersiz riskli sevkiyat nesnesi: {sev}",
+                sorunlu_alanlar=[f"yuksek_riskli_sevkiyatlar[{idx}]"],
+                hata_kodu="ERR_SCHEMA_MISSING",
+                hedef_ajan="Ajan_2_RiskAnaliz",
+                referans_mesaj_id=ref_id,
+            )
         for alan in ["sevkiyat_id", "tarih", "rota", "risk_puani", "risk_seviyesi"]:
             if alan not in sev:
-                raise GeriGonderimHatasi(f"Riskli sevkiyatta zorunlu alan eksik: '{alan}' -> {sev}")
+                raise GeriGonderimHatasi(
+                    f"Riskli sevkiyatta zorunlu alan eksik: '{alan}' -> {sev}",
+                    sorunlu_alanlar=[f"yuksek_riskli_sevkiyatlar[{idx}].{alan}"],
+                    hata_kodu="ERR_SCHEMA_MISSING",
+                    hedef_ajan="Ajan_2_RiskAnaliz",
+                    referans_mesaj_id=ref_id,
+                )
         if not re.match(r"^SVK-[A-Z0-9]+-\d{4,}$", sev["sevkiyat_id"]):
-            raise GeriGonderimHatasi(f"Geçersiz sevkiyat_id formatı: '{sev['sevkiyat_id']}'")
+            raise GeriGonderimHatasi(
+                f"Geçersiz sevkiyat_id formatı: '{sev['sevkiyat_id']}'",
+                sorunlu_alanlar=[f"yuksek_riskli_sevkiyatlar[{idx}].sevkiyat_id"],
+                hata_kodu="ERR_SCHEMA_MISSING",
+                hedef_ajan="Ajan_2_RiskAnaliz",
+                referans_mesaj_id=ref_id,
+            )
         puan = sev["risk_puani"]
         if not (0 <= puan <= 100):
-            raise GeriGonderimHatasi(f"Risk puanı 0-100 aralığında olmalıdır: {puan}")
+            raise GeriGonderimHatasi(
+                f"Risk puanı 0-100 aralığında olmalıdır: {puan}",
+                sorunlu_alanlar=[f"yuksek_riskli_sevkiyatlar[{idx}].risk_puani"],
+                hata_kodu="ERR_INVALID_RISK_SCORE",
+                hedef_ajan="Ajan_2_RiskAnaliz",
+                referans_mesaj_id=ref_id,
+            )
 
         dayanaklar = sev.get("dayanak_kaynaklar", [])
-        for d in dayanaklar:
+        for d_idx, d in enumerate(dayanaklar):
             if "kaynak_url" in d and not _url_gecerli_mi(d["kaynak_url"]):
-                raise GeriGonderimHatasi(f"Sevkiyat dayanak URL geçersiz: {d['kaynak_url']}")
+                raise GeriGonderimHatasi(
+                    f"Sevkiyat dayanak URL geçersiz: {d['kaynak_url']}",
+                    sorunlu_alanlar=[f"yuksek_riskli_sevkiyatlar[{idx}].dayanak_kaynaklar[{d_idx}].kaynak_url"],
+                    hata_kodu="ERR_INVALID_URL",
+                    hedef_ajan="Ajan_1_WebToplayici",
+                    referans_mesaj_id=ref_id,
+                )
 
     if sevkiyat_kayitlari:
         gecerli_id_kumesi = {r.get("sevkiyat_id") or r[0] for r in sevkiyat_kayitlari}
-        for sev in yuksek_riskler:
+        for idx, sev in enumerate(yuksek_riskler):
             sid = sev["sevkiyat_id"]
             if sid not in gecerli_id_kumesi:
                 raise GeriGonderimHatasi(
-                    f"Ajan 2 çıktısındaki '{sid}' kimliği şirket veri setinde bulunamadı!"
+                    f"Ajan 2 çıktısındaki '{sid}' kimliği şirket veri setinde bulunamadı!",
+                    sorunlu_alanlar=[f"yuksek_riskli_sevkiyatlar[{idx}].sevkiyat_id"],
+                    hata_kodu="ERR_UNKNOWN_SHIPMENT",
+                    hedef_ajan="Ajan_2_RiskAnaliz",
+                    referans_mesaj_id=ref_id,
                 )
 
     return True
@@ -213,7 +391,8 @@ def denetle_ve_suz(ajan2_paketi, kritik_esik=65):
     onaylanan_sevkiyatlar = []
     denetim_kayitlari = []
 
-    for sev in yuksek_riskler:
+    ref_id = ajan2_paketi.get("mesaj_id")
+    for idx, sev in enumerate(yuksek_riskler):
         sid = sev["sevkiyat_id"]
         puan = sev.get("risk_puani", 0)
         rota = sev.get("rota", "")
@@ -229,10 +408,22 @@ def denetle_ve_suz(ajan2_paketi, kritik_esik=65):
             continue
 
         if not nedenler or len(nedenler) == 0:
-            raise GeriGonderimHatasi(f"Kritik riskli sevkiyatta ({sid}) hiçbir risk nedeni belirtilmemiş!")
+            raise GeriGonderimHatasi(
+                f"Kritik riskli sevkiyatta ({sid}) hiçbir risk nedeni belirtilmemiş!",
+                sorunlu_alanlar=[f"yuksek_riskli_sevkiyatlar[{idx}].risk_nedenleri"],
+                hata_kodu="ERR_SCHEMA_MISSING",
+                hedef_ajan="Ajan_2_RiskAnaliz",
+                referans_mesaj_id=ref_id,
+            )
 
         if not dayanaklar or len(dayanaklar) == 0:
-            raise GeriGonderimHatasi(f"Kritik riskli sevkiyatta ({sid}) dayanak kaynak URL'si eksik!")
+            raise GeriGonderimHatasi(
+                f"Kritik riskli sevkiyatta ({sid}) dayanak kaynak URL'si eksik!",
+                sorunlu_alanlar=[f"yuksek_riskli_sevkiyatlar[{idx}].dayanak_kaynaklar"],
+                hata_kodu="ERR_MISSING_SOURCE",
+                hedef_ajan="Ajan_1_WebToplayici",
+                referans_mesaj_id=ref_id,
+            )
 
         onaylanan_sevkiyatlar.append(sev)
         denetim_kayitlari.append({
@@ -322,6 +513,7 @@ def teslim_paketi_olustur(ajan2_paketi, denetim_sonucu, musteri_bildirimleri, za
         "kaynak_ajan": "Ajan_3_Denetim",
         "hedef_ajan": "Cekirdek_Ve_Arayuz",
         "referans_mesaj_id": ajan2_paketi.get("mesaj_id"),
+        "durum": "onay",
         "denetim_ozeti": {
             "genel_karar": "ONAYLANDI",
             "toplam_incelenen_sevkiyat": ozet_ajan2.get("toplam_sevkiyat", 140),
@@ -454,34 +646,51 @@ def calistir(
     cikti_json_yolu=None,
     cikti_md_yolu=None,
     kritik_esik=65,
+    referans_tarih=None,
+    max_yas_gun=7,
+    zorunlu_kaynaklar=None,
+    max_ort_risk=None,
 ):
     """Ajan 3 uçtan uca alma, denetleme ve teslim akışını çalıştırır."""
     if not ajan2_json_yolu:
-        if os.path.exists(os.path.join(KOK_DIZIN, "data", "ornek-ajan2.json")):
-            ajan2_json_yolu = os.path.join(KOK_DIZIN, "data", "ornek-ajan2.json")
-        else:
+        if os.path.exists(os.path.join(KOK_DIZIN, "data", "ajan2_mesaj.json")):
             ajan2_json_yolu = os.path.join(KOK_DIZIN, "data", "ajan2_mesaj.json")
+        else:
+            ajan2_json_yolu = os.path.join(KOK_DIZIN, "data", "ornek-ajan2.json")
     if not sevkiyat_csv_yolu:
         sevkiyat_csv_yolu = os.path.join(KOK_DIZIN, "data", "lojistik_sevkiyat_g3_ornek.csv")
+
+    ozel_cikti_verildi = cikti_json_yolu is not None
     if not cikti_json_yolu:
         cikti_json_yolu = os.path.join(KOK_DIZIN, "data", "ajan3_mesaj.json")
     if not cikti_md_yolu:
-        cikti_md_yolu = os.path.join(KOK_DIZIN, "data", "ajan3_denetim_raporu.md")
+        if ozel_cikti_verildi:
+            cikti_dizini = os.path.dirname(os.path.abspath(cikti_json_yolu))
+            cikti_md_yolu = os.path.join(cikti_dizini, "ajan3_rapor.md")
+        else:
+            cikti_md_yolu = os.path.join(KOK_DIZIN, "data", "ajan3_denetim_raporu.md")
 
     if not os.path.exists(ajan2_json_yolu):
         raise FileNotFoundError(f"Ajan 2 girdi dosyası bulunamadı: {ajan2_json_yolu}")
 
-    with open(ajan2_json_yolu, "r", encoding="utf-8") as f:
+    with open(ajan2_json_yolu, "r", encoding="utf-8-sig") as f:
         ajan2_paketi = json.load(f)
 
     sevkiyat_kayitlari = []
     if os.path.exists(sevkiyat_csv_yolu):
-        with open(sevkiyat_csv_yolu, "r", encoding="utf-8") as f:
+        with open(sevkiyat_csv_yolu, "r", encoding="utf-8-sig") as f:
             reader = csv.DictReader(f)
             sevkiyat_kayitlari = list(reader)
 
     # 1. Alma Skill'i
-    al_ve_denetle(ajan2_paketi, sevkiyat_kayitlari=sevkiyat_kayitlari)
+    al_ve_denetle(
+        ajan2_paketi,
+        sevkiyat_kayitlari=sevkiyat_kayitlari,
+        bugun=referans_tarih,
+        max_yas_gun=max_yas_gun,
+        zorunlu_kaynaklar=zorunlu_kaynaklar,
+        max_ort_risk=max_ort_risk,
+    )
 
     # 2. İşleme Skill'i
     denetim_sonucu = denetle_ve_suz(ajan2_paketi, kritik_esik=kritik_esik)
@@ -500,6 +709,7 @@ def calistir(
         json.dump(nihai_paket, f, ensure_ascii=False, indent=2)
 
     # Markdown denetim raporu
+    os.makedirs(os.path.dirname(os.path.abspath(cikti_md_yolu)), exist_ok=True)
     md_metni = denetim_raporu_markdown_olustur(nihai_paket)
     with open(cikti_md_yolu, "w", encoding="utf-8") as f:
         f.write(md_metni)
@@ -514,24 +724,111 @@ def main():
     parser = argparse.ArgumentParser(
         description="Ajan 3 - Lojistik Sevkiyat Risk Denetimi ve Müşteri İletişimi"
     )
-    parser.add_argument("--ajan2-json", type=str, default=None, help="Ajan 2 girdi JSON yolu")
+    parser.add_argument(
+        "--ajan2-json",
+        type=str,
+        default=None,
+        help="Ajan 2 girdi JSON yolu (Çekirdek: runs/<oturum-id>/ajan2.json; varsayılan: data/ajan2_mesaj.json)",
+    )
     parser.add_argument("--sevkiyat-csv", type=str, default=None, help="Şirket sevkiyat CSV yolu")
-    parser.add_argument("--cikti-json", type=str, default=None, help="Ajan 3 çıktı JSON yolu")
-    parser.add_argument("--cikti-md", type=str, default=None, help="Ajan 3 denetim raporu MD yolu")
-    parser.add_argument("--esik", type=int, default=65, help="Kritik risk puanı eşiği (varsayılan: 65)")
+    parser.add_argument(
+        "--cikti",
+        "--cikti-json",
+        dest="cikti_json",
+        type=str,
+        default=None,
+        help="Ajan 3 çıktı JSON yolu (Çekirdek: runs/<oturum-id>/ajan3.json; varsayılan: data/ajan3_mesaj.json)",
+    )
+    parser.add_argument(
+        "--cikti-md",
+        type=str,
+        default=None,
+        help="Ajan 3 denetim raporu MD yolu (varsayılan: --cikti ile aynı klasörde ajan3_rapor.md)",
+    )
+    parser.add_argument(
+        "--cikti-red-json",
+        type=str,
+        default=None,
+        help="Red zarfı çıktı yolu (varsayılan: --cikti ile aynı klasörde ajan3_red.json)",
+    )
+    parser.add_argument(
+        "--esik",
+        "--kritik-esik",
+        dest="esik",
+        type=int,
+        default=65,
+        help="Kritik risk puanı eşiği (varsayılan: 65)",
+    )
+    parser.add_argument(
+        "--max-yas-gun",
+        type=int,
+        default=7,
+        help="Ajan 2 paket tazelik üst sınırı (gün, varsayılan: 7)",
+    )
+    parser.add_argument(
+        "--referans-tarih",
+        type=str,
+        default=None,
+        help="Tazelik denetimi için referans tarih YYYY-MM-DD (varsayılan: bugün)",
+    )
+    parser.add_argument(
+        "--max-ort-risk",
+        type=float,
+        default=None,
+        help="Opsiyonel denetim üst sınırı: ortalama risk bu değeri aşarsa red zarfı üretilir",
+    )
+    parser.add_argument(
+        "--zorunlu-kaynaklar",
+        type=str,
+        default=None,
+        help="Opsiyonel virgülle ayrılmış zorunlu dış kaynak listesi (örn: MGM,KGM,AKARYAKIT)",
+    )
     parser.add_argument("--red-ornek", action="store_true", help="Duyuru 11 için 1 örnek red zarfı kanıtı üretir")
 
     args = parser.parse_args()
     if args.red_ornek:
         ornek_red_uret()
-    else:
+        return
+
+    ref_tarih = date.fromisoformat(args.referans_tarih) if args.referans_tarih else None
+    zorunlu_kaynaklar = (
+        [k.strip() for k in args.zorunlu_kaynaklar.split(",") if k.strip()]
+        if args.zorunlu_kaynaklar
+        else None
+    )
+
+    cikti_json_hedef = args.cikti_json or os.path.join(KOK_DIZIN, "data", "ajan3_mesaj.json")
+    cikti_dizini = os.path.dirname(os.path.abspath(cikti_json_hedef))
+    cikti_red_yolu = args.cikti_red_json or os.path.join(cikti_dizini, "ajan3_red.json")
+
+    try:
         calistir(
             ajan2_json_yolu=args.ajan2_json,
             sevkiyat_csv_yolu=args.sevkiyat_csv,
             cikti_json_yolu=args.cikti_json,
             cikti_md_yolu=args.cikti_md,
             kritik_esik=args.esik,
+            referans_tarih=ref_tarih,
+            max_yas_gun=args.max_yas_gun,
+            zorunlu_kaynaklar=zorunlu_kaynaklar,
+            max_ort_risk=args.max_ort_risk,
         )
+    except GeriGonderimHatasi as hata:
+        ref_paket = {"mesaj_id": hata.referans_mesaj_id} if hata.referans_mesaj_id else {}
+        red_zarfi_uret(
+            ajan2_paketi=ref_paket,
+            gerekce=str(hata),
+            sorunlu_alanlar=hata.sorunlu_alanlar,
+            hata_kodu=hata.hata_kodu,
+            cikti_yolu=cikti_red_yolu,
+            hedef_ajan=hata.hedef_ajan,
+        )
+        print(f"[GERI GONDERIM - AJAN 3] {hata}", file=sys.stderr)
+        print(f"[BILGI] Standart red zarfı kaydedildi -> {cikti_red_yolu}", file=sys.stderr)
+        sys.exit(2)
+    except (OSError, json.JSONDecodeError, ValueError) as hata:
+        print(f"[HATA - AJAN 3] {hata}", file=sys.stderr)
+        sys.exit(1)
 
 
 if __name__ == "__main__":
