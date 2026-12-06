@@ -1,67 +1,109 @@
-# Çekirdek: Zed ACP istemcisi (İnşa Haftası 1, #74)
+# Çekirdek: 3 ajanlık zincir (İnşa Haftası 2, #85)
 
-Çekirdek, `config.json` dosyasında seçilen bir **Zed ACP** aracını alt süreç olarak başlatır ve
-stdin/stdout üzerinden JSON-RPC 2.0 ile konuşur (`initialize` → `session/new` → `session/prompt`).
-Ajanın izin isteklerini terminalde kullanıcıya sorar, cevabını canlı gösterir ve her mesajı
-zaman damgasıyla `logs/` klasörüne yazar.
+Kullanıcı tek bir iş verir. Çekirdek seçilen **Zed ACP** aracını alt süreç olarak başlatır ve
+`Ajan 1 → Ajan 2 → Ajan 3` zincirini sırayla çalıştırır: her ajan için ayrı `session/new` +
+`session/prompt` açar, prompt'ta ajanın skill'lerini ve çalıştıracağı komutu verir. Ajanların izin
+isteklerini kullanıcıya onaylatır, her adımın çıktısını `docs/mesaj-bicimi.md`'ye göre kendisi
+denetler, red gelirse işi gerekçesiyle geri gönderir (en fazla `max_red_turu` tur) ve tüm izi tek
+bir oturum kaydında toplar.
 
 Arşivlenmiş IBM ACP (`acp-sdk`) **kullanılmaz**. Kodda API anahtarı ya da `.env` yoktur. Araç,
 kullanıcının yerel oturumuyla çalışır.
 
 ## Gereksinim
-- Node.js 18 veya üstü. Ek paket gerekmez. ACP adaptörleri zaten npm paketi olduğu için Node her durumda gerekiyor.
+- Node.js 18 veya üstü (ek paket yok), Python 3 (ajan betikleri için).
 - Seçilen araçta oturum açılmış olmalı: Claude için `claude`, Codex için `codex login`, Mistral için `vibe`.
 
 ## Çalıştırma
 Repo kök dizininden:
 
 ```bash
-node cekirdek/cekirdek.mjs                      # config'deki varsayilan_gorev'i aktif araçla çalıştırır
-node cekirdek/cekirdek.mjs "src/simulasyon.py'yi çalıştır ve çıktıyı özetle"
-node cekirdek/cekirdek.mjs --arac codex "..."   # aracı komut satırından değiştir
-node cekirdek/cekirdek.mjs --arac sahte         # yapay zekâ olmadan protokol testi
+node cekirdek/cekirdek.mjs                                  # etkileşimli: araç seçimi + iş girişi
+node cekirdek/cekirdek.mjs --arac claude "iş metni"         # doğrudan
+node cekirdek/cekirdek.mjs --arac sahte --izin evet         # yapay zekâ olmadan zincir testi
+node cekirdek/cekirdek.mjs --ek ajan3="--max-ort-risk 10"   # ajan betiğine ek argüman (red senaryosu)
+node cekirdek/cekirdek.mjs --max-red 1 ...                  # red üst sınırını bu koşu için değiştir
 ```
 
-Ajan bir komut çalıştırmak ya da dosya yazmak istediğinde Çekirdek durup şunu sorar:
+Çıkış kodları: `0` zincir onaylandı, `3` kontrollü duruş (red sınırı aşıldı), `1` hata, `130` iptal (Ctrl+C).
 
-```
-⚠ [izin] Ajan şu işlem için izin istiyor: `wc -l data/lojistik_sevkiyat_g3_ornek.csv`
-  1) Allow [allow_once]
-  2) Always Allow [allow_always]
-  3) Reject [reject_once]
-  Seçiminiz (1-3, e=bir kez izin ver, h=reddet):
-```
+## Ekranda ne görülür
+- **Canlı ilerleme:** her adımın başında `━━━ [Ajan 2 | red turu 1/2] risk analizi ━━━`, ardından ajanın
+  yanıt akışı ve araç çağrıları (`▶`, `│ komut`, `└ completed/failed`).
+- **İzin onayı:** ajan komut çalıştırmak ya da dosya yazmak istediğinde Çekirdek durur:
+  ```
+  ⚠ [Ajan 2] İZİN: ajan şu işlemi yapmak istiyor: `python src/ajan2_risk.py --ajan1-json runs/…/ajan1.json …`
+    1) Allow [allow_once]
+    2) Always Allow [allow_always]
+    3) Reject [reject_once]
+    Seçiminiz (1-3, e=bir kez izin ver, h=reddet):
+  ```
+  Girdi kapanırsa (ör. stdin yoksa) istek **reddedilir**.
+- **Red:** `✘ [Ajan 2] RED: Ajan_2_RiskAnaliz → Ajan_1_WebToplayici`, gerekçe ve sorunlu alanlar,
+  ardından `↩ geri gönderiliyor → Ajan 1`.
+- **Son sonuç:** adım tablosu, ardından ya Ajan 3 raporunun ilk satırları ya da kontrollü duruş gerekçesi.
 
-Girdi kapanırsa (ör. stdin yoksa) istek **reddedilir**. Ctrl+C ile `session/cancel` gönderilir.
+## Zincir ve geri gönderme kuralları
+1. Her ajan çıktısını `runs/<oturum-id>/ajanN.json` yoluna yazar; Ajan 2 ve 3 girdi/çıktı yollarını
+   parametreyle alır (`config.json` → `ajanlar[].komut`).
+2. Adım bitince Çekirdek ajanın beyanına değil dosyalara bakar:
+   - `ajanN_red.json` yazılmışsa (`durum: red`) zarftaki `hedef_ajan` yeniden çalıştırılır. Prompt'a
+     gerekçe, sorunlu alanlar ve zarfın yolu eklenir; Ajan 2 ise zarfı `--red-json` ile de alır.
+   - Çıktı yoksa ya da sözleşmeye uymuyorsa (zarf alanları, `durum: onay`, `kaynak_ajan`, Ajan 1'in
+     üç veri listesi) Çekirdek kendi red zarfını (`kaynak_ajan: Cekirdek`) yazar ve aynı ajanı yeniden çalıştırır.
+3. Yeniden çalışan ajandan sonra zincir oradan devam eder (ör. Ajan 3 reddi → Ajan 2 → Ajan 3).
+4. Red sayısı `max_red_turu`'yu aşarsa program çökmeden durur, son gerekçeyi gösterir ve `3` ile çıkar.
+
+## Koşu klasörü `runs/<oturum-id>/`
+| Dosya | İçerik |
+|---|---|
+| `oturum.jsonl` | Koşunun **tek birleşik kaydı** (aşağıda) |
+| `ajan1.json`, `ajan2.json`, `ajan3.json` | Ajanların son onay paketleri |
+| `ajan2_risk.csv`, `ajan3_rapor.md` | Ajan 2 risk tablosu, Ajan 3 raporu |
+| `ajanN_red.json` | Ajanın yazdığı son red zarfı |
+| `red-1.json`, `red-2.json`, … | Her red'in numaralı kopyası (geri gönderme kanıtı) |
+| `*.turN-oncesi.json` | Yeniden çalışmadan önceki turun çıktıları |
+
+`oturum.jsonl`'de her satır bir olaydır ve şu alanları taşır: `zaman`, `olay`, `arac`, `ajan`, `red_turu`.
+
+| `olay` | İçerik |
+|---|---|
+| `baslangic` | oturum kimliği, iş, araç komutu, izin modu, `max_red_turu`, zincir, ek argümanlar |
+| `ajan_basladi` / `ajan_bitti` | ACP oturum kimliği, girdi dosyası, red zarfı, gönderilen prompt / stopReason |
+| `arac_izi` | ajanın araç çağrıları (komut, sayfa, dosya), çıktıları ve durumları |
+| `izin_karari` | hangi işlem için hangi seçenek seçildi ve kararın kaynağı |
+| `ajan_onay` / `red` / `geri_gonderme` | denetim sonucu, red zarfının tamamı, kime geri gönderildiği |
+| `giden` / `gelen` | ham JSON-RPC mesajları |
+| `sonuc` / `hata` / `bitis` | zincirin sonucu ve adım tablosu, hata mesajı, çıkış kodu |
+
+Sadece izi görmek için:
+
+```bash
+grep -E '"olay":"(ajan_basladi|arac_izi|izin_karari|red|geri_gonderme|sonuc)"' runs/<oturum-id>/oturum.jsonl
+```
 
 ## config.json
 | Alan | Anlamı |
 |---|---|
-| `aktif_arac` | `araclar` içinden hangisinin başlatılacağı (`--arac` ile ezilebilir) |
-| `araclar.<ad>.komut` / `argumanlar` | ACP aracını başlatan komut |
-| `araclar.<ad>.ortam` | (isteğe bağlı) alt sürece verilecek ek ortam değişkenleri. Anahtar koymayın |
-| `calisma_dizini` | Ajanın çalışacağı dizin (config dosyasına göre göreli, varsayılan repo kökü) |
-| `log_dizini` | Oturum kayıtlarının yazılacağı dizin |
+| `aktif_arac` | `araclar` içinden varsayılan araç (`--arac` ile ya da etkileşimli seçimle değişir) |
+| `araclar.<ad>.komut` / `argumanlar` / `ortam` | ACP aracını başlatan komut (ortama anahtar koymayın) |
+| `calisma_dizini` / `kosu_dizini` | Ajanların çalıştığı dizin (repo kökü) / koşu klasörlerinin kökü |
 | `izin_modu` | `sor` (varsayılan), `evet` (hepsine bir kez izin), `hayir` (hepsini reddet) |
-| `oturum_modu` | `session/new` sonrası `session/set_mode` ile seçilecek ajan modu. Claude için `default` (Manual) her değişiklikten önce izin sordurur. Kullanıcının kendi ayarı `auto` olsa bile izinler Çekirdek'e gelir. Boş bırakılırsa ajanın kendi modu kullanılır |
-| `varsayilan_gorev` | Görev metni verilmezse kullanılan test görevi |
+| `oturum_modu` | Her oturumda `session/set_mode` ile seçilen mod. Claude için `default`, izinlerin Çekirdek'e gelmesini sağlar |
+| `max_red_turu` | En fazla kaç kez geri gönderileceği (varsayılan `2`) |
+| `varsayilan_is` | İş verilmezse kullanılan iş metni |
+| `ajanlar[]` | Zincir sırası. `anahtar`, `ad`, `kod` (mesajlardaki ajan adı), `cikti`, `red_cikti`, `komut`, `gorev` (prompt şablonu), `zorunlu_diziler`, `red_parametresi`, `sahte_komut` |
 
-Tanımlı araçlar: `claude` (`@agentclientprotocol/claude-agent-acp`), `codex` (`@agentclientprotocol/codex-acp`),
-`vibe` (`vibe-acp`), `sahte` (test ajanı, `cekirdek/sahte_ajan.mjs`).
+Prompt şablonlarında kullanılabilen yer tutucular: `{is}`, `{kosu}`, `{girdi}`, `{cikti}`, `{red_cikti}`,
+`{red_arg}`, `{ek}`, `{komut}`.
 
-## Oturum kaydı
-Her çalıştırma `logs/oturum-<zaman>-<araç>.jsonl` dosyası üretir. Her satır bir olaydır:
-
-| `tur` | İçerik |
-|---|---|
-| `baslangic` | araç, komut, çalışma dizini, izin modu, görev |
-| `giden` / `gelen` | ham JSON-RPC mesajları |
-| `arac_izi` | ajanın araç çağrıları (başlık, tür, girdi/komut, durum), dosya okuma/yazma |
-| `izin_karari` | hangi araç için hangi seçenek seçildi ve kararın kaynağı (`kullanici_terminal` vb.) |
-| `sonuc` / `hata` / `bitis` | stopReason, hata mesajı, çıkış kodu |
-
-Sadece araç izini görmek için:
+## Sahte araçla test
+`--arac sahte` gerçek yapay zekâ çağırmaz. Prompt'un sonundaki `SAHTE_KOMUT:` satırını izin alarak
+çalıştırır: Ajan 1 yerine kayıtlı 2 Aralık paketini (`data/ajan1_gercek_ciktisi_2aralik.json`) kopyalar,
+Ajan 2 ve 3'ün gerçek betiklerini koşar. Bu yüzden **kanıt koşusu sayılmaz**, yalnızca Çekirdek'i sınar:
 
 ```bash
-grep -e arac_izi -e izin_karari logs/oturum-*.jsonl
+node cekirdek/cekirdek.mjs --arac sahte --izin evet                                       # bayat veri: Ajan 2 reddi, 2 turdan sonra kontrollü duruş
+node cekirdek/cekirdek.mjs --arac sahte --izin evet --ek ajan2="--referans-tarih 2026-12-03"   # başarılı zincir
+node cekirdek/cekirdek.mjs --arac sahte --izin evet --ek ajan2="--referans-tarih 2026-12-03" --ek ajan3="--max-ort-risk 5"   # Ajan 3 → Ajan 2 reddi
 ```

@@ -1,12 +1,18 @@
 #!/usr/bin/env node
-// Test için sahte ACP ajanı: gerçek bir yapay zekâ çağırmaz, hiçbir komut çalıştırmaz.
+// Test için sahte ACP ajanı: gerçek bir yapay zekâ çağırmaz.
 // Çekirdek'in initialize -> session/new -> session/prompt akışını, izin isteğini
-// (session/request_permission) ve fs/read_text_file desteğini sınamak için kullanılır.
-//   node cekirdek/cekirdek.mjs --arac sahte
+// (session/request_permission), fs/read_text_file desteğini ve 3 ajanlık zinciri sınamak için kullanılır.
+//
+// Prompt'ta "SAHTE_KOMUT: <komut>" satırı varsa önce izin ister, izin verilirse komutu repo kökünde
+// gerçekten çalıştırır ve çıkış kodunu bildirir (Çekirdek zincir testinde ajan betiklerini böyle koşar).
+// Satır yoksa İnşa Haftası 1'deki örnek akışı (CSV okuma + izinli wc -l) gösterir.
+//   node cekirdek/cekirdek.mjs --arac sahte --izin evet
 import { createInterface } from "node:readline";
+import { spawnSync } from "node:child_process";
 import { resolve } from "node:path";
 
 let id = 1000;
+let oturumSayaci = 0;
 const bekleyen = new Map();
 const yaz = (m) => process.stdout.write(JSON.stringify({ jsonrpc: "2.0", ...m }) + "\n");
 const istek = (method, params) =>
@@ -16,8 +22,45 @@ const istek = (method, params) =>
     yaz({ id: i, method, params });
   });
 const guncelle = (sessionId, update) => yaz({ method: "session/update", params: { sessionId, update } });
+const mesaj = (sid, text) => guncelle(sid, { sessionUpdate: "agent_message_chunk", content: { type: "text", text } });
+const SECENEKLER = [
+  { optionId: "allow", name: "Allow", kind: "allow_once" },
+  { optionId: "allow_always", name: "Always Allow", kind: "allow_always" },
+  { optionId: "reject", name: "Reject", kind: "reject_once" },
+];
+const izinVerildi = (izin) => izin?.outcome?.outcome === "selected" && izin.outcome.optionId.startsWith("allow");
 
 let cwd = process.cwd();
+
+async function komutCalistir(sid, komut) {
+  const tc = { toolCallId: `k${id}`, title: `\`${komut}\``, kind: "execute", status: "pending", rawInput: { command: komut } };
+  guncelle(sid, { sessionUpdate: "tool_call", ...tc });
+  const izin = await istek("session/request_permission", { sessionId: sid, toolCall: tc, options: SECENEKLER });
+  if (!izinVerildi(izin)) {
+    guncelle(sid, { sessionUpdate: "tool_call_update", toolCallId: tc.toolCallId, status: "failed" });
+    return mesaj(sid, "Komut kullanıcı tarafından reddedildi; çalıştırılmadı.");
+  }
+  guncelle(sid, { sessionUpdate: "tool_call_update", toolCallId: tc.toolCallId, status: "in_progress" });
+  const s = spawnSync(komut, { cwd, shell: true, encoding: "utf8", env: process.env });
+  const cikti = `${s.stdout || ""}${s.stderr || ""}`.trim();
+  guncelle(sid, { sessionUpdate: "tool_call_update", toolCallId: tc.toolCallId, status: s.status === 0 ? "completed" : "failed", rawOutput: cikti });
+  mesaj(sid, `${cikti ? cikti + "\n" : ""}Komut ${s.status} çıkış koduyla bitti (sahte ajan; yorum yapılmadı).`);
+}
+
+async function ornekAkis(sid) {
+  guncelle(sid, { sessionUpdate: "plan", entries: [{ content: "CSV dosyasını oku", status: "in_progress", priority: "high" }] });
+  guncelle(sid, { sessionUpdate: "tool_call", toolCallId: "t1", title: "Read data/lojistik_sevkiyat_g3_ornek.csv", kind: "read", status: "pending" });
+  const oku = await istek("fs/read_text_file", { sessionId: sid, path: resolve(cwd, "data/lojistik_sevkiyat_g3_ornek.csv") });
+  const satir = (oku.content || "").trim().split("\n").length - 1;
+  guncelle(sid, { sessionUpdate: "tool_call_update", toolCallId: "t1", status: "completed" });
+
+  const tc = { toolCallId: "t2", title: "`wc -l data/lojistik_sevkiyat_g3_ornek.csv`", kind: "execute", status: "pending", rawInput: { command: "wc -l data/lojistik_sevkiyat_g3_ornek.csv" } };
+  guncelle(sid, { sessionUpdate: "tool_call", ...tc });
+  const izin = await istek("session/request_permission", { sessionId: sid, toolCall: tc, options: SECENEKLER });
+  const onay = izinVerildi(izin);
+  guncelle(sid, { sessionUpdate: "tool_call_update", toolCallId: "t2", status: onay ? "completed" : "failed" });
+  mesaj(sid, `Dosyada ${satir} sevkiyat var. ${onay ? "Komut onaylandı (sahte, çalıştırılmadı)." : "Komut reddedildi, yalnızca dosya okuması kullanıldı."}`);
+}
 
 createInterface({ input: process.stdin }).on("line", async (s) => {
   const m = JSON.parse(s);
@@ -26,38 +69,17 @@ createInterface({ input: process.stdin }).on("line", async (s) => {
     bekleyen.delete(m.id);
     return;
   }
-  if (m.method === "initialize") return yaz({ id: m.id, result: { protocolVersion: 1, agentCapabilities: {}, authMethods: [], agentInfo: { name: "sahte-ajan", version: "0.0.1" } } });
+  if (m.method === "initialize") return yaz({ id: m.id, result: { protocolVersion: 1, agentCapabilities: {}, authMethods: [], agentInfo: { name: "sahte-ajan", version: "0.0.2" } } });
   if (m.method === "session/new") {
     cwd = m.params.cwd;
-    return yaz({ id: m.id, result: { sessionId: "sahte-oturum-1" } });
+    return yaz({ id: m.id, result: { sessionId: `sahte-oturum-${++oturumSayaci}` } });
   }
   if (m.method === "session/prompt") {
     const sid = m.params.sessionId;
-    guncelle(sid, { sessionUpdate: "plan", entries: [{ content: "CSV dosyasını oku", status: "in_progress", priority: "high" }] });
-
-    // 1) dosya okuma (izin gerektirmeyen araç, istemcinin fs desteği ile)
-    guncelle(sid, { sessionUpdate: "tool_call", toolCallId: "t1", title: "Read data/lojistik_sevkiyat_g3_ornek.csv", kind: "read", status: "pending" });
-    const oku = await istek("fs/read_text_file", { sessionId: sid, path: resolve(cwd, "data/lojistik_sevkiyat_g3_ornek.csv") });
-    const satir = (oku.content || "").trim().split("\n").length - 1;
-    guncelle(sid, { sessionUpdate: "tool_call_update", toolCallId: "t1", status: "completed" });
-
-    // 2) izin gerektiren araç
-    const tc = { toolCallId: "t2", title: "`wc -l data/lojistik_sevkiyat_g3_ornek.csv`", kind: "execute", status: "pending", rawInput: { command: "wc -l data/lojistik_sevkiyat_g3_ornek.csv" } };
-    guncelle(sid, { sessionUpdate: "tool_call", ...tc });
-    const izin = await istek("session/request_permission", {
-      sessionId: sid,
-      toolCall: tc,
-      options: [
-        { optionId: "allow", name: "Allow", kind: "allow_once" },
-        { optionId: "allow_always", name: "Always Allow", kind: "allow_always" },
-        { optionId: "reject", name: "Reject", kind: "reject_once" },
-      ],
-    });
-    const onay = izin?.outcome?.outcome === "selected" && izin.outcome.optionId.startsWith("allow");
-    guncelle(sid, { sessionUpdate: "tool_call_update", toolCallId: "t2", status: onay ? "completed" : "failed" });
-
-    for (const parca of [`Dosyada ${satir} sevkiyat var. `, onay ? "Komut onaylandı (sahte, çalıştırılmadı)." : "Komut reddedildi, yalnızca dosya okuması kullanıldı."])
-      guncelle(sid, { sessionUpdate: "agent_message_chunk", content: { type: "text", text: parca } });
+    const metin = (m.params.prompt || []).map((p) => p.text || "").join("\n");
+    const komut = metin.match(/^SAHTE_KOMUT: (.+)$/m)?.[1]?.trim();
+    if (komut) await komutCalistir(sid, komut);
+    else await ornekAkis(sid);
     return yaz({ id: m.id, result: { stopReason: "end_turn" } });
   }
   if (m.id !== undefined) yaz({ id: m.id, error: { code: -32601, message: "yok" } });
