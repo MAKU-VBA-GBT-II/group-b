@@ -428,5 +428,32 @@ class Ajan2CiftSaymaTestleri(unittest.TestCase):
         self.assertEqual(r["ek_gecikme_saat"], 12.0)
 
 
+class Ajan2KoridorHaritasiTestleri(unittest.TestCase):
+    """7 Aralık KGM bülteni geçitleri ağdaki merkezlere bağlanmalı (#92 Sema inceleme notu)."""
+
+    def test_guncel_gecitler_merkezlere_eslenir(self):
+        beklenen = {
+            "SEYDİŞEHİR-AKSEKİ (ALACABEL GEÇİDİ) (695-08)": {"Ankara", "Antalya"},
+            "Hadim-Alanya (42-65)": {"Antalya"},
+            "İNEGÖL-DOMANİÇ (595-05)": {"Bursa"},
+            "Salmankaş Geçidi-Arpalı-Bayburt (69-75)": {"Trabzon"},
+        }
+        for guzergah, sehirler in beklenen.items():
+            with self.subTest(guzergah=guzergah):
+                self.assertEqual(ajan2_risk._kgm_etkilenen_sehirler(guzergah), sehirler)
+
+    def test_ag_disindaki_gecit_eslenmez(self):
+        self.assertEqual(ajan2_risk._kgm_etkilenen_sehirler("MUT-SERTAVUL GEÇİDİ (715-06)"), set())
+
+    def test_alacabel_kapanisi_ankara_antalya_rotasini_bir_kez_etkiler(self):
+        r = Ajan2CiftSaymaTestleri._analiz(
+            self,
+            kgm=[_kgm("SEYDİŞEHİR-AKSEKİ (ALACABEL GEÇİDİ) (695-08)")],
+            sevkiyat=_sevkiyat("Ankara", "Antalya"),
+        )
+        self.assertEqual(r["risk_puani"], 35)
+        self.assertEqual(r["ek_gecikme_saat"], 12.0)
+
+
 if __name__ == "__main__":
     unittest.main()

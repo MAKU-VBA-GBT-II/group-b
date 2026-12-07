@@ -51,6 +51,13 @@ KORIDOR_SEHIR_HARITASI = {
     "izmir": {"Izmir"},
     "edirne": {"Istanbul"},
     "balikesir": {"Bursa", "Izmir"},
+    # 7 Aralık KGM bülteni (#95) geçitleri; yalnızca ağdaki 8 merkezin
+    # arasındaki karayolu koridorlarına düşenler eşlenir.
+    "alacabel": {"Ankara", "Antalya"},  # D695 Konya-Seydişehir-Akseki-Manavgat
+    "seydisehir-akseki": {"Ankara", "Antalya"},
+    "hadim-alanya": {"Antalya"},
+    "inegol-domanic": {"Bursa"},
+    "salmankas": {"Trabzon"},  # Trabzon-Gümüşhane-Bayburt
 }
 
 
