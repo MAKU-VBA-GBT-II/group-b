@@ -71,11 +71,14 @@ node cekirdek/cekirdek.mjs --max-red 1 ...                  # red üst sınırı
 | `olay` | İçerik |
 |---|---|
 | `baslangic` | oturum kimliği, iş, araç komutu, izin modu, `max_red_turu`, zincir, ek argümanlar |
-| `ajan_basladi` / `ajan_bitti` | ACP oturum kimliği, girdi dosyası, red zarfı, gönderilen prompt / stopReason |
+| `ajan_basladi` / `ajan_bitti` | ACP oturum kimliği, girdi dosyası, red zarfı, gönderilen prompt / `stop_reason`, `sure_sn` |
+| `mod` / `uyari` | `session/set_mode` geçişi (`onceki` → `yeni`) veya desteklenmeyen `oturum_modu` uyarısı |
 | `arac_izi` | ajanın araç çağrıları (komut, sayfa, dosya), çıktıları ve durumları |
-| `izin_karari` | hangi işlem için hangi seçenek seçildi ve kararın kaynağı |
-| `ajan_onay` / `red` / `geri_gonderme` | denetim sonucu, red zarfının tamamı, kime geri gönderildiği |
+| `izin_karari` | hangi işlem için hangi seçenek seçildi (`secenek`, `karar`) ve kararın kaynağı |
+| `ajan_onay` / `red` / `geri_gonderme` | denetim sonucu, red zarfının tamamı (`zarf`, `arsiv`), kime geri gönderildiği |
+| `arsiv` | yeniden çalışma öncesi önceki turun dosyalarının `.turN-oncesi.json` olarak arşivlenmesi |
 | `giden` / `gelen` | ham JSON-RPC mesajları |
+| `arac_stderr` / `ayristirilamayan` | ACP alt sürecinin stderr çıktısı veya JSON dışı stdout satırları |
 | `sonuc` / `hata` / `bitis` | zincirin sonucu ve adım tablosu, hata mesajı, çıkış kodu |
 
 Sadece izi görmek için (Linux / macOS):
