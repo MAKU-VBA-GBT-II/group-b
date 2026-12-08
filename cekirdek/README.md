@@ -12,6 +12,7 @@ kullanıcının yerel oturumuyla çalışır.
 
 ## Gereksinim
 - Node.js 18 veya üstü (ek paket yok), Python 3 (ajan betikleri için).
+- Ajan 1'in canlı web toplama betiği (`src/ajan1_alma.py`) için Playwright (`pip install playwright && playwright install chromium`).
 - Seçilen araçta oturum açılmış olmalı: Claude için `claude`, Codex için `codex login`, Mistral için `vibe`.
 
 ## Çalıştırma
@@ -28,7 +29,7 @@ node cekirdek/cekirdek.mjs --max-red 1 ...                  # red üst sınırı
 Çıkış kodları: `0` zincir onaylandı, `3` kontrollü duruş (red sınırı aşıldı), `1` hata, `130` iptal (Ctrl+C).
 
 ## Ekranda ne görülür
-- **Canlı ilerleme:** her adımın başında `━━━ [Ajan 2 | red turu 1/2] risk analizi ━━━`, ardından ajanın
+- **Canlı ilerleme:** her adımın başında `━━━ (2/3) [Ajan 2 | red turu 1/2] risk analizi ━━━`, ardından ajanın
   yanıt akışı ve araç çağrıları (`▶`, `│ komut`, `└ completed/failed`).
 - **İzin onayı:** ajan komut çalıştırmak ya da dosya yazmak istediğinde Çekirdek durur:
   ```
@@ -41,14 +42,14 @@ node cekirdek/cekirdek.mjs --max-red 1 ...                  # red üst sınırı
   Girdi kapanırsa (ör. stdin yoksa) istek **reddedilir**.
 - **Red:** `✘ [Ajan 2] RED: Ajan_2_RiskAnaliz → Ajan_1_WebToplayici`, gerekçe ve sorunlu alanlar,
   ardından `↩ geri gönderiliyor → Ajan 1`.
-- **Son sonuç:** adım tablosu, ardından ya Ajan 3 raporunun ilk satırları ya da kontrollü duruş gerekçesi.
+- **Son sonuç:** adım + süre tablosu, klasörde üretilen dosyaların listesi, ardından ya Ajan 3 raporunun ilk satırları ya da kontrollü duruş gerekçesi.
 
 ## Zincir ve geri gönderme kuralları
-1. Her ajan çıktısını `runs/<oturum-id>/ajanN.json` yoluna yazar; Ajan 2 ve 3 girdi/çıktı yollarını
+1. Her ajan çıktısını `runs/<oturum-id>/ajanN.json` yoluna yazar; Ajan 1, 2 ve 3 girdi/çıktı yollarını
    parametreyle alır (`config.json` → `ajanlar[].komut`).
 2. Adım bitince Çekirdek ajanın beyanına değil dosyalara bakar:
    - `ajanN_red.json` yazılmışsa (`durum: red`) zarftaki `hedef_ajan` yeniden çalıştırılır. Prompt'a
-     gerekçe, sorunlu alanlar ve zarfın yolu eklenir; Ajan 2 ise zarfı `--red-json` ile de alır.
+     gerekçe, sorunlu alanlar ve zarfın yolu eklenir; Ajan 1 ve Ajan 2 zarfı `--red-json` ile de alır.
    - Çıktı yoksa ya da sözleşmeye uymuyorsa (zarf alanları, `durum: onay`, `kaynak_ajan`, Ajan 1'in
      üç veri listesi) Çekirdek kendi red zarfını (`kaynak_ajan: Cekirdek`) yazar ve aynı ajanı yeniden çalıştırır.
 3. Yeniden çalışan ajandan sonra zincir oradan devam eder (ör. Ajan 3 reddi → Ajan 2 → Ajan 3).
@@ -59,8 +60,9 @@ node cekirdek/cekirdek.mjs --max-red 1 ...                  # red üst sınırı
 |---|---|
 | `oturum.jsonl` | Koşunun **tek birleşik kaydı** (aşağıda) |
 | `ajan1.json`, `ajan2.json`, `ajan3.json` | Ajanların son onay paketleri |
+| `ajan1_ham.json`, `ajan1_mgm_ekran.png` | Ajan 1 canlı çekim ham kaydı ve MGM ekran görüntüsü |
 | `ajan2_risk.csv`, `ajan3_rapor.md` | Ajan 2 risk tablosu, Ajan 3 raporu |
-| `ajanN_red.json` | Ajanın yazdığı son red zarfı |
+| `ajanN_red.json`, `ajanN_cekirdek_red.json` | Ajanın veya Çekirdek denetiminin yazdığı son red zarfı |
 | `red-1.json`, `red-2.json`, … | Her red'in numaralı kopyası (geri gönderme kanıtı) |
 | `*.turN-oncesi.json` | Yeniden çalışmadan önceki turun çıktıları |
 
@@ -76,10 +78,16 @@ node cekirdek/cekirdek.mjs --max-red 1 ...                  # red üst sınırı
 | `giden` / `gelen` | ham JSON-RPC mesajları |
 | `sonuc` / `hata` / `bitis` | zincirin sonucu ve adım tablosu, hata mesajı, çıkış kodu |
 
-Sadece izi görmek için:
+Sadece izi görmek için (Linux / macOS):
 
 ```bash
 grep -E '"olay":"(ajan_basladi|arac_izi|izin_karari|red|geri_gonderme|sonuc)"' runs/<oturum-id>/oturum.jsonl
+```
+
+Windows PowerShell'de:
+
+```powershell
+Select-String -Pattern '"olay":"(ajan_basladi|arac_izi|izin_karari|red|geri_gonderme|sonuc)"' runs/<oturum-id>/oturum.jsonl
 ```
 
 ## config.json
