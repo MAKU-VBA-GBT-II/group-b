@@ -1,45 +1,62 @@
 #!/usr/bin/env node
-// LIN Çekirdek — Zed ACP (Agent Client Protocol) istemcisi, İnşa Haftası 1 (#74)
+// LIN Çekirdek v2: 3 ajanlık zincir, geri gönderme döngüsü ve terminal arayüzü (İnşa Haftası 2, #85)
 //
-// Ayar dosyasında seçilen ACP aracını alt süreç olarak başlatır ve
-// stdin/stdout üzerinden JSON-RPC 2.0 ile konuşur:
-//   initialize -> session/new -> session/prompt
-// Ajanın izin isteklerini (session/request_permission) kullanıcıya sorar,
-// cevabını canlı gösterir ve her mesajı zaman damgasıyla logs/ altına yazar.
+// Kullanıcı tek bir iş verir. Çekirdek seçilen Zed ACP aracını bir kez başlatır ve
+// config.json'daki "ajanlar" sırasıyla (Ajan 1 -> Ajan 2 -> Ajan 3) her ajan için ayrı bir
+// session/new + session/prompt açar. Her adımdan sonra çıktıyı docs/mesaj-bicimi.md'ye göre
+// kendisi denetler:
+//   - ajan red zarfı yazdıysa (durum: red) işi zarftaki hedef_ajan'a gerekçesiyle geri gönderir,
+//   - çıktı eksik/bozuksa Çekirdek kendi red zarfını üretip aynı ajanı yeniden çalıştırır,
+//   - red turu max_red_turu'yu aşarsa çökmeden durur, gerekçeyi ve son durumu gösterir.
+// Ara dosyalar ve tek birleşik oturum kaydı runs/<oturum-id>/ altına yazılır.
 //
 // Kullanım:
-//   node cekirdek/cekirdek.mjs [--ayar cekirdek/config.json] [--arac claude] [--izin sor|evet|hayir] "görev metni"
-// Görev metni verilmezse config.json içindeki "varsayilan_gorev" kullanılır.
+//   node cekirdek/cekirdek.mjs                                   # etkileşimli: araç seçimi + iş girişi
+//   node cekirdek/cekirdek.mjs --arac claude "iş metni"
+//   node cekirdek/cekirdek.mjs --arac sahte --izin evet          # yapay zekâ olmadan zincir testi
+//   node cekirdek/cekirdek.mjs --ek ajan3="--max-ort-risk 10"    # ajan betiğine ek argüman
 //
-// Bağımlılık yok: yalnızca Node.js >= 18. API anahtarı kullanılmaz; ACP aracı
-// kullanıcının yerel oturumuyla (ör. `claude` girişi) çalışır.
+// Bağımlılık yok: yalnızca Node.js >= 18. API anahtarı kullanılmaz; ACP aracı kullanıcının
+// yerel oturumuyla (ör. `claude` girişi) çalışır.
 
 import { spawn } from "node:child_process";
 import { createInterface } from "node:readline";
-import { readFileSync, writeFileSync, mkdirSync, appendFileSync, existsSync } from "node:fs";
-import { resolve, dirname, isAbsolute, join } from "node:path";
+import { readFileSync, writeFileSync, mkdirSync, appendFileSync, existsSync, renameSync, copyFileSync } from "node:fs";
+import { resolve, dirname, isAbsolute, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const PROTOKOL_SURUMU = 1;
 const BURASI = dirname(fileURLToPath(import.meta.url));
+let bitiyor = false;
+const CIKIS = { onay: 0, hata: 1, kullanim: 2, kontrollu_durus: 3, iptal: 130 };
 
 // ---------- argümanlar ve ayar ----------
 function argumanlariAyristir(argv) {
-  const sonuc = { ayar: join(BURASI, "config.json"), arac: null, izin: null, gorev: [] };
+  const sonuc = { ayar: join(BURASI, "config.json"), arac: null, izin: null, maxRed: null, ek: {}, is: [] };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--ayar") sonuc.ayar = argv[++i];
     else if (a === "--arac") sonuc.arac = argv[++i];
     else if (a === "--izin") sonuc.izin = argv[++i];
-    else if (a === "-h" || a === "--help") sonuc.yardim = true;
-    else sonuc.gorev.push(a);
+    else if (a === "--max-red") sonuc.maxRed = Number(argv[++i]);
+    else if (a === "--ek") {
+      const [anahtar, ...deger] = String(argv[++i]).split("=");
+      sonuc.ek[anahtar] = deger.join("=");
+    } else if (a === "-h" || a === "--help") sonuc.yardim = true;
+    else sonuc.is.push(a);
   }
   return sonuc;
 }
 
 const arg = argumanlariAyristir(process.argv.slice(2));
 if (arg.yardim) {
-  console.log('Kullanım: node cekirdek/cekirdek.mjs [--ayar dosya] [--arac ad] [--izin sor|evet|hayir] "görev"');
+  console.log(`Kullanım: node cekirdek/cekirdek.mjs [seçenekler] ["iş metni"]
+  --arac ad          config.json'daki ACP aracı (claude, codex, vibe, sahte)
+  --izin kip         sor (varsayılan) | evet | hayir
+  --max-red n        en fazla kaç red turu (varsayılan: config max_red_turu)
+  --ek ajanN="..."   o ajanın betiğine eklenecek argümanlar (ör. --ek ajan3="--max-ort-risk 10")
+  --ayar dosya       başka bir config.json
+İş metni ve araç verilmezse ve terminal etkileşimliyse ikisi de sorulur.`);
   process.exit(0);
 }
 
@@ -47,38 +64,32 @@ const ayarYolu = resolve(arg.ayar);
 const ayar = JSON.parse(readFileSync(ayarYolu, "utf8"));
 const ayarDizini = dirname(ayarYolu);
 const yolCoz = (p) => (isAbsolute(p) ? p : resolve(ayarDizini, p));
+const calismaDizini = yolCoz(ayar.calisma_dizini || "..");
+// Prompt'larda ve ekranda repo köküne göre göreli, / ayraçlı yol gösteriyoruz.
+const goreli = (p) => relative(calismaDizini, p).split("\\").join("/");
 
-const aracAdi = arg.arac || ayar.aktif_arac;
-const arac = ayar.araclar?.[aracAdi];
-if (!arac) {
-  console.error(`Hata: config içinde "${aracAdi}" adlı araç yok. Tanımlı araçlar: ${Object.keys(ayar.araclar || {}).join(", ")}`);
-  process.exit(2);
+const ajanlar = ayar.ajanlar || [];
+if (!ajanlar.length) {
+  console.error("Hata: config.json içinde \"ajanlar\" listesi yok.");
+  process.exit(CIKIS.kullanim);
 }
 const izinModu = arg.izin || ayar.izin_modu || "sor";
 if (!["sor", "evet", "hayir"].includes(izinModu)) {
   console.error(`Hata: izin_modu "sor", "evet" veya "hayir" olmalı (verilen: ${izinModu})`);
-  process.exit(2);
+  process.exit(CIKIS.kullanim);
 }
-const calismaDizini = yolCoz(ayar.calisma_dizini || "..");
-const gorev = arg.gorev.join(" ").trim() || ayar.varsayilan_gorev;
-if (!gorev) {
-  console.error("Hata: görev metni verilmedi ve config içinde varsayilan_gorev yok.");
-  process.exit(2);
-}
-
-// ---------- oturum kaydı ----------
-const logDizini = yolCoz(ayar.log_dizini || "../logs");
-mkdirSync(logDizini, { recursive: true });
-const damga = new Date().toISOString().replace(/[:.]/g, "-");
-const logYolu = join(logDizini, `oturum-${damga}-${aracAdi}.jsonl`);
-function kaydet(tur, veri) {
-  appendFileSync(logYolu, JSON.stringify({ zaman: new Date().toISOString(), tur, ...veri }) + "\n");
+const maxRed = Number.isInteger(arg.maxRed) ? arg.maxRed : Number(ayar.max_red_turu ?? 2);
+for (const k of Object.keys(arg.ek)) {
+  if (!ajanlar.some((a) => a.anahtar === k)) {
+    console.error(`Hata: --ek ${k}=… tanımsız ajan. Tanımlı: ${ajanlar.map((a) => a.anahtar).join(", ")}`);
+    process.exit(CIKIS.kullanim);
+  }
 }
 
 // ---------- terminal ----------
-const renk = process.stdout.isTTY
-  ? { gri: (s) => `\x1b[90m${s}\x1b[0m`, sari: (s) => `\x1b[33m${s}\x1b[0m`, yesil: (s) => `\x1b[32m${s}\x1b[0m`, kirmizi: (s) => `\x1b[31m${s}\x1b[0m`, mavi: (s) => `\x1b[36m${s}\x1b[0m` }
-  : { gri: (s) => s, sari: (s) => s, yesil: (s) => s, kirmizi: (s) => s, mavi: (s) => s };
+const renkli = process.stdout.isTTY;
+const r = (kod) => (s) => (renkli ? `\x1b[${kod}m${s}\x1b[0m` : s);
+const renk = { gri: r(90), sari: r(33), yesil: r(32), kirmizi: r(31), mavi: r(36), kalin: r(1) };
 
 // Kullanıcı girdisi: satırları kuyruğa alır, böylece borudan (pipe) gelen cevaplar da kaybolmaz.
 const girdiSatirlari = [];
@@ -94,27 +105,101 @@ function satirOku(soru) {
   process.stdout.write(soru);
   if (girdiSatirlari.length) return Promise.resolve(girdiSatirlari.shift());
   if (girdiKapandi) return Promise.resolve(null);
-  return new Promise((r) => girdiBekleyenler.push(r));
+  return new Promise((res) => girdiBekleyenler.push(res));
 }
 
-// ---------- ACP alt süreci ve JSON-RPC ----------
-console.log(renk.mavi(`[çekirdek] araç: ${aracAdi} -> ${arac.komut} ${(arac.argumanlar || []).join(" ")}`));
-console.log(renk.mavi(`[çekirdek] çalışma dizini: ${calismaDizini}`));
-console.log(renk.mavi(`[çekirdek] izin modu: ${izinModu} | oturum kaydı: ${logYolu}`));
-kaydet("baslangic", { arac: aracAdi, komut: arac.komut, argumanlar: arac.argumanlar || [], calisma_dizini: calismaDizini, izin_modu: izinModu, gorev });
+let satirBasi = true;
+function yaz(metin) {
+  process.stdout.write(metin);
+  satirBasi = metin.endsWith("\n");
+}
+function satir(metin = "") {
+  if (!satirBasi) process.stdout.write("\n");
+  console.log(metin);
+  satirBasi = true;
+}
 
+// ---------- iş girişi ve araç seçimi ----------
+const etkilesimli = process.stdin.isTTY && !arg.arac && !arg.is.length;
+let aracAdi = arg.arac || ayar.aktif_arac;
+let is = arg.is.join(" ").trim();
+
+if (etkilesimli) {
+  satir(renk.kalin("LIN Çekirdek: Ajan 1 → Ajan 2 → Ajan 3"));
+  const adlar = Object.keys(ayar.araclar || {});
+  adlar.forEach((ad, i) => satir(`  ${i + 1}) ${ad}${ad === ayar.aktif_arac ? " (varsayılan)" : ""} ${renk.gri(ayar.araclar[ad].aciklama || "")}`));
+  const c = ((await satirOku(`ACP aracı (1-${adlar.length}, Enter = ${ayar.aktif_arac}): `)) || "").trim();
+  if (/^\d+$/.test(c) && adlar[Number(c) - 1]) aracAdi = adlar[Number(c) - 1];
+  else if (adlar.includes(c)) aracAdi = c;
+  satir(renk.gri(`  varsayılan iş: ${ayar.varsayilan_is}`));
+  is = ((await satirOku("İş (Enter = varsayılan): ")) || "").trim();
+}
+is = is || ayar.varsayilan_is;
+const arac = ayar.araclar?.[aracAdi];
+if (!arac) {
+  console.error(`Hata: config içinde "${aracAdi}" adlı araç yok. Tanımlı araçlar: ${Object.keys(ayar.araclar || {}).join(", ")}`);
+  process.exit(CIKIS.kullanim);
+}
+if (!is) {
+  console.error("Hata: iş metni verilmedi ve config içinde varsayilan_is yok.");
+  process.exit(CIKIS.kullanim);
+}
+
+// ---------- koşu klasörü ve birleşik oturum kaydı ----------
+// Aynı saniyede başlayan iki koşu aynı klasöre yazmasın diye gerekirse -2, -3 eki alır.
+const kosuKoku = yolCoz(ayar.kosu_dizini || "../runs");
+const kimlikTabani = `${new Date().toISOString().replace(/\.\d+Z$/, "Z").replace(/:/g, "-")}-${aracAdi}`;
+let oturumKimligi = kimlikTabani;
+for (let n = 2; existsSync(join(kosuKoku, oturumKimligi)); n++) oturumKimligi = `${kimlikTabani}-${n}`;
+const kosuDizini = join(kosuKoku, oturumKimligi);
+mkdirSync(kosuDizini, { recursive: true });
+const logYolu = join(kosuDizini, "oturum.jsonl");
+
+// Her satır: zaman, olay, arac, ajan, red_turu + olaya özgü alanlar.
+const baglam = { ajan: null, red_turu: 0, acp_oturum: null };
+function kaydet(olay, veri = {}) {
+  const kayit = { zaman: new Date().toISOString(), olay, arac: aracAdi, ajan: baglam.ajan, red_turu: baglam.red_turu, ...veri };
+  appendFileSync(logYolu, JSON.stringify(kayit) + "\n");
+}
+const etiket = () => `[${baglam.ajan ? ajanlar.find((a) => a.anahtar === baglam.ajan).ad : "Çekirdek"}${baglam.red_turu ? ` | red turu ${baglam.red_turu}/${maxRed}` : ""}]`;
+
+satir(renk.mavi(`[çekirdek] araç: ${aracAdi} -> ${arac.komut} ${(arac.argumanlar || []).join(" ")}`));
+satir(renk.mavi(`[çekirdek] iş: ${is}`));
+satir(renk.mavi(`[çekirdek] koşu klasörü: ${goreli(kosuDizini)} | izin modu: ${izinModu} | en fazla ${maxRed} red turu`));
+kaydet("baslangic", {
+  oturum_kimligi: oturumKimligi,
+  is,
+  komut: arac.komut,
+  argumanlar: arac.argumanlar || [],
+  calisma_dizini: calismaDizini,
+  izin_modu: izinModu,
+  max_red_turu: maxRed,
+  zincir: ajanlar.map((a) => a.anahtar),
+  ek_argumanlar: arg.ek,
+});
+
+// ---------- ACP alt süreci ve JSON-RPC ----------
 // Windows'ta npx/vibe-acp birer .cmd dosyasıdır ve kabuk üzerinden başlatılmalıdır;
 // bu durumda komutu tek bir (tırnaklanmış) satır olarak veriyoruz.
 const pencere = process.platform === "win32";
 const tirnakla = (s) => (/[\s"]/.test(s) ? `"${s.replace(/"/g, '\\"')}"` : s);
-const secenek = { cwd: calismaDizini, stdio: ["pipe", "pipe", "pipe"], env: { ...process.env, ...(arac.ortam || {}) } };
+// Ajanların çalıştırdığı Python betikleri Türkçe karakterleri Windows konsolunda bozmasın diye UTF-8 zorlanır.
+const ortam = { ...process.env, PYTHONIOENCODING: "utf-8", PYTHONUTF8: "1", ...(arac.ortam || {}) };
+const secenek = { cwd: calismaDizini, stdio: ["pipe", "pipe", "pipe"], env: ortam };
 const alt = pencere
   ? spawn([arac.komut, ...(arac.argumanlar || [])].map(tirnakla).join(" "), { ...secenek, shell: true })
   : spawn(arac.komut, arac.argumanlar || [], secenek);
 alt.on("error", (e) => {
-  console.error(renk.kirmizi(`[çekirdek] araç başlatılamadı: ${e.message}`));
+  satir(renk.kirmizi(`[çekirdek] araç başlatılamadı: ${e.message}`));
   kaydet("hata", { mesaj: `araç başlatılamadı: ${e.message}` });
-  process.exit(1);
+  bitir(CIKIS.hata);
+});
+alt.on("exit", (kod) => {
+  if (!bitiyor) {
+    kaydet("hata", { mesaj: `ACP aracı beklenmedik şekilde kapandı (kod ${kod})` });
+    for (const b of bekleyen.values()) b.rej(new Error(`ACP aracı kapandı (kod ${kod})`));
+    bekleyen.clear();
+  }
 });
 alt.stderr.on("data", (d) => kaydet("arac_stderr", { metin: d.toString() }));
 
@@ -134,13 +219,13 @@ function istek(method, params) {
 const cevapla = (id, result) => gonder({ id, result });
 const hataCevapla = (id, code, message) => gonder({ id, error: { code, message } });
 
-createInterface({ input: alt.stdout }).on("line", (satir) => {
-  if (!satir.trim()) return;
+createInterface({ input: alt.stdout }).on("line", (s) => {
+  if (!s.trim()) return;
   let m;
   try {
-    m = JSON.parse(satir);
+    m = JSON.parse(s);
   } catch {
-    kaydet("ayristirilamayan", { satir });
+    kaydet("ayristirilamayan", { satir: s });
     return;
   }
   kaydet("gelen", { mesaj: m });
@@ -158,17 +243,8 @@ createInterface({ input: alt.stdout }).on("line", (satir) => {
 });
 
 // ---------- ajandan gelen istek/bildirimler ----------
-let satirBasi = true;
 const sonGirdi = new Map();
-function yaz(metin) {
-  process.stdout.write(metin);
-  satirBasi = metin.endsWith("\n");
-}
-function satir(metin) {
-  if (!satirBasi) process.stdout.write("\n");
-  console.log(metin);
-  satirBasi = true;
-}
+const aracBasliklari = new Map(); // tool_call_update başlık taşımazsa ilk tool_call'daki başlık gösterilir
 
 async function ajandanGelen(m) {
   const p = m.params || {};
@@ -208,8 +284,9 @@ function guncellemeGoster(u) {
       if (u.content?.type === "text") yaz(renk.gri(u.content.text));
       break;
     case "tool_call":
+      if (u.title) aracBasliklari.set(u.toolCallId, u.title);
       kaydet("arac_izi", { islem: "arac_cagrisi", arac_id: u.toolCallId, baslik: u.title, tur_: u.kind, durum: u.status, girdi: u.rawInput });
-      satir(renk.sari(`▶ [araç] ${u.title || u.kind || "araç"}${u.status ? ` (${u.status})` : ""}`));
+      satir(renk.sari(`▶ ${etiket()} ${u.title || u.kind || "araç"}${u.status ? ` (${u.status})` : ""}`));
       break;
     case "tool_call_update": {
       // Bazı ajanlar (ör. claude-agent-acp) komutu/girdiyi ilk tool_call'da boş gönderip
@@ -218,7 +295,7 @@ function guncellemeGoster(u) {
       if (girdi && girdi !== sonGirdi.get(u.toolCallId)) {
         sonGirdi.set(u.toolCallId, girdi);
         kaydet("arac_izi", { islem: "arac_girdisi", arac_id: u.toolCallId, baslik: u.title, girdi: u.rawInput });
-        const ozet = u.rawInput.command || u.rawInput.file_path || u.rawInput.path;
+        const ozet = u.rawInput.command || u.rawInput.file_path || u.rawInput.path || u.rawInput.url;
         if (ozet) satir(renk.gri(`  │ ${String(ozet).slice(0, 160)}`));
       }
       if (u.rawOutput !== undefined)
@@ -226,12 +303,12 @@ function guncellemeGoster(u) {
       if (u.status) {
         kaydet("arac_izi", { islem: "arac_durumu", arac_id: u.toolCallId, durum: u.status });
         if (u.status === "completed" || u.status === "failed")
-          satir((u.status === "completed" ? renk.yesil : renk.kirmizi)(`  └ [araç] ${u.title || u.toolCallId}: ${u.status}`));
+          satir((u.status === "completed" ? renk.yesil : renk.kirmizi)(`  └ ${String(u.title || aracBasliklari.get(u.toolCallId) || u.toolCallId).slice(0, 100)}: ${u.status}`));
       }
       break;
     }
     case "plan":
-      satir(renk.mavi("[plan]"));
+      satir(renk.mavi(`${etiket()} plan:`));
       for (const e of u.entries || []) satir(renk.mavi(`  - [${e.status}] ${e.content}`));
       break;
     default:
@@ -243,8 +320,10 @@ async function izinSor(p) {
   const tc = p.toolCall || {};
   const secenekler = p.options || [];
   const baslik = tc.title || tc.kind || tc.toolCallId || "bilinmeyen araç";
-  satir(renk.sari(`\n⚠ [izin] Ajan şu işlem için izin istiyor: ${baslik}`));
-  if (tc.rawInput) satir(renk.gri(`  girdi: ${JSON.stringify(tc.rawInput)}`));
+  satir(renk.sari(`\n⚠ ${etiket()} İZİN: ajan şu işlemi yapmak istiyor: ${baslik}`));
+  const girdi = tc.rawInput?.command || tc.rawInput?.file_path || tc.rawInput?.url;
+  if (girdi && !baslik.includes(girdi)) satir(renk.gri(`  ${String(girdi).slice(0, 300)}`));
+  else if (tc.rawInput) satir(renk.gri(`  girdi: ${JSON.stringify(tc.rawInput).slice(0, 300)}`));
 
   const bul = (...turler) => secenekler.find((o) => turler.includes(o.kind));
   let secim = null;
@@ -275,28 +354,234 @@ async function izinSor(p) {
     }
   }
 
-  kaydet("izin_karari", { arac_id: tc.toolCallId, baslik, girdi: tc.rawInput, secenek: secim?.optionId ?? null, tur_: secim?.kind ?? "iptal", kaynak });
+  kaydet("izin_karari", { arac_id: tc.toolCallId, baslik, girdi: tc.rawInput, secenek: secim?.optionId ?? null, karar: secim?.kind ?? "iptal", kaynak });
   if (!secim) return { outcome: { outcome: "cancelled" } };
   satir((secim.kind.startsWith("allow") ? renk.yesil : renk.kirmizi)(`  → ${secim.name}`));
   return { outcome: { outcome: "selected", optionId: secim.optionId } };
 }
 
+// ---------- mesaj denetimi (docs/mesaj-bicimi.md) ----------
+function jsonOku(yol) {
+  return JSON.parse(readFileSync(yol, "utf8").replace(/^\uFEFF/, ""));
+}
+const alanAl = (nesne, yol) => yol.split(".").reduce((o, k) => (o == null ? undefined : o[k]), nesne);
+
+// Onay paketini denetler; sorun yoksa boş liste döner.
+function paketDenetle(ajan, yol) {
+  if (!existsSync(yol)) return { sorunlar: [`${goreli(yol)} dosyası üretilmedi`], alanlar: ["(dosya)"] };
+  let p;
+  try {
+    p = jsonOku(yol);
+  } catch (e) {
+    return { sorunlar: [`${goreli(yol)} geçerli JSON değil: ${e.message}`], alanlar: ["(dosya)"] };
+  }
+  const sorunlar = [];
+  const alanlar = [];
+  const sorun = (alan, metin) => (alanlar.push(alan), sorunlar.push(metin));
+  for (const f of ["mesaj_id", "uretim_zamani", "kaynak_ajan", "hedef_ajan", "durum"]) if (!p[f]) sorun(f, `zorunlu alan eksik: ${f}`);
+  if (p.durum && p.durum !== "onay") sorun("durum", `durum "onay" olmalı (bulunan: ${p.durum})`);
+  if (ajan.kod && p.kaynak_ajan && p.kaynak_ajan !== ajan.kod) sorun("kaynak_ajan", `kaynak_ajan "${ajan.kod}" olmalı (bulunan: ${p.kaynak_ajan})`);
+  for (const d of ajan.zorunlu_diziler || []) if (!Array.isArray(alanAl(p, d))) sorun(d, `${d} bir liste olmalı`);
+  return { paket: p, sorunlar, alanlar };
+}
+
+function redDenetle(yol) {
+  const z = jsonOku(yol);
+  const eksik = ["durum", "hedef_ajan", "gerekce", "sorunlu_alanlar"].filter((f) => z[f] === undefined);
+  if (z.durum !== "red" || eksik.length) throw new Error(`${goreli(yol)} geçerli bir red zarfı değil (eksik: ${eksik.join(", ") || "durum≠red"})`);
+  return z;
+}
+
+// Çekirdek'in kendi ürettiği red zarfı (ajan çıktı üretmediğinde ya da çıktı sözleşmeye uymadığında).
+function cekirdekRedi(ajan, denetim) {
+  const simdi = new Date();
+  return {
+    mesaj_id: `MSG-G3-${simdi.toISOString().slice(0, 10).replace(/-/g, "")}-RED-CK${baglam.red_turu + 1}`,
+    uretim_zamani: simdi.toISOString().replace(/\.\d+Z$/, "Z"),
+    kaynak_ajan: "Cekirdek",
+    hedef_ajan: ajan.kod,
+    referans_mesaj_id: denetim.paket?.mesaj_id ?? null,
+    durum: "red",
+    gerekce: `Çekirdek denetimi: ${denetim.sorunlar.join("; ")}`,
+    sorunlu_alanlar: denetim.alanlar,
+    hata_kodu: "ERR_SCHEMA_MISSING",
+  };
+}
+
+// ---------- prompt şablonu ----------
+function sablonDoldur(metin, degerler) {
+  return metin.replace(/\{(\w+)\}/g, (tam, k) => (k in degerler ? degerler[k] : tam));
+}
+
+function promptHazirla(ajan, onceki, redYolu, redZarfi) {
+  const d = {
+    is,
+    kosu: goreli(kosuDizini),
+    cikti: goreli(join(kosuDizini, ajan.cikti)),
+    red_cikti: ajan.red_cikti ? goreli(join(kosuDizini, ajan.red_cikti)) : "",
+    girdi: onceki ? goreli(join(kosuDizini, onceki.cikti)) : "",
+    ek: arg.ek[ajan.anahtar] ? ` ${arg.ek[ajan.anahtar]}` : ajan.ek_argumanlar ? ` ${ajan.ek_argumanlar}` : "",
+    red_arg: redYolu && ajan.red_parametresi ? ` ${ajan.red_parametresi} ${goreli(redYolu)}` : "",
+  };
+  d.komut = ajan.komut ? sablonDoldur(ajan.komut, d) : "";
+  let metin = sablonDoldur(ajan.gorev, d);
+  if (redZarfi) {
+    metin +=
+      `\n\nGERİ GÖNDERME (red turu ${baglam.red_turu}/${maxRed}): önceki çıktın ${redZarfi.kaynak_ajan} tarafından reddedildi.` +
+      `\nGerekçe: ${redZarfi.gerekce}` +
+      `\nSorunlu alanlar: ${(redZarfi.sorunlu_alanlar || []).join(", ") || "-"}` +
+      `\nHata kodu: ${redZarfi.hata_kodu || "-"}` +
+      `\nRed zarfının tamamı: ${goreli(redYolu)}. Bu sorunları gidererek işini yeniden yap; gideremiyorsan nedenini açıkça yaz, değer uydurma.`;
+  }
+  // Sahte ajan yapay zekâ değildir; ne çalıştıracağını bu satırdan okur.
+  if (aracAdi === "sahte") metin += `\n\nSAHTE_KOMUT: ${sablonDoldur(ajan.sahte_komut || ajan.komut || "", d)}`;
+  return metin;
+}
+
+// ---------- tek ajan adımı ----------
+async function ajanCalistir(ajan, onceki, redYolu) {
+  baglam.ajan = ajan.anahtar;
+  const ciktiYolu = join(kosuDizini, ajan.cikti);
+  const redCiktiYolu = ajan.red_cikti ? join(kosuDizini, ajan.red_cikti) : null;
+  // Önceki turun dosyaları kanıt olarak saklanır, yeni turun çıktısıyla karışmaz.
+  for (const y of [ciktiYolu, redCiktiYolu]) {
+    if (y && existsSync(y)) {
+      const arsiv = y.replace(/\.json$/, `.tur${baglam.red_turu}-oncesi.json`);
+      renameSync(y, arsiv);
+      kaydet("arsiv", { dosya: goreli(y), arsiv: goreli(arsiv) });
+    }
+  }
+  const redZarfi = redYolu ? jsonOku(redYolu) : null;
+  const prompt = promptHazirla(ajan, onceki, redYolu, redZarfi);
+
+  satir("");
+  satir(renk.kalin(renk.mavi(`━━━ ${etiket()} ${ajan.aciklama || ""} ━━━`)));
+  const oturum = await istek("session/new", { cwd: calismaDizini, mcpServers: [] });
+  baglam.acp_oturum = oturum.sessionId;
+  kaydet("ajan_basladi", { acp_oturum: oturum.sessionId, girdi: onceki ? goreli(join(kosuDizini, onceki.cikti)) : null, red_zarfi: redYolu ? goreli(redYolu) : null, prompt });
+  await modAyarla(oturum);
+
+  const sonuc = await istek("session/prompt", { sessionId: oturum.sessionId, prompt: [{ type: "text", text: prompt }] });
+  baglam.acp_oturum = null;
+  satir(renk.gri(`\n${etiket()} ajan bitti (stopReason: ${sonuc.stopReason})`));
+  kaydet("ajan_bitti", { stop_reason: sonuc.stopReason });
+  if (sonuc.stopReason === "cancelled") return { durum: "iptal" };
+
+  // Ajanın kendi beyanına değil, dosyalara bakılır.
+  if (redCiktiYolu && existsSync(redCiktiYolu)) {
+    const zarf = redDenetle(redCiktiYolu);
+    return { durum: "red", zarf, yol: redCiktiYolu };
+  }
+  const denetim = paketDenetle(ajan, ciktiYolu);
+  if (denetim.sorunlar.length) {
+    const zarf = cekirdekRedi(ajan, denetim);
+    const yol = join(kosuDizini, `${ajan.anahtar}_cekirdek_red.json`);
+    writeFileSync(yol, JSON.stringify(zarf, null, 2), "utf8");
+    return { durum: "red", zarf, yol };
+  }
+  kaydet("ajan_onay", { cikti: goreli(ciktiYolu), mesaj_id: denetim.paket.mesaj_id });
+  satir(renk.yesil(`✔ ${etiket()} çıktı sözleşmeye uygun: ${goreli(ciktiYolu)} (${denetim.paket.mesaj_id})`));
+  return { durum: "onay", paket: denetim.paket };
+}
+
+let modUyarisiVerildi = false;
+async function modAyarla(oturum) {
+  // İzinlerin her zaman Çekirdek'e sorulması için ajanın modunu ayardan seçiyoruz.
+  const istenen = ayar.oturum_modu;
+  if (!istenen || oturum.modes?.currentModeId === istenen) return;
+  const modlar = oturum.modes?.availableModes || [];
+  if (modlar.some((m) => m.id === istenen)) {
+    await istek("session/set_mode", { sessionId: oturum.sessionId, modeId: istenen });
+    kaydet("mod", { onceki: oturum.modes.currentModeId, yeni: istenen });
+  } else if (!modUyarisiVerildi) {
+    modUyarisiVerildi = true;
+    satir(renk.sari(`[çekirdek] uyarı: ajan "${istenen}" modunu desteklemiyor (mevcut: ${modlar.map((m) => m.id).join(", ") || "yok"})`));
+    kaydet("uyari", { mesaj: `oturum_modu desteklenmiyor: ${istenen}` });
+  }
+}
+
+// ---------- zincir ve geri gönderme döngüsü ----------
+async function zinciriCalistir() {
+  const adimlar = []; // son sonuç ekranı için
+  const bekleyenRed = new Map(); // ajan anahtarı -> o ajana gönderilecek red zarfının yolu
+  let i = 0;
+  while (i < ajanlar.length) {
+    const ajan = ajanlar[i];
+    const sonuc = await ajanCalistir(ajan, ajanlar[i - 1], bekleyenRed.get(ajan.anahtar));
+    adimlar.push({ ajan: ajan.ad, red_turu: baglam.red_turu, durum: sonuc.durum });
+    if (sonuc.durum === "iptal") return { durum: "iptal", adimlar };
+    if (sonuc.durum === "onay") {
+      bekleyenRed.delete(ajan.anahtar);
+      i++;
+      continue;
+    }
+
+    // --- red ---
+    const z = sonuc.zarf;
+    const hedefIndeks = ajanlar.findIndex((a) => a.kod === z.hedef_ajan || a.anahtar === z.hedef_ajan);
+    satir(renk.kirmizi(`✘ ${etiket()} RED: ${z.kaynak_ajan} → ${z.hedef_ajan}`));
+    satir(renk.kirmizi(`  gerekçe: ${z.gerekce}`));
+    satir(renk.kirmizi(`  sorunlu alanlar: ${(z.sorunlu_alanlar || []).join(", ") || "-"}${z.hata_kodu ? ` | ${z.hata_kodu}` : ""}`));
+    // Zarf numaralı bir kopyayla saklanır; bir sonraki turda üzerine yazılmaz.
+    const arsivYolu = join(kosuDizini, `red-${baglam.red_turu + 1}.json`);
+    copyFileSync(sonuc.yol, arsivYolu);
+    kaydet("red", { zarf: z, dosya: goreli(sonuc.yol), arsiv: goreli(arsivYolu) });
+
+    if (hedefIndeks < 0 || hedefIndeks > i) {
+      return { durum: "durdu", neden: `Red zarfındaki hedef_ajan tanınmıyor ya da zincirde ileride: ${z.hedef_ajan}`, zarf: z, adimlar };
+    }
+    if (baglam.red_turu >= maxRed) {
+      return { durum: "durdu", neden: `Geri gönderme üst sınırına (${maxRed} tur) ulaşıldı; iş yeniden gönderilmedi (hedef: ${z.hedef_ajan}).`, zarf: z, adimlar };
+    }
+    baglam.red_turu++;
+    kaydet("geri_gonderme", { hedef: ajanlar[hedefIndeks].anahtar, red_zarfi: goreli(arsivYolu) });
+    satir(renk.sari(`↩ ${etiket()} geri gönderiliyor → ${ajanlar[hedefIndeks].ad}; zincir oradan devam edecek.`));
+    bekleyenRed.set(ajanlar[hedefIndeks].anahtar, arsivYolu);
+    i = hedefIndeks;
+  }
+  return { durum: "onay", adimlar };
+}
+
+// ---------- son sonuç ekranı ----------
+function sonucEkrani(s) {
+  satir("");
+  satir(renk.kalin("══════════ SONUÇ ══════════"));
+  for (const a of s.adimlar) {
+    const r2 = a.durum === "onay" ? renk.yesil("onay") : a.durum === "red" ? renk.kirmizi("red") : renk.sari(a.durum);
+    satir(`  ${a.ajan.padEnd(8)} tur ${a.red_turu}  ${r2}`);
+  }
+  if (s.durum === "onay") {
+    const son = ajanlar[ajanlar.length - 1];
+    const rapor = son.rapor ? join(kosuDizini, son.rapor) : null;
+    satir(renk.yesil(`\n✔ Zincir tamamlandı (${baglam.red_turu} red turu). Son çıktı: ${goreli(join(kosuDizini, son.cikti))}`));
+    if (rapor && existsSync(rapor)) {
+      satir(renk.mavi(`\n--- ${goreli(rapor)} (ilk 25 satır) ---`));
+      satir(readFileSync(rapor, "utf8").split("\n").slice(0, 25).join("\n"));
+    }
+  } else if (s.durum === "durdu") {
+    satir(renk.sari(`\n■ Kontrollü duruş: ${s.neden}`));
+    satir(renk.sari(`  Son red: ${s.zarf.kaynak_ajan} → ${s.zarf.hedef_ajan}: ${s.zarf.gerekce}`));
+  } else if (s.durum === "iptal") satir(renk.sari("\n■ Kullanıcı tarafından iptal edildi."));
+  satir(renk.mavi(`\nKoşu klasörü: ${goreli(kosuDizini)}\nOturum kaydı: ${goreli(logYolu)}`));
+}
+
 // ---------- ana akış ----------
-let oturumId = null;
 process.on("SIGINT", () => {
-  if (oturumId) {
+  if (baglam.acp_oturum) {
     satir(renk.kirmizi("\n[çekirdek] iptal ediliyor (session/cancel)…"));
-    gonder({ method: "session/cancel", params: { sessionId: oturumId } });
-    setTimeout(() => bitir(130), 2000);
-  } else bitir(130);
+    gonder({ method: "session/cancel", params: { sessionId: baglam.acp_oturum } });
+    setTimeout(() => bitir(CIKIS.iptal), 3000);
+  } else bitir(CIKIS.iptal);
 });
 
 function bitir(kod) {
+  if (bitiyor) return;
+  bitiyor = true;
+  baglam.ajan = null;
   kaydet("bitis", { cikis_kodu: kod });
   rl.close();
   alt.stdin.end();
   alt.kill();
-  console.log(renk.mavi(`\n[çekirdek] oturum kaydı: ${logYolu}`));
   process.exit(kod);
 }
 
@@ -304,37 +589,18 @@ try {
   const init = await istek("initialize", {
     protocolVersion: PROTOKOL_SURUMU,
     clientCapabilities: { fs: { readTextFile: true, writeTextFile: true }, terminal: false },
-    clientInfo: { name: "lin-cekirdek", version: "0.1.0" },
+    clientInfo: { name: "lin-cekirdek", version: "0.2.0" },
   });
   satir(renk.mavi(`[çekirdek] initialize tamam: protokol v${init.protocolVersion}${init.agentInfo?.name ? `, ajan: ${init.agentInfo.name}` : ""}`));
 
-  const oturum = await istek("session/new", { cwd: calismaDizini, mcpServers: [] });
-  oturumId = oturum.sessionId;
-  kaydet("oturum", { session_id: oturumId });
-  satir(renk.mavi(`[çekirdek] session/new tamam: ${oturumId}`));
-
-  // İzinlerin her zaman Çekirdek'e sorulması için ajanın modunu ayardan seçiyoruz.
-  // (ör. Claude, kullanıcının kendi ayarına göre "auto" modda açılıp izin sormadan çalışabilir.)
-  const modlar = oturum.modes?.availableModes || [];
-  const istenenMod = ayar.oturum_modu;
-  if (istenenMod && oturum.modes?.currentModeId !== istenenMod) {
-    if (modlar.some((m) => m.id === istenenMod)) {
-      await istek("session/set_mode", { sessionId: oturumId, modeId: istenenMod });
-      kaydet("mod", { onceki: oturum.modes.currentModeId, yeni: istenenMod });
-      satir(renk.mavi(`[çekirdek] ajan modu: ${oturum.modes.currentModeId} -> ${istenenMod}`));
-    } else {
-      satir(renk.sari(`[çekirdek] uyarı: ajan "${istenenMod}" modunu desteklemiyor (mevcut: ${modlar.map((m) => m.id).join(", ") || "yok"})`));
-      kaydet("uyari", { mesaj: `oturum_modu desteklenmiyor: ${istenenMod}` });
-    }
-  }
-
-  satir(renk.mavi(`[çekirdek] session/prompt gönderiliyor:\n  "${gorev}"\n`));
-  const sonuc = await istek("session/prompt", { sessionId: oturumId, prompt: [{ type: "text", text: gorev }] });
-  satir(renk.mavi(`\n[çekirdek] görev bitti, stopReason: ${sonuc.stopReason}`));
-  kaydet("sonuc", { stop_reason: sonuc.stopReason });
-  bitir(0);
+  const s = await zinciriCalistir();
+  baglam.ajan = null;
+  kaydet("sonuc", { durum: s.durum, red_turu: baglam.red_turu, neden: s.neden ?? null, adimlar: s.adimlar });
+  sonucEkrani(s);
+  bitir(s.durum === "onay" ? CIKIS.onay : s.durum === "iptal" ? CIKIS.iptal : CIKIS.kontrollu_durus);
 } catch (e) {
   satir(renk.kirmizi(`[çekirdek] hata: ${e.message}`));
   kaydet("hata", { mesaj: e.message });
-  bitir(1);
+  satir(renk.mavi(`Oturum kaydı: ${goreli(logYolu)}`));
+  bitir(CIKIS.hata);
 }
