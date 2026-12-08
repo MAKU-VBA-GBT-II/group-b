@@ -215,5 +215,218 @@ class Ajan2RiskTestleri(unittest.TestCase):
                 self.assertTrue(len(r["dayanak_kaynaklar"]) >= 2)
 
 
+def _sevkiyat(cikis, varis, mod="kara", durum="zamaninda"):
+    return {
+        "sevkiyat_id": "SVK-G3-9001",
+        "tarih": "2026-12-02",
+        "cikis_sehri": cikis,
+        "varis_sehri": varis,
+        "tasima_modu": mod,
+        "agirlik_kg": "1000",
+        "mesafe_km": "500",
+        "ucret_tl": "1000.00",
+        "teslim_suresi_saat": "10.0",
+        "durum": durum,
+    }
+
+
+def _mgm(il, seviye, gun):
+    return {
+        "il": il,
+        "seviye": seviye,
+        "tur": f"renk_{seviye}_{gun}",
+        "kaynak_url": f"https://www.mgm.gov.tr/Meteouyari/turkiye.aspx?Gun={1 if gun == 'bugun' else 2}",
+        "erisim_tarihi": "2026-12-02",
+    }
+
+
+def _kgm(guzergah, durum="kapali"):
+    return {
+        "guzergah": guzergah,
+        "durum": durum,
+        "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+        "erisim_tarihi": "2026-12-02",
+    }
+
+
+class Ajan2CekirdekAkisiTestleri(unittest.TestCase):
+    """İnşa Haftası 2 (#87): runs/<oturum-id>/ yolları, red zarfı ve --red-json akışı."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.oturum = os.path.join(self.tmp.name, "runs", "oturum-1")
+        os.makedirs(self.oturum)
+        self.ajan1 = os.path.join(self.oturum, "ajan1.json")
+        with open(self.ajan1, "w", encoding="utf-8") as f:
+            json.dump(_ornek_ajan1_paketi(), f)
+        self.csv_yolu = os.path.join(KOK_DIZIN, "data", "lojistik_sevkiyat_g3_ornek.csv")
+        self.cikti = os.path.join(self.oturum, "ajan2.json")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def _calistir(self, **ek):
+        return ajan2_risk.calistir(
+            self.ajan1, self.csv_yolu, self.cikti, referans_tarih=date(2026, 11, 26), **ek
+        )
+
+    def _red_yaz(self, sorunlu_alanlar, hedef="Ajan_2_RiskAnaliz"):
+        yol = os.path.join(self.oturum, "ajan3_red.json")
+        with open(yol, "w", encoding="utf-8") as f:
+            json.dump({
+                "mesaj_id": "MSG-G3-20261126-RED-003",
+                "uretim_zamani": "2026-11-26T11:00:00Z",
+                "kaynak_ajan": "Ajan_3_Denetim",
+                "hedef_ajan": hedef,
+                "referans_mesaj_id": "MSG-G3-20261126-A2-001",
+                "durum": "red",
+                "gerekce": "Test gerekçesi",
+                "sorunlu_alanlar": sorunlu_alanlar,
+                "hata_kodu": "ERR_TEST",
+            }, f)
+        return yol
+
+    def test_cikti_klasorune_json_ve_csv_yazilir(self):
+        kod, paket = self._calistir()
+        self.assertEqual(kod, 0)
+        self.assertTrue(os.path.exists(self.cikti))
+        self.assertTrue(os.path.exists(os.path.join(self.oturum, "ajan2_risk.csv")))
+        self.assertFalse(os.path.exists(os.path.join(self.oturum, "ajan2_red.json")))
+        self.assertEqual(paket["durum"], "onay")
+
+    def test_her_sayi_kaynak_ve_uretim_zamani_tasir(self):
+        _, paket = self._calistir()
+        self.assertEqual(paket["ozet"]["ajan1_mesaj_id"], "MSG-G3-TEST-001")
+        self.assertEqual(paket["ozet"]["uretim_zamani"], paket["uretim_zamani"])
+        for s in paket["yuksek_riskli_sevkiyatlar"]:
+            self.assertEqual(s["ajan1_mesaj_id"], "MSG-G3-TEST-001")
+            self.assertEqual(s["uretim_zamani"], paket["uretim_zamani"])
+            self.assertTrue(s["dayanak_kaynaklar"])
+        with open(os.path.join(self.oturum, "ajan2_risk.csv"), encoding="utf-8") as f:
+            satirlar = list(csv.DictReader(f))
+        self.assertTrue(all(r["ajan1_mesaj_id"] == "MSG-G3-TEST-001" and r["uretim_zamani"] for r in satirlar))
+
+    def test_bayat_girdide_red_zarfi_cikti_klasorune_yazilir(self):
+        with open(self.ajan1, "w", encoding="utf-8") as f:
+            json.dump(_ornek_ajan1_paketi(uretim_zamani="2026-11-10T09:00:00Z"), f)
+        kod, red = self._calistir()
+        self.assertEqual(kod, 2)
+        with open(os.path.join(self.oturum, "ajan2_red.json"), encoding="utf-8") as f:
+            diskteki = json.load(f)
+        self.assertEqual(diskteki, red)
+        self.assertEqual(red["durum"], "red")
+        self.assertEqual(red["hedef_ajan"], "Ajan_1_WebToplayici")
+        self.assertEqual(red["referans_mesaj_id"], "MSG-G3-TEST-001")
+        self.assertFalse(os.path.exists(self.cikti))
+
+    def test_ajan3_reddiyle_yeniden_calisir_ve_yanit_verdigi_redi_yazar(self):
+        red_yolu = self._red_yaz(["ozet.toplam_sevkiyat"])
+        kod, paket = self._calistir(red_json=red_yolu)
+        self.assertEqual(kod, 0)
+        self.assertEqual(paket["durum"], "onay")
+        self.assertEqual(paket["geri_gonderme"]["red_mesaj_id"], "MSG-G3-20261126-RED-003")
+        self.assertEqual(paket["geri_gonderme"]["gerekce"], "Test gerekçesi")
+        self.assertNotEqual(paket["mesaj_id"].split("-")[-1], "001")
+
+    def test_ajan1_verisine_dayanan_ajan3_reddi_ajan1e_aktarilir(self):
+        red_yolu = self._red_yaz(["yuksek_riskli_sevkiyatlar[0].dayanak_kaynaklar[0].kaynak_url"])
+        kod, red = self._calistir(red_json=red_yolu)
+        self.assertEqual(kod, 2)
+        self.assertEqual(red["hedef_ajan"], "Ajan_1_WebToplayici")
+        self.assertEqual(red["referans_mesaj_id"], "MSG-G3-TEST-001")
+        self.assertIn("Test gerekçesi", red["gerekce"])
+        self.assertIn("MSG-G3-20261126-RED-003", red["gerekce"])
+        self.assertFalse(os.path.exists(self.cikti))
+
+    def test_ajan2ye_hitap_etmeyen_red_reddedilir(self):
+        red_yolu = self._red_yaz(["ozet"], hedef="Ajan_1_WebToplayici")
+        with self.assertRaises(ValueError):
+            self._calistir(red_json=red_yolu)
+
+
+class Ajan2GirdiSecimiTestleri(unittest.TestCase):
+    def test_en_guncel_gercek_ajan1_ciktisi_secilir(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for ad, zaman, durum in (
+                ("ajan1_gercek_ciktisi.json", "2026-11-30T10:00:00Z", "onay"),
+                ("ajan1_gercek_ciktisi_2aralik.json", "2026-12-02T18:37:00Z", "onay"),
+                ("ajan1_gercek_ciktisi_red.json", "2026-12-03T10:00:00Z", "red"),
+                ("ajan1_mesaj.json", "2026-11-26T09:00:00Z", "onay"),
+            ):
+                with open(os.path.join(tmp, ad), "w", encoding="utf-8") as f:
+                    json.dump({"uretim_zamani": zaman, "durum": durum}, f)
+            self.assertEqual(
+                os.path.basename(ajan2_risk.varsayilan_ajan1_yolu(tmp)),
+                "ajan1_gercek_ciktisi_2aralik.json",
+            )
+
+    def test_gercek_cikti_yoksa_ajan1_mesaj_kullanilir(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertEqual(
+                ajan2_risk.varsayilan_ajan1_yolu(tmp), os.path.join(tmp, "ajan1_mesaj.json")
+            )
+
+
+class Ajan2CiftSaymaTestleri(unittest.TestCase):
+    """İnşa Haftası 2: aynı ile/şehre bağlanan kayıtlar puanı şişirmemeli (#83 inceleme notu)."""
+
+    def _analiz(self, mgm=None, kgm=None, sevkiyat=None):
+        paket = _ornek_ajan1_paketi(uretim_zamani="2026-12-02T09:00:00Z", mgm=mgm or [], kgm=kgm or [])
+        # Yakıt etkisini sıfırla: tüm iller baz fiyatta
+        for y in paket["veri"]["akaryakit_fiyatlari"]:
+            y["fiyat_tl"] = 85.0
+        return ajan2_risk.isle_risk_analizi(paket, [sevkiyat])["sevkiyat_riskleri"][0]
+
+    def test_mgm_bugun_ve_yarin_ayni_il_bir_kez_puanlanir(self):
+        r = self._analiz(
+            mgm=[_mgm("Bursa", "sari", "bugun"), _mgm("Bursa", "sari", "yarin")],
+            sevkiyat=_sevkiyat("Bursa", "Ankara", mod="hava"),
+        )
+        self.assertEqual(r["risk_puani"], 25)
+        self.assertEqual([n for n in r["risk_nedenleri"] if n.startswith("mgm_")], ["mgm_sari_Bursa"])
+        mgm_dayanak = [d for d in r["dayanak_kaynaklar"] if d["kaynak"] == "MGM"]
+        self.assertEqual(len(mgm_dayanak), 2)
+
+    def test_mgm_ayni_ilde_en_yuksek_seviye_sayilir(self):
+        r = self._analiz(
+            mgm=[_mgm("Bursa", "sari", "bugun"), _mgm("Bursa", "turuncu", "yarin")],
+            sevkiyat=_sevkiyat("Bursa", "Ankara", mod="hava"),
+        )
+        self.assertEqual(r["risk_puani"], 50)
+
+    def test_mgm_cikis_ve_varis_illeri_ayri_sayilir(self):
+        r = self._analiz(
+            mgm=[_mgm("Bursa", "sari", "bugun"), _mgm("Ankara", "sari", "yarin")],
+            sevkiyat=_sevkiyat("Bursa", "Ankara", mod="hava"),
+        )
+        self.assertEqual(r["risk_puani"], 50)
+
+    def test_ayni_sehre_bagli_kgm_kapanislari_toplanmaz(self):
+        r = self._analiz(
+            kgm=[_kgm("Ovit Dağı Geçidi"), _kgm("Soğanlı Geçidi"), _kgm("Ilgar Geçidi", "tek_serit")],
+            sevkiyat=_sevkiyat("Trabzon", "Bursa"),
+        )
+        self.assertEqual(r["risk_puani"], 35)
+        self.assertEqual(r["ek_gecikme_saat"], 12.0)
+        kgm_dayanak = [d for d in r["dayanak_kaynaklar"] if d["kaynak"] == "KGM"]
+        self.assertEqual(len(kgm_dayanak), 3)
+
+    def test_kgm_iki_uctaki_sehirler_ayri_sayilir(self):
+        r = self._analiz(
+            kgm=[_kgm("Ovit Dağı Geçidi"), _kgm("Pozantı Kavşağı", "tek_serit")],
+            sevkiyat=_sevkiyat("Trabzon", "Adana"),
+        )
+        self.assertEqual(r["risk_puani"], 35 + 15)
+        self.assertEqual(r["ek_gecikme_saat"], 16.0)
+
+    def test_iki_ucu_etkileyen_tek_kgm_kaydi_bir_kez_sayilir(self):
+        r = self._analiz(
+            kgm=[_kgm("Pozantı Kavşağı (Ankara-Niğde Otoyolu)")],
+            sevkiyat=_sevkiyat("Ankara", "Adana"),
+        )
+        self.assertEqual(r["risk_puani"], 35)
+        self.assertEqual(r["ek_gecikme_saat"], 12.0)
+
+
 if __name__ == "__main__":
     unittest.main()

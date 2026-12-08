@@ -263,6 +263,14 @@ def _kgm_etkilenen_sehirler(guzergah_metni):
     return sehirler
 
 
+def _mgm_puani(uyari):
+    return MGM_RISK_PUANI.get(metin_normallestir(uyari.get("seviye", "")), 15)
+
+
+def _kgm_etkisi(kayit):
+    return KGM_ETKI.get(metin_normallestir(kayit.get("durum", "")), {"risk": 10, "gecikme_saat": 2.0})
+
+
 def isle_risk_analizi(ajan1_veri, sevkiyatlar, baz_motorin_tl=85.0):
     """
     İşleme Skill'i: Ajan 1 dış verilerini şirket içi sentetik sevkiyatlarla birleştirir,
@@ -348,39 +356,58 @@ def isle_risk_analizi(ajan1_veri, sevkiyatlar, baz_motorin_tl=85.0):
             risk_puani += 5
             nedenler.append("yuksek_akaryakit_maliyeti")
 
-        # MGM uyarısı kontrolü (çıkış veya varış ili)
-        gorulen_mgm = set()
-        for sehir_norm in (cikis_norm, varis_norm):
-            for u in mgm_il_uyarilari.get(sehir_norm, []):
-                seviye = metin_normallestir(u.get("seviye", ""))
-                puan = MGM_RISK_PUANI.get(seviye, 15)
-                anahtar = (u["il"], seviye, u.get("tur", ""))
-                if anahtar not in gorulen_mgm:
-                    gorulen_mgm.add(anahtar)
-                    risk_puani += puan
-                    nedenler.append(f"mgm_{seviye}_{u['il']}")
-                    dayanaklar.append({
-                        "kaynak": "MGM",
-                        "detay": f"{u['il']} {seviye} ({u.get('tur', 'uyari')})",
-                        "kaynak_url": u["kaynak_url"],
-                        "erisim_tarihi": u.get("erisim_tarihi", genel_erisim),
-                    })
+        # MGM uyarısı kontrolü (çıkış veya varış ili).
+        # Bir ilin bugün/yarın uyarıları tek olaydır: il başına yalnızca en yüksek seviye
+        # puanlanır; tüm uyarılar dayanak olarak kalır.
+        for sehir_norm in dict.fromkeys((cikis_norm, varis_norm)):
+            uyarilar = mgm_il_uyarilari.get(sehir_norm, [])
+            if not uyarilar:
+                continue
+            en_agir = max(uyarilar, key=lambda u: _mgm_puani(u))
+            seviye = metin_normallestir(en_agir.get("seviye", ""))
+            risk_puani += _mgm_puani(en_agir)
+            nedenler.append(f"mgm_{seviye}_{en_agir['il']}")
+            for u in uyarilar:
+                u_seviye = metin_normallestir(u.get("seviye", ""))
+                dayanaklar.append({
+                    "kaynak": "MGM",
+                    "detay": f"{u['il']} {u_seviye} ({u.get('tur', 'uyari')})",
+                    "kaynak_url": u["kaynak_url"],
+                    "erisim_tarihi": u.get("erisim_tarihi", genel_erisim),
+                })
 
-        # KGM yol durumu kontrolü (karayolu sevkiyatları için güzergah/koridor eşleşmesi)
+        # KGM yol durumu kontrolü (karayolu sevkiyatları için güzergah/koridor eşleşmesi).
+        # Aynı şehre bağlanan kapanışlar alternatif güzergahlardır, gecikmeleri üst üste
+        # binmez: rotanın her ucu için yalnızca en ağır kayıt puanlanır; iki ucu birden
+        # etkileyen tek kayıt bir kez sayılır. Eşleşen tüm kayıtlar dayanak olarak kalır.
         if mod == "kara":
-            for k, etkilenen_normlar in kgm_kayitlari:
-                if cikis_norm in etkilenen_normlar or varis_norm in etkilenen_normlar:
-                    yol_durumu = metin_normallestir(k.get("durum", ""))
-                    etki = KGM_ETKI.get(yol_durumu, {"risk": 10, "gecikme_saat": 2.0})
-                    risk_puani += etki["risk"]
-                    ek_gecikme += etki["gecikme_saat"]
-                    nedenler.append(f"kgm_{yol_durumu}_{k['guzergah']}")
-                    dayanaklar.append({
-                        "kaynak": "KGM",
-                        "detay": f"{k['guzergah']} ({yol_durumu})",
-                        "kaynak_url": k["kaynak_url"],
-                        "erisim_tarihi": k.get("erisim_tarihi", genel_erisim),
-                    })
+            eslesenler = [
+                k for k, etkilenen_normlar in kgm_kayitlari
+                if cikis_norm in etkilenen_normlar or varis_norm in etkilenen_normlar
+            ]
+            sayilanlar = []
+            for sehir_norm in dict.fromkeys((cikis_norm, varis_norm)):
+                uc_kayitlari = [k for k, normlar in kgm_kayitlari if sehir_norm in normlar]
+                if uc_kayitlari:
+                    en_agir = max(uc_kayitlari, key=lambda k: _kgm_etkisi(k)["risk"])
+                    if not any(en_agir is k for k in sayilanlar):
+                        sayilanlar.append(en_agir)
+            for k in sayilanlar:
+                yol_durumu = metin_normallestir(k.get("durum", ""))
+                etki = _kgm_etkisi(k)
+                risk_puani += etki["risk"]
+                ek_gecikme += etki["gecikme_saat"]
+                nedenler.append(f"kgm_{yol_durumu}_{k['guzergah']}")
+            for k in eslesenler:
+                yol_durumu = metin_normallestir(k.get("durum", ""))
+                puanlandi = any(k is s for s in sayilanlar)
+                dayanaklar.append({
+                    "kaynak": "KGM",
+                    "detay": f"{k['guzergah']} ({yol_durumu})"
+                    + ("" if puanlandi else " [ayni sehir, puana eklenmedi]"),
+                    "kaynak_url": k["kaynak_url"],
+                    "erisim_tarihi": k.get("erisim_tarihi", genel_erisim),
+                })
 
         risk_puani = min(100, risk_puani)
         risk_seviyesi = _risk_seviyesi_belirle(risk_puani)
@@ -465,7 +492,15 @@ def _benzersiz_kaynaklar_cikar(ajan1_veri):
     return kaynaklar
 
 
-def teslim_paketi_hazirla(analiz_sonucu, ajan1_veri, cikti_json_yolu, cikti_csv_yolu, uretim_zamani=None):
+def teslim_paketi_hazirla(
+    analiz_sonucu,
+    ajan1_veri,
+    cikti_json_yolu,
+    cikti_csv_yolu,
+    uretim_zamani=None,
+    mesaj_sira=1,
+    geri_gonderme=None,
+):
     """
     Teslim Skill'i: Risk analiz sonucunu Ajan 3'ün beklediği ortak JSON mesaj biçimine
     ve CSV raporuna dönüştürür, kaynak ve zaman damgası doğrulaması yaparak diske yazar.
@@ -479,17 +514,28 @@ def teslim_paketi_hazirla(analiz_sonucu, ajan1_veri, cikti_json_yolu, cikti_csv_
                 f"Teslim doğrulama hatası: {r['sevkiyat_id']} kaydında kaynak URL kanıtı eksik."
             )
 
+    # İzlenebilirlik: her sayı hangi Ajan 1 paketinden ve ne zaman üretildiğini taşır.
+    ajan1_mesaj_id = ajan1_veri["mesaj_id"]
+    analiz_sonucu["ozet"]["ajan1_mesaj_id"] = ajan1_mesaj_id
+    analiz_sonucu["ozet"]["ajan1_uretim_zamani"] = ajan1_veri["uretim_zamani"]
+    analiz_sonucu["ozet"]["uretim_zamani"] = zaman_damgasi
+    for r in analiz_sonucu["sevkiyat_riskleri"]:
+        r["ajan1_mesaj_id"] = ajan1_mesaj_id
+        r["uretim_zamani"] = zaman_damgasi
+
     paket = {
-        "mesaj_id": f"MSG-G3-{tarih_kisa}-A2-001",
+        "mesaj_id": f"MSG-G3-{tarih_kisa}-A2-{mesaj_sira:03d}",
         "uretim_zamani": zaman_damgasi,
         "kaynak_ajan": "Ajan_2_RiskAnaliz",
         "hedef_ajan": "Ajan_3_Denetim",
-        "referans_mesaj_id": ajan1_veri["mesaj_id"],
+        "referans_mesaj_id": ajan1_mesaj_id,
         "durum": "onay",
         "kaynaklar": _benzersiz_kaynaklar_cikar(ajan1_veri),
         "ozet": analiz_sonucu["ozet"],
         "yuksek_riskli_sevkiyatlar": analiz_sonucu["yuksek_riskli_sevkiyatlar"],
     }
+    if geri_gonderme:
+        paket["geri_gonderme"] = geri_gonderme
 
     os.makedirs(os.path.dirname(os.path.abspath(cikti_json_yolu)), exist_ok=True)
     with open(cikti_json_yolu, "w", encoding="utf-8") as f:
@@ -510,6 +556,9 @@ def teslim_paketi_hazirla(analiz_sonucu, ajan1_veri, cikti_json_yolu, cikti_csv_
         "tahmini_teslim_suresi_saat",
         "risk_nedenleri",
         "kaynak_sayisi",
+        "kaynak_url_listesi",
+        "ajan1_mesaj_id",
+        "uretim_zamani",
     ]
     with open(cikti_csv_yolu, "w", newline="", encoding="utf-8") as f:
         yazici = csv.DictWriter(f, fieldnames=csv_alanlari)
@@ -529,9 +578,138 @@ def teslim_paketi_hazirla(analiz_sonucu, ajan1_veri, cikti_json_yolu, cikti_csv_
                 "tahmini_teslim_suresi_saat": r["tahmini_teslim_suresi_saat"],
                 "risk_nedenleri": ";".join(r["risk_nedenleri"]),
                 "kaynak_sayisi": len(r["dayanak_kaynaklar"]),
+                "kaynak_url_listesi": ";".join(
+                    dict.fromkeys(d["kaynak_url"] for d in r["dayanak_kaynaklar"])
+                ),
+                "ajan1_mesaj_id": r["ajan1_mesaj_id"],
+                "uretim_zamani": r["uretim_zamani"],
             })
 
     return paket
+
+
+AJAN1_KAYNAKLI_ALAN_ISARETLERI = ("kaynak_url", "erisim_tarihi", "kaynaklar", "veri.")
+
+
+def red_zarfi_oku(red_json_yolu):
+    """
+    Ajan 3'ten (veya Çekirdek'ten) gelen red zarfını okur. Zarf `durum: red` olmalı ve
+    Ajan 2'ye hitap etmelidir; değilse ValueError fırlatılır.
+    """
+    with open(red_json_yolu, "r", encoding="utf-8-sig") as f:
+        red = json.load(f)
+    if not isinstance(red, dict) or red.get("durum") != "red":
+        raise ValueError(f"Red zarfı değil (durum != 'red'): {red_json_yolu}")
+    if red.get("hedef_ajan") != "Ajan_2_RiskAnaliz":
+        raise ValueError(
+            f"Red zarfı Ajan 2'ye hitap etmiyor (hedef_ajan: {red.get('hedef_ajan')!r}): {red_json_yolu}"
+        )
+    for alan in ("mesaj_id", "gerekce", "sorunlu_alanlar"):
+        if not red.get(alan):
+            raise ValueError(f"Red zarfında zorunlu alan eksik: '{alan}'")
+    return red
+
+
+def _red_ajan1_verisine_mi_dayaniyor(red):
+    """Sorunlu alan Ajan 1'in getirdiği kaynak/tarih verisiyse düzeltme Ajan 1'dedir."""
+    return any(
+        isaret in str(alan)
+        for alan in red.get("sorunlu_alanlar", [])
+        for isaret in AJAN1_KAYNAKLI_ALAN_ISARETLERI
+    )
+
+
+def _json_yaz(yol, icerik):
+    os.makedirs(os.path.dirname(os.path.abspath(yol)), exist_ok=True)
+    with open(yol, "w", encoding="utf-8") as f:
+        json.dump(icerik, f, ensure_ascii=False, indent=2)
+
+
+def calistir(
+    ajan1_json,
+    sevkiyat_csv,
+    cikti_json,
+    cikti_csv=None,
+    cikti_red_json=None,
+    red_json=None,
+    referans_tarih=None,
+    max_yas_gun=3,
+):
+    """
+    Ajan 2'nin Çekirdek akışı: alma → işleme → teslim.
+
+    - Çıktılar `cikti_json` ile aynı klasöre yazılır (Çekirdek: runs/<oturum-id>/ajan2.json):
+      CSV varsayılanı `ajan2_risk.csv`, red zarfı varsayılanı `ajan2_red.json`.
+    - `red_json` verilirse Ajan 3'ün red zarfına yanıt verilir: red Ajan 1 verisine
+      dayanıyorsa gerekçesiyle Ajan 1'e aktarılır, değilse yeniden hesaplanıp pakete
+      `geri_gonderme` bilgisi eklenir.
+
+    Dönüş: (0, onay_paketi) veya (2, red_zarfi).
+    """
+    cikti_dizini = os.path.dirname(os.path.abspath(cikti_json))
+    cikti_csv = cikti_csv or os.path.join(cikti_dizini, "ajan2_risk.csv")
+    cikti_red_json = cikti_red_json or os.path.join(cikti_dizini, "ajan2_red.json")
+    gelen_red = red_zarfi_oku(red_json) if red_json else None
+
+    try:
+        ajan1_veri, sevkiyatlar = al_ve_dogrula(
+            ajan1_json, sevkiyat_csv, referans_tarih=referans_tarih, max_yas_gun=max_yas_gun
+        )
+        if gelen_red and _red_ajan1_verisine_mi_dayaniyor(gelen_red):
+            hata = GeriGonderimHatasi(
+                f"Ajan 3 reddi ({gelen_red['mesaj_id']}) Ajan 1 verisine dayanıyor: "
+                f"{gelen_red['gerekce']}",
+                sorunlu_alanlar=list(gelen_red["sorunlu_alanlar"]),
+                hata_kodu=gelen_red.get("hata_kodu", "ERR_VALIDATION_FAILED"),
+            )
+            hata.referans_mesaj_id = ajan1_veri["mesaj_id"]
+            raise hata
+        analiz = isle_risk_analizi(ajan1_veri, sevkiyatlar)
+        geri_gonderme = None
+        if gelen_red:
+            geri_gonderme = {
+                "red_mesaj_id": gelen_red["mesaj_id"],
+                "kaynak_ajan": gelen_red.get("kaynak_ajan", ""),
+                "gerekce": gelen_red["gerekce"],
+                "sorunlu_alanlar": gelen_red["sorunlu_alanlar"],
+            }
+        paket = teslim_paketi_hazirla(
+            analiz,
+            ajan1_veri,
+            cikti_json,
+            cikti_csv,
+            mesaj_sira=2 if gelen_red else 1,
+            geri_gonderme=geri_gonderme,
+        )
+    except GeriGonderimHatasi as hata:
+        red_zarfi = hata.red_zarfi_olustur()
+        _json_yaz(cikti_red_json, red_zarfi)
+        print(f"[GERI GONDERIM - AJAN 2] {hata}", file=sys.stderr)
+        print(f"[BILGI] Standart red zarfı kaydedildi -> {cikti_red_json}", file=sys.stderr)
+        return 2, red_zarfi
+
+    return 0, paket
+
+
+def varsayilan_ajan1_yolu(veri_dizini):
+    """
+    Ajan 1'in en güncel gerçek çıktısını (data/ajan1_gercek_ciktisi*.json, en yeni
+    uretim_zamani) döndürür. Hiç gerçek çıktı yoksa eski data/ajan1_mesaj.json'a düşer.
+    """
+    adaylar = []
+    for ad in sorted(os.listdir(veri_dizini)) if os.path.isdir(veri_dizini) else []:
+        if ad.startswith("ajan1_gercek_ciktisi") and ad.endswith(".json"):
+            yol = os.path.join(veri_dizini, ad)
+            try:
+                with open(yol, "r", encoding="utf-8-sig") as f:
+                    paket = json.load(f)
+            except (OSError, ValueError):
+                continue
+            if isinstance(paket, dict) and paket.get("durum", "onay") == "onay":
+                adaylar.append((str(paket.get("uretim_zamani", "")), yol))
+    if adaylar:
+        return max(adaylar)[1]
+    return os.path.join(veri_dizini, "ajan1_mesaj.json")
 
 
 def main():
@@ -542,8 +720,8 @@ def main():
     parser.add_argument(
         "--ajan1-json",
         type=str,
-        default=os.path.join(kok_dizin, "data", "ajan1_mesaj.json"),
-        help="Ajan 1'den gelen JSON girdi dosyası",
+        default=None,
+        help="Ajan 1'den gelen JSON girdi dosyası (varsayılan: en güncel data/ajan1_gercek_ciktisi*.json)",
     )
     parser.add_argument(
         "--sevkiyat-csv",
@@ -552,22 +730,32 @@ def main():
         help="Şirket içi sentetik sevkiyat CSV dosyası",
     )
     parser.add_argument(
+        "--cikti",
         "--cikti-json",
+        dest="cikti_json",
         type=str,
-        default=os.path.join(kok_dizin, "data", "ajan2_mesaj.json"),
-        help="Ajan 3'e iletilecek JSON çıktı dosyası",
+        default=None,
+        help="Ajan 3'e iletilecek JSON çıktı (Çekirdek: runs/<oturum-id>/ajan2.json; "
+        "varsayılan: data/ajan2_mesaj.json)",
     )
     parser.add_argument(
         "--cikti-csv",
         type=str,
-        default=os.path.join(kok_dizin, "data", "ajan2_risk_analizi.csv"),
-        help="Tüm sevkiyat risk tablosu CSV çıktı dosyası",
+        default=None,
+        help="Sevkiyat risk tablosu CSV (varsayılan: --cikti verildiyse yanına ajan2_risk.csv, "
+        "yoksa data/ajan2_risk_analizi.csv)",
     )
     parser.add_argument(
         "--cikti-red-json",
         type=str,
         default=None,
-        help="Hata durumunda standart red zarfının yazılacağı dosya yolu",
+        help="Red zarfı yolu (varsayılan: --cikti ile aynı klasörde ajan2_red.json)",
+    )
+    parser.add_argument(
+        "--red-json",
+        type=str,
+        default=None,
+        help="Ajan 3'ten gelen red zarfı; verilirse gerekçesine göre yeniden çalışılır",
     )
     parser.add_argument(
         "--max-yas-gun",
@@ -583,27 +771,36 @@ def main():
     )
 
     args = parser.parse_args()
+    if not args.ajan1_json:
+        args.ajan1_json = varsayilan_ajan1_yolu(os.path.join(kok_dizin, "data"))
+    print(f"[BILGI] Ajan 1 girdisi: {args.ajan1_json}")
     ref_tarih = date.fromisoformat(args.referans_tarih) if args.referans_tarih else None
 
+    if not args.cikti_json:
+        args.cikti_json = os.path.join(kok_dizin, "data", "ajan2_mesaj.json")
+        if not args.cikti_csv:
+            args.cikti_csv = os.path.join(kok_dizin, "data", "ajan2_risk_analizi.csv")
+
     try:
-        ajan1_veri, sevkiyatlar = al_ve_dogrula(
+        kod, sonuc = calistir(
             args.ajan1_json,
             args.sevkiyat_csv,
+            args.cikti_json,
+            cikti_csv=args.cikti_csv,
+            cikti_red_json=args.cikti_red_json,
+            red_json=args.red_json,
             referans_tarih=ref_tarih,
             max_yas_gun=args.max_yas_gun,
         )
-        analiz = isle_risk_analizi(ajan1_veri, sevkiyatlar)
-        paket = teslim_paketi_hazirla(analiz, ajan1_veri, args.cikti_json, args.cikti_csv)
-    except GeriGonderimHatasi as hata:
-        print(f"[GERI GONDERIM - AJAN 2] {hata}", file=sys.stderr)
-        if args.cikti_red_json:
-            red_zarfi = hata.red_zarfi_olustur()
-            os.makedirs(os.path.dirname(os.path.abspath(args.cikti_red_json)), exist_ok=True)
-            with open(args.cikti_red_json, "w", encoding="utf-8") as f:
-                json.dump(red_zarfi, f, ensure_ascii=False, indent=2)
-            print(f"[BILGI] Standart red zarfı kaydedildi -> {args.cikti_red_json}", file=sys.stderr)
-        sys.exit(2)
+    except (OSError, ValueError) as hata:
+        print(f"[HATA - AJAN 2] {hata}", file=sys.stderr)
+        sys.exit(1)
+    if kod != 0:
+        sys.exit(kod)
 
+    paket = sonuc
+    if args.red_json:
+        print(f"[BILGI] Ajan 3 reddine yanıt: {paket['geri_gonderme']['red_mesaj_id']}")
     ozet = paket["ozet"]
     print(
         f"[OK] Ajan 2 Risk Analizi tamamlandi: {ozet['toplam_sevkiyat']} sevkiyat incelendi, "

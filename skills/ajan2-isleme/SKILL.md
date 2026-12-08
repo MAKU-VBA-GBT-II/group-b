@@ -13,16 +13,18 @@ description: Ajan 2 için MGM uyarıları, KGM yol bülteni ve akaryakıt fiyatl
    - `sari`: `+25` puan
    - `turuncu`: `+50` puan
    - `kirmizi`: `+75` puan
+   - **İl başına tek puan:** Aynı ilin bugün (`Gun=1`) ve yarın (`Gun=2`) uyarıları tek olay sayılır; yalnızca en yüksek seviye puanlanır, tüm uyarılar `dayanak_kaynaklar`'da kalır. Çıkış ve varış illeri ayrı ayrı puanlanır.
 2. **KGM Yol Durumu Riski (`tasima_modu == "kara"`):** Güzergah/koridor eşleşen karayolu sevkiyatlarında:
    - `kapali`: `+35` puan ve tahmini teslim süresine `+12.0` saat eklenir.
    - `tek_serit`: `+15` puan ve tahmini teslim süresine `+4.0` saat eklenir.
+   - **Şehir başına en ağır kayıt:** Aynı şehre bağlanan kapanışlar alternatif güzergahlardır, gecikmeleri üst üste binmez. Rotanın her ucu için yalnızca en ağır KGM kaydı puanlanır; iki ucu birden etkileyen tek kayıt bir kez sayılır. Puanlanmayan eşleşmeler `[ayni sehir, puana eklenmedi]` notuyla dayanak olarak kalır.
 3. **Akaryakıt Etkisi:** Ajan 1'deki il bazlı motorin fiyatları `85.0 TL/LT` baz değeriyle oranlanarak `yakit_etkili_ucret_tl` hesaplanır; `%2` üzeri artışta `+5` maliyet risk puanı eklenir.
 4. **Operasyonel Durum:** `durum == "gecikmeli"` kayıtları `+20` baz risk alır. `durum == "iptal"` kayıtlarında risk `0`, teslim süresi **boş (`""`)** bırakılır.
 5. **Sınıflandırma:** Toplam risk puanı `100` ile sınırlandırılır (`dusuk`: 0–29, `orta`: 30–59, `yuksek`: 60–79, `kritik`: 80–100).
 
 ## Örnek Kullanım
 ```bash
-python src/ajan2_risk.py --ajan1-json data/ajan1_mesaj.json --sevkiyat-csv data/lojistik_sevkiyat_g3_ornek.csv
+python src/ajan2_risk.py --sevkiyat-csv data/lojistik_sevkiyat_g3_ornek.csv   # girdi: en güncel gerçek Ajan 1 çıktısı
 ```
 
 ## Reddetme Durumları
