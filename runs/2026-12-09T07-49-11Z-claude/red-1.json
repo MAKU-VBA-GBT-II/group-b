@@ -1,0 +1,13 @@
+{
+  "mesaj_id": "MSG-G3-20261209-RED-001",
+  "uretim_zamani": "2026-12-09T07:51:43Z",
+  "kaynak_ajan": "Ajan_3_Denetim",
+  "hedef_ajan": "Ajan_2_RiskAnaliz",
+  "referans_mesaj_id": "MSG-G3-20261209-A2-001",
+  "durum": "red",
+  "gerekce": "Ortalama risk puanı (15.34) denetim üst sınırını (5.0) aşıyor; Ajan 2 risk ağırlıklarının yeniden doğrulanması gerekiyor.",
+  "sorunlu_alanlar": [
+    "ozet.ortalama_risk_puani"
+  ],
+  "hata_kodu": "ERR_AUDIT_THRESHOLD_EXCEEDED"
+}
