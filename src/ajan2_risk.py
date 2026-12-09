@@ -46,7 +46,6 @@ KORIDOR_SEHIR_HARITASI = {
     "of-caykara": {"Trabzon"},
     "ovit": {"Trabzon"},
     "sahara": {"Trabzon"},
-    "artvin": {"Trabzon"},
     "bornova": {"Izmir"},
     "izmir": {"Izmir"},
     "edirne": {"Istanbul"},
@@ -410,8 +409,9 @@ def isle_risk_analizi(ajan1_veri, sevkiyatlar, baz_motorin_tl=85.0):
                 puanlandi = any(k is s for s in sayilanlar)
                 dayanaklar.append({
                     "kaynak": "KGM",
-                    "detay": f"{k['guzergah']} ({yol_durumu})"
-                    + ("" if puanlandi else " [ayni sehir, puana eklenmedi]"),
+                    # Iç not detay metnine yazılmaz; Ajan 3 detay'ı müşteri mesajına koyar.
+                    "detay": f"{k['guzergah']} ({yol_durumu})",
+                    "puana_eklendi": puanlandi,
                     "kaynak_url": k["kaynak_url"],
                     "erisim_tarihi": k.get("erisim_tarihi", genel_erisim),
                 })

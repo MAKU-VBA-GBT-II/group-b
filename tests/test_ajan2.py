@@ -445,6 +445,25 @@ class Ajan2KoridorHaritasiTestleri(unittest.TestCase):
     def test_ag_disindaki_gecit_eslenmez(self):
         self.assertEqual(ajan2_risk._kgm_etkilenen_sehirler("MUT-SERTAVUL GEÇİDİ (715-06)"), set())
 
+    def test_artvin_gecitleri_trabzona_baglanmaz(self):
+        # 9 Aralık koşusu (Ajan 3 notu): Bülbülan Geçidi Trabzon çıkışlı rotalarda değil.
+        self.assertEqual(
+            ajan2_risk._kgm_etkilenen_sehirler("Artvin-Ardanuç-Yalnızçam (Bülbülan Geçidi) (08-05)"), set()
+        )
+
+    def test_ic_not_dayanak_detayina_yazilmaz(self):
+        # 9 Aralık koşusu (Ajan 3 notu): detay müşteri mesajına gider, iç not ayrı alanda taşınır.
+        r = Ajan2CiftSaymaTestleri._analiz(
+            self,
+            kgm=[_kgm("Ovit Dağı Geçidi"), _kgm("Soğanlı Geçidi")],
+            sevkiyat=_sevkiyat("Trabzon", "Bursa"),
+        )
+        kgm_dayanak = [d for d in r["dayanak_kaynaklar"] if d["kaynak"] == "KGM"]
+        self.assertEqual(len(kgm_dayanak), 2)
+        self.assertEqual(sorted(d["puana_eklendi"] for d in kgm_dayanak), [False, True])
+        for d in kgm_dayanak:
+            self.assertNotIn("puana eklenmedi", d["detay"])
+
     def test_alacabel_kapanisi_ankara_antalya_rotasini_bir_kez_etkiler(self):
         r = Ajan2CiftSaymaTestleri._analiz(
             self,
