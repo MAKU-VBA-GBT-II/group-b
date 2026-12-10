@@ -21,7 +21,7 @@
 
 import { spawn } from "node:child_process";
 import { createInterface } from "node:readline";
-import { readFileSync, writeFileSync, mkdirSync, appendFileSync, existsSync, renameSync, copyFileSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdirSync, appendFileSync, existsSync, renameSync, copyFileSync, readdirSync } from "node:fs";
 import { resolve, dirname, isAbsolute, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -322,8 +322,11 @@ async function izinSor(p) {
   const baslik = tc.title || tc.kind || tc.toolCallId || "bilinmeyen araç";
   satir(renk.sari(`\n⚠ ${etiket()} İZİN: ajan şu işlemi yapmak istiyor: ${baslik}`));
   const girdi = tc.rawInput?.command || tc.rawInput?.file_path || tc.rawInput?.url;
-  if (girdi && !baslik.includes(girdi)) satir(renk.gri(`  ${String(girdi).slice(0, 300)}`));
-  else if (tc.rawInput) satir(renk.gri(`  girdi: ${JSON.stringify(tc.rawInput).slice(0, 300)}`));
+  if (girdi) {
+    if (!baslik.includes(girdi)) satir(renk.gri(`  ${String(girdi).slice(0, 300)}`));
+  } else if (tc.rawInput) {
+    satir(renk.gri(`  girdi: ${JSON.stringify(tc.rawInput).slice(0, 300)}`));
+  }
 
   const bul = (...turler) => secenekler.find((o) => turler.includes(o.kind));
   let secim = null;
@@ -439,12 +442,14 @@ function promptHazirla(ajan, onceki, redYolu, redZarfi) {
 }
 
 // ---------- tek ajan adımı ----------
-async function ajanCalistir(ajan, onceki, redYolu) {
+async function ajanCalistir(ajan, indeks, onceki, redYolu) {
   baglam.ajan = ajan.anahtar;
+  const baslangicMs = Date.now();
   const ciktiYolu = join(kosuDizini, ajan.cikti);
   const redCiktiYolu = ajan.red_cikti ? join(kosuDizini, ajan.red_cikti) : null;
+  const cekirdekRedYolu = join(kosuDizini, `${ajan.anahtar}_cekirdek_red.json`);
   // Önceki turun dosyaları kanıt olarak saklanır, yeni turun çıktısıyla karışmaz.
-  for (const y of [ciktiYolu, redCiktiYolu]) {
+  for (const y of [ciktiYolu, redCiktiYolu, cekirdekRedYolu]) {
     if (y && existsSync(y)) {
       const arsiv = y.replace(/\.json$/, `.tur${baglam.red_turu}-oncesi.json`);
       renameSync(y, arsiv);
@@ -455,7 +460,7 @@ async function ajanCalistir(ajan, onceki, redYolu) {
   const prompt = promptHazirla(ajan, onceki, redYolu, redZarfi);
 
   satir("");
-  satir(renk.kalin(renk.mavi(`━━━ ${etiket()} ${ajan.aciklama || ""} ━━━`)));
+  satir(renk.kalin(renk.mavi(`━━━ (${indeks + 1}/${ajanlar.length}) ${etiket()} ${ajan.aciklama || ""} ━━━`)));
   const oturum = await istek("session/new", { cwd: calismaDizini, mcpServers: [] });
   baglam.acp_oturum = oturum.sessionId;
   kaydet("ajan_basladi", { acp_oturum: oturum.sessionId, girdi: onceki ? goreli(join(kosuDizini, onceki.cikti)) : null, red_zarfi: redYolu ? goreli(redYolu) : null, prompt });
@@ -463,25 +468,25 @@ async function ajanCalistir(ajan, onceki, redYolu) {
 
   const sonuc = await istek("session/prompt", { sessionId: oturum.sessionId, prompt: [{ type: "text", text: prompt }] });
   baglam.acp_oturum = null;
-  satir(renk.gri(`\n${etiket()} ajan bitti (stopReason: ${sonuc.stopReason})`));
-  kaydet("ajan_bitti", { stop_reason: sonuc.stopReason });
-  if (sonuc.stopReason === "cancelled") return { durum: "iptal" };
+  const sureSn = Number(((Date.now() - baslangicMs) / 1000).toFixed(1));
+  satir(renk.gri(`\n${etiket()} ajan bitti (stopReason: ${sonuc.stopReason}, ${sureSn} sn)`));
+  kaydet("ajan_bitti", { stop_reason: sonuc.stopReason, sure_sn: sureSn });
+  if (sonuc.stopReason === "cancelled") return { durum: "iptal", sure_sn: sureSn };
 
   // Ajanın kendi beyanına değil, dosyalara bakılır.
   if (redCiktiYolu && existsSync(redCiktiYolu)) {
     const zarf = redDenetle(redCiktiYolu);
-    return { durum: "red", zarf, yol: redCiktiYolu };
+    return { durum: "red", zarf, yol: redCiktiYolu, sure_sn: sureSn };
   }
   const denetim = paketDenetle(ajan, ciktiYolu);
   if (denetim.sorunlar.length) {
     const zarf = cekirdekRedi(ajan, denetim);
-    const yol = join(kosuDizini, `${ajan.anahtar}_cekirdek_red.json`);
-    writeFileSync(yol, JSON.stringify(zarf, null, 2), "utf8");
-    return { durum: "red", zarf, yol };
+    writeFileSync(cekirdekRedYolu, JSON.stringify(zarf, null, 2), "utf8");
+    return { durum: "red", zarf, yol: cekirdekRedYolu, sure_sn: sureSn };
   }
   kaydet("ajan_onay", { cikti: goreli(ciktiYolu), mesaj_id: denetim.paket.mesaj_id });
   satir(renk.yesil(`✔ ${etiket()} çıktı sözleşmeye uygun: ${goreli(ciktiYolu)} (${denetim.paket.mesaj_id})`));
-  return { durum: "onay", paket: denetim.paket };
+  return { durum: "onay", paket: denetim.paket, sure_sn: sureSn };
 }
 
 let modUyarisiVerildi = false;
@@ -505,11 +510,12 @@ async function zinciriCalistir() {
   const adimlar = []; // son sonuç ekranı için
   const bekleyenRed = new Map(); // ajan anahtarı -> o ajana gönderilecek red zarfının yolu
   let i = 0;
+  const kosuBaslangicMs = Date.now();
   while (i < ajanlar.length) {
     const ajan = ajanlar[i];
-    const sonuc = await ajanCalistir(ajan, ajanlar[i - 1], bekleyenRed.get(ajan.anahtar));
-    adimlar.push({ ajan: ajan.ad, red_turu: baglam.red_turu, durum: sonuc.durum });
-    if (sonuc.durum === "iptal") return { durum: "iptal", adimlar };
+    const sonuc = await ajanCalistir(ajan, i, ajanlar[i - 1], bekleyenRed.get(ajan.anahtar));
+    adimlar.push({ ajan: ajan.ad, red_turu: baglam.red_turu, durum: sonuc.durum, sure_sn: sonuc.sure_sn });
+    if (sonuc.durum === "iptal") return { durum: "iptal", adimlar, toplam_sure_sn: Number(((Date.now() - kosuBaslangicMs) / 1000).toFixed(1)) };
     if (sonuc.durum === "onay") {
       bekleyenRed.delete(ajan.anahtar);
       i++;
@@ -528,10 +534,10 @@ async function zinciriCalistir() {
     kaydet("red", { zarf: z, dosya: goreli(sonuc.yol), arsiv: goreli(arsivYolu) });
 
     if (hedefIndeks < 0 || hedefIndeks > i) {
-      return { durum: "durdu", neden: `Red zarfındaki hedef_ajan tanınmıyor ya da zincirde ileride: ${z.hedef_ajan}`, zarf: z, adimlar };
+      return { durum: "durdu", neden: `Red zarfındaki hedef_ajan tanınmıyor ya da zincirde ileride: ${z.hedef_ajan}`, zarf: z, adimlar, toplam_sure_sn: Number(((Date.now() - kosuBaslangicMs) / 1000).toFixed(1)) };
     }
     if (baglam.red_turu >= maxRed) {
-      return { durum: "durdu", neden: `Geri gönderme üst sınırına (${maxRed} tur) ulaşıldı; iş yeniden gönderilmedi (hedef: ${z.hedef_ajan}).`, zarf: z, adimlar };
+      return { durum: "durdu", neden: `Geri gönderme üst sınırına (${maxRed} tur) ulaşıldı; iş yeniden gönderilmedi (hedef: ${z.hedef_ajan}).`, zarf: z, adimlar, toplam_sure_sn: Number(((Date.now() - kosuBaslangicMs) / 1000).toFixed(1)) };
     }
     baglam.red_turu++;
     kaydet("geri_gonderme", { hedef: ajanlar[hedefIndeks].anahtar, red_zarfi: goreli(arsivYolu) });
@@ -539,7 +545,7 @@ async function zinciriCalistir() {
     bekleyenRed.set(ajanlar[hedefIndeks].anahtar, arsivYolu);
     i = hedefIndeks;
   }
-  return { durum: "onay", adimlar };
+  return { durum: "onay", adimlar, toplam_sure_sn: Number(((Date.now() - kosuBaslangicMs) / 1000).toFixed(1)) };
 }
 
 // ---------- son sonuç ekranı ----------
@@ -548,8 +554,10 @@ function sonucEkrani(s) {
   satir(renk.kalin("══════════ SONUÇ ══════════"));
   for (const a of s.adimlar) {
     const r2 = a.durum === "onay" ? renk.yesil("onay") : a.durum === "red" ? renk.kirmizi("red") : renk.sari(a.durum);
-    satir(`  ${a.ajan.padEnd(8)} tur ${a.red_turu}  ${r2}`);
+    const sure = a.sure_sn !== undefined ? renk.gri(` (${a.sure_sn} sn)`) : "";
+    satir(`  ${a.ajan.padEnd(8)} tur ${a.red_turu}  ${r2}${sure}`);
   }
+  if (s.toplam_sure_sn !== undefined) satir(renk.gri(`  Toplam süre: ${s.toplam_sure_sn} sn`));
   if (s.durum === "onay") {
     const son = ajanlar[ajanlar.length - 1];
     const rapor = son.rapor ? join(kosuDizini, son.rapor) : null;
@@ -562,7 +570,9 @@ function sonucEkrani(s) {
     satir(renk.sari(`\n■ Kontrollü duruş: ${s.neden}`));
     satir(renk.sari(`  Son red: ${s.zarf.kaynak_ajan} → ${s.zarf.hedef_ajan}: ${s.zarf.gerekce}`));
   } else if (s.durum === "iptal") satir(renk.sari("\n■ Kullanıcı tarafından iptal edildi."));
+  const dosyalar = readdirSync(kosuDizini).sort();
   satir(renk.mavi(`\nKoşu klasörü: ${goreli(kosuDizini)}\nOturum kaydı: ${goreli(logYolu)}`));
+  satir(renk.gri(`Klasördeki dosyalar (${dosyalar.length}): ${dosyalar.join(", ")}`));
 }
 
 // ---------- ana akış ----------
