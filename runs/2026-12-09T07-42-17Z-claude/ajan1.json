@@ -1,0 +1,607 @@
+{
+  "mesaj_id": "MSG-G3-20261209-A1-001",
+  "uretim_zamani": "2026-12-09T07:46:55Z",
+  "kaynak_ajan": "Ajan_1_WebToplayici",
+  "hedef_ajan": "Ajan_2_RiskAnaliz",
+  "durum": "onay",
+  "veri": {
+    "mgm_uyarilari": [
+      {
+        "il": "Bolu",
+        "seviye": "sari",
+        "tur": "renk_sari_bugun",
+        "kaynak": "MGM",
+        "kaynak_url": "https://www.mgm.gov.tr/Meteouyari/turkiye.aspx?Gun=1",
+        "erisim_tarihi": "2026-12-09"
+      },
+      {
+        "il": "Kastamonu",
+        "seviye": "sari",
+        "tur": "renk_sari_bugun",
+        "kaynak": "MGM",
+        "kaynak_url": "https://www.mgm.gov.tr/Meteouyari/turkiye.aspx?Gun=1",
+        "erisim_tarihi": "2026-12-09"
+      },
+      {
+        "il": "Ordu",
+        "seviye": "sari",
+        "tur": "renk_sari_bugun",
+        "kaynak": "MGM",
+        "kaynak_url": "https://www.mgm.gov.tr/Meteouyari/turkiye.aspx?Gun=1",
+        "erisim_tarihi": "2026-12-09"
+      },
+      {
+        "il": "Samsun",
+        "seviye": "sari",
+        "tur": "renk_sari_bugun",
+        "kaynak": "MGM",
+        "kaynak_url": "https://www.mgm.gov.tr/Meteouyari/turkiye.aspx?Gun=1",
+        "erisim_tarihi": "2026-12-09"
+      },
+      {
+        "il": "Sinop",
+        "seviye": "sari",
+        "tur": "renk_sari_bugun",
+        "kaynak": "MGM",
+        "kaynak_url": "https://www.mgm.gov.tr/Meteouyari/turkiye.aspx?Gun=1",
+        "erisim_tarihi": "2026-12-09"
+      },
+      {
+        "il": "Zonguldak",
+        "seviye": "sari",
+        "tur": "renk_sari_bugun",
+        "kaynak": "MGM",
+        "kaynak_url": "https://www.mgm.gov.tr/Meteouyari/turkiye.aspx?Gun=1",
+        "erisim_tarihi": "2026-12-09"
+      },
+      {
+        "il": "Bartın",
+        "seviye": "sari",
+        "tur": "renk_sari_bugun",
+        "kaynak": "MGM",
+        "kaynak_url": "https://www.mgm.gov.tr/Meteouyari/turkiye.aspx?Gun=1",
+        "erisim_tarihi": "2026-12-09"
+      },
+      {
+        "il": "Karabük",
+        "seviye": "sari",
+        "tur": "renk_sari_bugun",
+        "kaynak": "MGM",
+        "kaynak_url": "https://www.mgm.gov.tr/Meteouyari/turkiye.aspx?Gun=1",
+        "erisim_tarihi": "2026-12-09"
+      },
+      {
+        "il": "Düzce",
+        "seviye": "sari",
+        "tur": "renk_sari_bugun",
+        "kaynak": "MGM",
+        "kaynak_url": "https://www.mgm.gov.tr/Meteouyari/turkiye.aspx?Gun=1",
+        "erisim_tarihi": "2026-12-09"
+      },
+      {
+        "il": "Sinop",
+        "seviye": "sari",
+        "tur": "renk_sari_yarin",
+        "kaynak": "MGM",
+        "kaynak_url": "https://www.mgm.gov.tr/Meteouyari/turkiye.aspx?Gun=2",
+        "erisim_tarihi": "2026-12-09"
+      }
+    ],
+    "kgm_yol_durumu": [
+      {
+        "guzergah": "Hendek-Kocaali (Çamdağı Geçidi) (54-02)",
+        "durum": "kapali",
+        "neden": "kar_ve_tipi",
+        "kaynak": "KGM",
+        "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+        "erisim_tarihi": "2026-12-09"
+      },
+      {
+        "guzergah": "Sandıklı-Şuhut (03-54)",
+        "durum": "kapali",
+        "neden": "kar_ve_tipi",
+        "kaynak": "KGM",
+        "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+        "erisim_tarihi": "2026-12-09"
+      },
+      {
+        "guzergah": "Ayrancı-Erdemli (70-03)",
+        "durum": "kapali",
+        "neden": "kar_ve_tipi",
+        "kaynak": "KGM",
+        "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+        "erisim_tarihi": "2026-12-09"
+      },
+      {
+        "guzergah": "Tarascı-Durak (42-52)",
+        "durum": "kapali",
+        "neden": "kar_ve_tipi",
+        "kaynak": "KGM",
+        "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+        "erisim_tarihi": "2026-12-09"
+      },
+      {
+        "guzergah": "Hadim-Alanya (42-65)",
+        "durum": "kapali",
+        "neden": "kar_ve_tipi",
+        "kaynak": "KGM",
+        "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+        "erisim_tarihi": "2026-12-09"
+      },
+      {
+        "guzergah": "ERMENEK BUCAKKIŞLA YOLU (70-50)",
+        "durum": "kapali",
+        "neden": "kar_ve_tipi",
+        "kaynak": "KGM",
+        "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+        "erisim_tarihi": "2026-12-09"
+      },
+      {
+        "guzergah": "Karaman-Kırobası (33-78)",
+        "durum": "kapali",
+        "neden": "kar_ve_tipi",
+        "kaynak": "KGM",
+        "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+        "erisim_tarihi": "2026-12-09"
+      },
+      {
+        "guzergah": "Güzeloluk-Ayrancı (33-77)",
+        "durum": "kapali",
+        "neden": "kar_ve_tipi",
+        "kaynak": "KGM",
+        "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+        "erisim_tarihi": "2026-12-09"
+      },
+      {
+        "guzergah": "Mansurlu-Kayseri Bl.Sn. (01-21)",
+        "durum": "kapali",
+        "neden": "kar_ve_tipi",
+        "kaynak": "KGM",
+        "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+        "erisim_tarihi": "2026-12-09"
+      },
+      {
+        "guzergah": "Gürün-Elbistan (44-87)",
+        "durum": "kapali",
+        "neden": "kar_ve_tipi",
+        "kaynak": "KGM",
+        "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+        "erisim_tarihi": "2026-12-09"
+      },
+      {
+        "guzergah": "Gürün-Elbistan (58-43)",
+        "durum": "kapali",
+        "neden": "kar_ve_tipi",
+        "kaynak": "KGM",
+        "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+        "erisim_tarihi": "2026-12-09"
+      },
+      {
+        "guzergah": "Develi-Yahyalı-Mansurlu (38-60)",
+        "durum": "kapali",
+        "neden": "kar_ve_tipi",
+        "kaynak": "KGM",
+        "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+        "erisim_tarihi": "2026-12-09"
+      },
+      {
+        "guzergah": "Sincik-Malatya (02-03)",
+        "durum": "kapali",
+        "neden": "kar_ve_tipi_tir_ve_cekici",
+        "kaynak": "KGM",
+        "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+        "erisim_tarihi": "2026-12-09"
+      },
+      {
+        "guzergah": "Nemrut Dağı (02-06)",
+        "durum": "kapali",
+        "neden": "kar_ve_tipi",
+        "kaynak": "KGM",
+        "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+        "erisim_tarihi": "2026-12-09"
+      },
+      {
+        "guzergah": "Kulp-Muş Yolu (21-04)",
+        "durum": "kapali",
+        "neden": "kar_ve_tipi",
+        "kaynak": "KGM",
+        "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+        "erisim_tarihi": "2026-12-09"
+      },
+      {
+        "guzergah": "ULUDERE UZUNGEÇİT ARASI (73-25)",
+        "durum": "kapali",
+        "neden": "kar_ve_tipi",
+        "kaynak": "KGM",
+        "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+        "erisim_tarihi": "2026-12-09"
+      },
+      {
+        "guzergah": "Artvin-Ardanuç-Yalnızçam (Bülbülan Geçidi) (08-05)",
+        "durum": "kapali",
+        "neden": "kar_ve_tipi",
+        "kaynak": "KGM",
+        "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+        "erisim_tarihi": "2026-12-09"
+      },
+      {
+        "guzergah": "Ardanuç-Olur (08-26)",
+        "durum": "kapali",
+        "neden": "kar_ve_tipi",
+        "kaynak": "KGM",
+        "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+        "erisim_tarihi": "2026-12-09"
+      },
+      {
+        "guzergah": "Ovit Dağı Geçidi (53-35)",
+        "durum": "kapali",
+        "neden": "kar_ve_tipi",
+        "kaynak": "KGM",
+        "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+        "erisim_tarihi": "2026-12-09"
+      },
+      {
+        "guzergah": "Yağlıdere-Alucra (28-03)",
+        "durum": "kapali",
+        "neden": "kar_ve_tipi",
+        "kaynak": "KGM",
+        "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+        "erisim_tarihi": "2026-12-09"
+      },
+      {
+        "guzergah": "Köprübaşı-Çatak-Doğankent (28-08)",
+        "durum": "kapali",
+        "neden": "kar_ve_tipi",
+        "kaynak": "KGM",
+        "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+        "erisim_tarihi": "2026-12-09"
+      },
+      {
+        "guzergah": "Yomra-Üçpınar-Yağmurdere (61-25)",
+        "durum": "kapali",
+        "neden": "kar_ve_tipi",
+        "kaynak": "KGM",
+        "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+        "erisim_tarihi": "2026-12-09"
+      },
+      {
+        "guzergah": "Sürmene-Köprübaşı-Bayburt (61-28)",
+        "durum": "kapali",
+        "neden": "kar_ve_tipi",
+        "kaynak": "KGM",
+        "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+        "erisim_tarihi": "2026-12-09"
+      },
+      {
+        "guzergah": "Atayurt-Santa Harabeleri (61-33)",
+        "durum": "kapali",
+        "neden": "kar_ve_tipi",
+        "kaynak": "KGM",
+        "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+        "erisim_tarihi": "2026-12-09"
+      },
+      {
+        "guzergah": "Maçka-Çakırgöl (61-53)",
+        "durum": "kapali",
+        "neden": "kar_ve_tipi",
+        "kaynak": "KGM",
+        "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+        "erisim_tarihi": "2026-12-09"
+      },
+      {
+        "guzergah": "Şalpazarı-Sisdağı (61-65)",
+        "durum": "kapali",
+        "neden": "kar_ve_tipi",
+        "kaynak": "KGM",
+        "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+        "erisim_tarihi": "2026-12-09"
+      },
+      {
+        "guzergah": "Sisdağı-Erikbeli (61-74)",
+        "durum": "kapali",
+        "neden": "kar_ve_tipi",
+        "kaynak": "KGM",
+        "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+        "erisim_tarihi": "2026-12-09"
+      },
+      {
+        "guzergah": "Düzköy-Haçka Yaylası-Maçka Yolu (61-80)",
+        "durum": "kapali",
+        "neden": "kar_ve_tipi",
+        "kaynak": "KGM",
+        "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+        "erisim_tarihi": "2026-12-09"
+      },
+      {
+        "guzergah": "Trabzon-Gümüşhane İl Sınırı-Salmankaş Geçidi (29-26)",
+        "durum": "kapali",
+        "neden": "kar_ve_tipi",
+        "kaynak": "KGM",
+        "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+        "erisim_tarihi": "2026-12-09"
+      },
+      {
+        "guzergah": "Salmankaş Geçidi-Arpalı-Bayburt (69-75)",
+        "durum": "kapali",
+        "neden": "kar_ve_tipi",
+        "kaynak": "KGM",
+        "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+        "erisim_tarihi": "2026-12-09"
+      },
+      {
+        "guzergah": "OF-ÇAYKARA-BAYBURT (SOĞANLI GEÇİDİ) (915-01)",
+        "durum": "kapali",
+        "neden": "kar_ve_tipi",
+        "kaynak": "KGM",
+        "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+        "erisim_tarihi": "2026-12-09"
+      },
+      {
+        "guzergah": "OF-ÇAYKARA-BAYBURT (SOĞANLI GEÇİDİ) (915-02)",
+        "durum": "kapali",
+        "neden": "kar_ve_tipi",
+        "kaynak": "KGM",
+        "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+        "erisim_tarihi": "2026-12-09"
+      },
+      {
+        "guzergah": "Van-Bahçesaray (65-51)",
+        "durum": "kapali",
+        "neden": "kar_ve_tipi",
+        "kaynak": "KGM",
+        "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+        "erisim_tarihi": "2026-12-09"
+      },
+      {
+        "guzergah": "Hasköy - Mutki (49-30)",
+        "durum": "kapali",
+        "neden": "kar_ve_tipi",
+        "kaynak": "KGM",
+        "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+        "erisim_tarihi": "2026-12-09"
+      },
+      {
+        "guzergah": "Mutki- Hasköy (13-77)",
+        "durum": "kapali",
+        "neden": "kar_ve_tipi",
+        "kaynak": "KGM",
+        "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+        "erisim_tarihi": "2026-12-09"
+      },
+      {
+        "guzergah": "Erzurum-Tekman (25-26)",
+        "durum": "kapali",
+        "neden": "kar_ve_tipi",
+        "kaynak": "KGM",
+        "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+        "erisim_tarihi": "2026-12-09"
+      },
+      {
+        "guzergah": "Kağızman-Cumaçay-Ağrı Yolu (965-07)",
+        "durum": "kapali",
+        "neden": "kar_ve_tipi",
+        "kaynak": "KGM",
+        "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+        "erisim_tarihi": "2026-12-09"
+      },
+      {
+        "guzergah": "Gaziler-Karaurgan (25-10)",
+        "durum": "kapali",
+        "neden": "kar_ve_tipi",
+        "kaynak": "KGM",
+        "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+        "erisim_tarihi": "2026-12-09"
+      },
+      {
+        "guzergah": "Gaziler-Karaurgan (36-54)",
+        "durum": "kapali",
+        "neden": "kar_ve_tipi",
+        "kaynak": "KGM",
+        "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+        "erisim_tarihi": "2026-12-09"
+      },
+      {
+        "guzergah": "Evrenye-Radar-Devrekani Yolu (37-05)",
+        "durum": "kapali",
+        "neden": "kar_ve_tipi",
+        "kaynak": "KGM",
+        "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+        "erisim_tarihi": "2026-12-09"
+      },
+      {
+        "guzergah": "Erzincan-Başköy (24-01)",
+        "durum": "kapali",
+        "neden": "kar_ve_tipi",
+        "kaynak": "KGM",
+        "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+        "erisim_tarihi": "2026-12-09"
+      },
+      {
+        "guzergah": "Erzincan Ayr.-Başköy-Çayırlı (29-29)",
+        "durum": "kapali",
+        "neden": "kar_ve_tipi",
+        "kaynak": "KGM",
+        "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+        "erisim_tarihi": "2026-12-09"
+      },
+      {
+        "guzergah": "Göle-Selim (36-57)",
+        "durum": "kapali",
+        "neden": "kar_ve_tipi",
+        "kaynak": "KGM",
+        "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+        "erisim_tarihi": "2026-12-09"
+      },
+      {
+        "guzergah": "KAĞIZMAN - AĞRI (KARACAÖREN GEÇİDİ) (965-05)",
+        "durum": "kapali",
+        "neden": "kar_ve_tipi",
+        "kaynak": "KGM",
+        "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+        "erisim_tarihi": "2026-12-09"
+      },
+      {
+        "guzergah": "KAĞIZMAN - AĞRI (KARACAÖREN GEÇİDİ) (965-06)",
+        "durum": "kapali",
+        "neden": "kar_ve_tipi",
+        "kaynak": "KGM",
+        "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+        "erisim_tarihi": "2026-12-09"
+      },
+      {
+        "guzergah": "ARDAHAN - ŞAVŞAT (Sahara geçidi) (010-27)",
+        "durum": "kapali",
+        "neden": "kar_ve_tipi_tir_ve_cekici",
+        "kaynak": "KGM",
+        "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+        "erisim_tarihi": "2026-12-09"
+      },
+      {
+        "guzergah": "ARDAHAN - ŞAVŞAT (Sahara geçidi) (010-28)",
+        "durum": "kapali",
+        "neden": "kar_ve_tipi_tir_ve_cekici",
+        "kaynak": "KGM",
+        "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+        "erisim_tarihi": "2026-12-09"
+      },
+      {
+        "guzergah": "Göle-Selim (75-25)",
+        "durum": "kapali",
+        "neden": "kar_ve_tipi",
+        "kaynak": "KGM",
+        "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+        "erisim_tarihi": "2026-12-09"
+      },
+      {
+        "guzergah": "Ardanuç - Yalnızçam (Bülbülan Geçidi) (75-51)",
+        "durum": "kapali",
+        "neden": "kar_ve_tipi",
+        "kaynak": "KGM",
+        "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+        "erisim_tarihi": "2026-12-09"
+      },
+      {
+        "guzergah": "İzmir-Aydın Otoyolu O-31/02 13-14.km.leri",
+        "durum": "tek_serit",
+        "neden": "kopru_derz_yenileme",
+        "kaynak": "KGM",
+        "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+        "erisim_tarihi": "2026-12-09"
+      },
+      {
+        "guzergah": "Adana-Şanlıurfa Otoyolunun 6-10.km.leri",
+        "durum": "tek_serit",
+        "neden": "ust_yapi_onarim",
+        "kaynak": "KGM",
+        "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+        "erisim_tarihi": "2026-12-09"
+      },
+      {
+        "guzergah": "Sakarya-Bilecik yolunun 18-21.km.leri",
+        "durum": "kapali",
+        "neden": "ust_yapi_onarim",
+        "kaynak": "KGM",
+        "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+        "erisim_tarihi": "2026-12-09"
+      },
+      {
+        "guzergah": "Tosya-İskilip yolunun 18-22.km.leri",
+        "durum": "kapali",
+        "neden": "kopru_yapim_calismasi",
+        "kaynak": "KGM",
+        "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+        "erisim_tarihi": "2026-12-09"
+      },
+      {
+        "guzergah": "İyidere-Rize-Pazar yolunun 0-62.km.leri",
+        "durum": "tek_serit",
+        "neden": "levha_montaj_calismasi",
+        "kaynak": "KGM",
+        "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+        "erisim_tarihi": "2026-12-09"
+      },
+      {
+        "guzergah": "Seydişehir-Akseki-Alanya yolunun 24-26",
+        "durum": "kapali",
+        "neden": "yol_yapim_patlatma",
+        "kaynak": "KGM",
+        "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+        "erisim_tarihi": "2026-12-09"
+      }
+    ],
+    "akaryakit_fiyatlari": [
+      {
+        "il": "Trabzon",
+        "urun": "motorin",
+        "fiyat_tl": 87.7,
+        "birim": "TL/LT",
+        "kaynak": "AKARYAKIT",
+        "kaynak_url": "https://www.petrolofisi.com.tr/akaryakit-fiyatlari",
+        "erisim_tarihi": "2026-12-09"
+      },
+      {
+        "il": "Antalya",
+        "urun": "motorin",
+        "fiyat_tl": 88.3,
+        "birim": "TL/LT",
+        "kaynak": "AKARYAKIT",
+        "kaynak_url": "https://www.petrolofisi.com.tr/akaryakit-fiyatlari",
+        "erisim_tarihi": "2026-12-09"
+      },
+      {
+        "il": "Ankara",
+        "urun": "motorin",
+        "fiyat_tl": 87.0,
+        "birim": "TL/LT",
+        "kaynak": "AKARYAKIT",
+        "kaynak_url": "https://www.petrolofisi.com.tr/akaryakit-fiyatlari",
+        "erisim_tarihi": "2026-12-09"
+      },
+      {
+        "il": "Istanbul",
+        "urun": "motorin",
+        "fiyat_tl": 85.9,
+        "birim": "TL/LT",
+        "kaynak": "AKARYAKIT",
+        "kaynak_url": "https://www.petrolofisi.com.tr/akaryakit-fiyatlari",
+        "erisim_tarihi": "2026-12-09"
+      },
+      {
+        "il": "Izmir",
+        "urun": "motorin",
+        "fiyat_tl": 87.2,
+        "birim": "TL/LT",
+        "kaynak": "AKARYAKIT",
+        "kaynak_url": "https://www.petrolofisi.com.tr/akaryakit-fiyatlari",
+        "erisim_tarihi": "2026-12-09"
+      },
+      {
+        "il": "Adana",
+        "urun": "motorin",
+        "fiyat_tl": 87.8,
+        "birim": "TL/LT",
+        "kaynak": "AKARYAKIT",
+        "kaynak_url": "https://www.petrolofisi.com.tr/akaryakit-fiyatlari",
+        "erisim_tarihi": "2026-12-09"
+      },
+      {
+        "il": "Bursa",
+        "urun": "motorin",
+        "fiyat_tl": 86.8,
+        "birim": "TL/LT",
+        "kaynak": "AKARYAKIT",
+        "kaynak_url": "https://www.petrolofisi.com.tr/akaryakit-fiyatlari",
+        "erisim_tarihi": "2026-12-09"
+      },
+      {
+        "il": "Gaziantep",
+        "urun": "motorin",
+        "fiyat_tl": 87.9,
+        "birim": "TL/LT",
+        "kaynak": "AKARYAKIT",
+        "kaynak_url": "https://www.petrolofisi.com.tr/akaryakit-fiyatlari",
+        "erisim_tarihi": "2026-12-09"
+      }
+    ]
+  }
+}
