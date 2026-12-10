@@ -4,15 +4,15 @@ Sorumlu: Ajan 3 — Ece Naz Aktürk (@ece-naz)
 """
 
 import json
-import os
 import subprocess
 import sys
 import tempfile
 import unittest
 from datetime import date
+from pathlib import Path
 
-KOK_DIZIN = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.join(KOK_DIZIN, "src"))
+KOK_DIZIN = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(KOK_DIZIN / "src"))
 
 import ajan3_denetim
 
@@ -140,12 +140,15 @@ class TestAjan3Denetim(unittest.TestCase):
     def test_08_uctan_uca_calistir(self):
         """calistir() fonksiyonu geçici dizinde JSON paketini ve Markdown raporunu eksiksiz üretmelidir."""
         with tempfile.TemporaryDirectory() as tmpdir:
-            girdi_json = os.path.join(tmpdir, "ajan2.json")
-            with open(girdi_json, "w", encoding="utf-8") as f:
-                json.dump(_ornek_gecerli_ajan2_paketi(), f, ensure_ascii=False)
+            tmp_yol = Path(tmpdir)
+            girdi_json = tmp_yol / "ajan2.json"
+            girdi_json.write_text(
+                json.dumps(_ornek_gecerli_ajan2_paketi(), ensure_ascii=False),
+                encoding="utf-8",
+            )
 
-            cikti_json = os.path.join(tmpdir, "ajan3.json")
-            cikti_md = os.path.join(tmpdir, "ajan3_rapor.md")
+            cikti_json = tmp_yol / "ajan3.json"
+            cikti_md = tmp_yol / "ajan3_rapor.md"
 
             paket = ajan3_denetim.calistir(
                 ajan2_json_yolu=girdi_json,
@@ -155,8 +158,8 @@ class TestAjan3Denetim(unittest.TestCase):
                 referans_tarih=SABIT_BUGUN,
             )
 
-            self.assertTrue(os.path.exists(cikti_json))
-            self.assertTrue(os.path.exists(cikti_md))
+            self.assertTrue(cikti_json.exists())
+            self.assertTrue(cikti_md.exists())
             self.assertEqual(paket["durum"], "onay")
             self.assertEqual(paket["kaynak_ajan"], "Ajan_3_Denetim")
             self.assertEqual(paket["hedef_ajan"], "Cekirdek_Ve_Arayuz")
@@ -209,21 +212,23 @@ class TestAjan3Denetim(unittest.TestCase):
     def test_13_cli_runs_klasoru_onay(self):
         """CLI --cikti runs/<id>/ajan3.json ile onayda çıkış kodu 0 ve rapor aynı klasöre yazılmalıdır."""
         with tempfile.TemporaryDirectory() as tmpdir:
-            oturum_dir = os.path.join(tmpdir, "runs", "oturum-test-onay")
-            os.makedirs(oturum_dir, exist_ok=True)
-            a2_yol = os.path.join(oturum_dir, "ajan2.json")
-            a3_yol = os.path.join(oturum_dir, "ajan3.json")
-            with open(a2_yol, "w", encoding="utf-8") as f:
-                json.dump(_ornek_gecerli_ajan2_paketi(), f, ensure_ascii=False)
+            oturum_dir = Path(tmpdir) / "runs" / "oturum-test-onay"
+            oturum_dir.mkdir(parents=True, exist_ok=True)
+            a2_yol = oturum_dir / "ajan2.json"
+            a3_yol = oturum_dir / "ajan3.json"
+            a2_yol.write_text(
+                json.dumps(_ornek_gecerli_ajan2_paketi(), ensure_ascii=False),
+                encoding="utf-8",
+            )
 
             sonuc = subprocess.run(
                 [
                     sys.executable,
-                    os.path.join(KOK_DIZIN, "src", "ajan3_denetim.py"),
+                    str(KOK_DIZIN / "src" / "ajan3_denetim.py"),
                     "--ajan2-json",
-                    a2_yol,
+                    str(a2_yol),
                     "--cikti",
-                    a3_yol,
+                    str(a3_yol),
                     "--referans-tarih",
                     "2026-11-28",
                 ],
@@ -231,30 +236,32 @@ class TestAjan3Denetim(unittest.TestCase):
                 text=True,
             )
             self.assertEqual(sonuc.returncode, 0, msg=sonuc.stderr)
-            self.assertTrue(os.path.exists(a3_yol))
-            self.assertTrue(os.path.exists(os.path.join(oturum_dir, "ajan3_rapor.md")))
-            with open(a3_yol, "r", encoding="utf-8") as f:
-                cikt = json.load(f)
+            self.assertTrue(a3_yol.exists())
+            self.assertTrue((oturum_dir / "ajan3_rapor.md").exists())
+            self.assertFalse(a3_yol.read_bytes().startswith(b"\xef\xbb\xbf"))
+            cikt = json.loads(a3_yol.read_text(encoding="utf-8"))
             self.assertEqual(cikt["durum"], "onay")
 
     def test_14_cli_runs_klasoru_red_cikis_kodu_2(self):
         """CLI denetim reddi durumunda çıkış kodu 2 dönmeli ve ajan3_red.json aynı klasöre yazılmalıdır."""
         with tempfile.TemporaryDirectory() as tmpdir:
-            oturum_dir = os.path.join(tmpdir, "runs", "oturum-test-red")
-            os.makedirs(oturum_dir, exist_ok=True)
-            a2_yol = os.path.join(oturum_dir, "ajan2.json")
-            a3_yol = os.path.join(oturum_dir, "ajan3.json")
-            with open(a2_yol, "w", encoding="utf-8") as f:
-                json.dump(_ornek_gecerli_ajan2_paketi(), f, ensure_ascii=False)
+            oturum_dir = Path(tmpdir) / "runs" / "oturum-test-red"
+            oturum_dir.mkdir(parents=True, exist_ok=True)
+            a2_yol = oturum_dir / "ajan2.json"
+            a3_yol = oturum_dir / "ajan3.json"
+            a2_yol.write_text(
+                json.dumps(_ornek_gecerli_ajan2_paketi(), ensure_ascii=False),
+                encoding="utf-8",
+            )
 
             sonuc = subprocess.run(
                 [
                     sys.executable,
-                    os.path.join(KOK_DIZIN, "src", "ajan3_denetim.py"),
+                    str(KOK_DIZIN / "src" / "ajan3_denetim.py"),
                     "--ajan2-json",
-                    a2_yol,
+                    str(a2_yol),
                     "--cikti",
-                    a3_yol,
+                    str(a3_yol),
                     "--referans-tarih",
                     "2026-11-28",
                     "--max-ort-risk",
@@ -264,14 +271,33 @@ class TestAjan3Denetim(unittest.TestCase):
                 text=True,
             )
             self.assertEqual(sonuc.returncode, 2, msg=sonuc.stderr)
-            red_yol = os.path.join(oturum_dir, "ajan3_red.json")
-            self.assertTrue(os.path.exists(red_yol))
-            with open(red_yol, "r", encoding="utf-8") as f:
-                red = json.load(f)
+            red_yol = oturum_dir / "ajan3_red.json"
+            self.assertTrue(red_yol.exists())
+            self.assertFalse(red_yol.read_bytes().startswith(b"\xef\xbb\xbf"))
+            red = json.loads(red_yol.read_text(encoding="utf-8"))
             self.assertEqual(red["durum"], "red")
             self.assertEqual(red["hedef_ajan"], "Ajan_2_RiskAnaliz")
             self.assertEqual(red["referans_mesaj_id"], "MSG-G3-TEST-A2-001")
             self.assertEqual(red["hata_kodu"], "ERR_AUDIT_THRESHOLD_EXCEEDED")
+
+    def test_15_repo_yolu_coz_capraz_os(self):
+        """Göreceli yollar çalışma dizininden bağımsız olarak repo kökünden çözülmelidir."""
+        cozulen = ajan3_denetim.repo_yolu_coz("data/ajan2_mesaj.json")
+        self.assertEqual(cozulen, KOK_DIZIN / "data" / "ajan2_mesaj.json")
+
+    def test_16_config_example_json_sema_ve_bom_kontrolu(self):
+        """Kök config.example.json BOM'suz, anahtarsız ve 3 resmî demo ACP aracını içermelidir."""
+        ayar_yol = KOK_DIZIN / "config.example.json"
+        self.assertTrue(ayar_yol.exists(), "config.example.json kök dizinde bulunmalıdır")
+        ham = ayar_yol.read_bytes()
+        self.assertFalse(ham.startswith(b"\xef\xbb\xbf"), "config.example.json UTF-8 BOM içermemelidir")
+        ayar = json.loads(ham.decode("utf-8"))
+        araclar = ayar.get("araclar", {})
+        self.assertEqual(araclar["claude"]["komut"], "npx")
+        self.assertIn("@agentclientprotocol/claude-agent-acp", araclar["claude"]["argumanlar"])
+        self.assertEqual(araclar["codex"]["komut"], "npx")
+        self.assertIn("@agentclientprotocol/codex-acp", araclar["codex"]["argumanlar"])
+        self.assertEqual(araclar["vibe"]["komut"], "vibe-acp")
 
 
 if __name__ == "__main__":

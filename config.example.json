@@ -1,0 +1,68 @@
+{
+  "aktif_arac": "claude",
+  "araclar": {
+    "claude": {
+      "aciklama": "Claude Code (resmi Zed ACP adaptörü). Önce `claude` ile yerel oturum açılmış olmalı.",
+      "komut": "npx",
+      "argumanlar": ["-y", "@agentclientprotocol/claude-agent-acp"]
+    },
+    "codex": {
+      "aciklama": "Codex / ChatGPT (resmi Zed ACP adaptörü). Önce `codex login` ile oturum açılmış olmalı.",
+      "komut": "npx",
+      "argumanlar": ["-y", "@agentclientprotocol/codex-acp"]
+    },
+    "vibe": {
+      "aciklama": "Mistral Vibe (mistral-vibe kurulumuyla gelen yerleşik ACP komutu).",
+      "komut": "vibe-acp",
+      "argumanlar": []
+    },
+    "sahte": {
+      "aciklama": "Yapay zekâsız çevrimdışı protokol ve 3-OS CI testi için sahte ACP ajanı.",
+      "komut": "node",
+      "argumanlar": ["cekirdek/sahte_ajan.mjs"]
+    }
+  },
+  "calisma_dizini": ".",
+  "kosu_dizini": "runs",
+  "izin_modu": "sor",
+  "oturum_modu": "default",
+  "max_red_turu": 2,
+  "varsayilan_is": "Bugünkü MGM hava uyarıları, KGM yol durumu ve akaryakıt fiyatlarına göre şirketin riskli sevkiyatlarını belirle, denetle ve müşterilere gönderilecek bilgilendirme mesajlarını hazırla.",
+  "ajanlar": [
+    {
+      "anahtar": "ajan1",
+      "ad": "Ajan 1",
+      "kod": "Ajan_1_WebToplayici",
+      "aciklama": "web/tarayıcı veri toplama",
+      "cikti": "ajan1.json",
+      "red_cikti": "ajan1_red.json",
+      "zorunlu_diziler": ["veri.mgm_uyarilari", "veri.kgm_yol_durumu", "veri.akaryakit_fiyatlari"],
+      "red_parametresi": "--red-json",
+      "komut": "python src/ajan1_alma.py --cikti {cikti} --cikti-red-json {red_cikti} --ham-cikti {kosu}/ajan1_ham.json --ekran-cikti {kosu}/ajan1_mgm_ekran.png{red_arg}{ek}",
+      "gorev": "Sen LIN şirketinin Ajan 1'isin (Web Veri Toplayıcı). Kullanıcının işi: \"{is}\"\n\nÖnce skills/ajan1-alma/SKILL.md, skills/ajan1-isleme/SKILL.md ve skills/ajan1-teslim/SKILL.md dosyalarını oku; kaynak listesi docs/kaynak-notlari-ajan1.md'de. Sonra şu komutu repo kökünde aynen çalıştır (MGM uyarılarını, KGM yol durumunu ve akaryakıt fiyatlarını tarayıcıyla bugünkü haliyle toplar):\n\n    {komut}\n\nÇıkış kodu 0 ise docs/mesaj-bicimi.md §2 biçimindeki paket {cikti} dosyasına yazılmıştır. Çıkış kodu 2 ise toplama başarısız olmuş ve §4 red zarfı {red_cikti} dosyasına yazılmıştır: değer uydurma, paketi elle yazma. Komutu değiştirme, başka dosya yazma. Sonunda çıkış kodunu ve ne topladığını 2-3 cümleyle özetle.",
+      "sahte_komut": "python -c \"import shutil,sys;shutil.copy('data/ajan1_gercek_ciktisi_2aralik.json',sys.argv[1])\" {cikti}"
+    },
+    {
+      "anahtar": "ajan2",
+      "ad": "Ajan 2",
+      "kod": "Ajan_2_RiskAnaliz",
+      "aciklama": "risk analizi",
+      "cikti": "ajan2.json",
+      "red_cikti": "ajan2_red.json",
+      "red_parametresi": "--red-json",
+      "komut": "python src/ajan2_risk.py --ajan1-json {girdi} --cikti {cikti} --cikti-red-json {red_cikti}{red_arg}{ek}",
+      "gorev": "Sen LIN şirketinin Ajan 2'sisin (Risk Analiz Motoru). Kullanıcının işi: \"{is}\"\n\nÖnce skills/ajan2-alma/SKILL.md, skills/ajan2-isleme/SKILL.md ve skills/ajan2-teslim/SKILL.md dosyalarını oku. Sonra şu komutu repo kökünde aynen çalıştır:\n\n    {komut}\n\nÇıkış kodu 0 ise risk paketi {cikti} dosyasına yazılmıştır. Çıkış kodu 2 ise girdi reddedilmiş ve red zarfı {red_cikti} dosyasına yazılmıştır: girdiyi kendin düzeltmeye çalışma. Komutu değiştirme, başka dosya yazma. Sonunda çıkış kodunu ve sonucu 2-3 cümleyle özetle."
+    },
+    {
+      "anahtar": "ajan3",
+      "ad": "Ajan 3",
+      "kod": "Ajan_3_Denetim",
+      "aciklama": "denetim ve rapor",
+      "cikti": "ajan3.json",
+      "red_cikti": "ajan3_red.json",
+      "rapor": "ajan3_rapor.md",
+      "komut": "python src/ajan3_denetim.py --ajan2-json {girdi} --cikti {cikti} --cikti-md {kosu}/ajan3_rapor.md --cikti-red-json {red_cikti}{ek}",
+      "gorev": "Sen LIN şirketinin Ajan 3'üsün (Denetim ve Teslim). Kullanıcının işi: \"{is}\"\n\nÖnce skills/ajan3-alma/SKILL.md, skills/ajan3-isleme/SKILL.md ve skills/ajan3-teslim/SKILL.md dosyalarını oku. Sonra şu komutu repo kökünde aynen çalıştır:\n\n    {komut}\n\nÇıkış kodu 0 ise denetim onaylanmış, rapor {kosu}/ajan3_rapor.md dosyasına yazılmıştır. Çıkış kodu 2 ise Ajan 2 paketi reddedilmiş ve red zarfı {red_cikti} dosyasına yazılmıştır. Komutu değiştirme, başka dosya yazma. Sonunda denetim sonucunu 2-3 cümleyle özetle."
+    }
+  ]
+}
