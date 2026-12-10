@@ -16,9 +16,10 @@ Denetimden geçen kritik riskli sevkiyatlar için müşteriye iletilecek şeffaf
 ## Müşteri Mesajı Standartları
 1. Sevkiyat takip numarası (`sevkiyat_id`), güzergah ve tahmini ek gecikme süresi net belirtilir.
 2. Gecikmenin dayandığı resmi KGM veya MGM duyurusu **tıklanabilir web bağlantısı** olarak mesaja eklenir.
-3. Kodda ve çıktılarda kişisel veri, API anahtarı veya `.env` bilgisi bulunmaz.
+3. Tüm JSON ve Markdown çıktıları **UTF-8 BOM'suz** kaydedilir; kodda ve çıktılarda kişisel veri, sabit makine yolu, API anahtarı veya `.env` bilgisi bulunmaz.
 
-## Nasıl Çalıştırılır (Çekirdek Akışı)
+## Nasıl Çalıştırılır (Çekirdek Akışı — Çapraz-OS)
 ```bash
 python src/ajan3_denetim.py --ajan2-json runs/<oturum-id>/ajan2.json --cikti runs/<oturum-id>/ajan3.json
 ```
+*(macOS/Linux elle çalıştırmada `python3` kullanılabilir.)*

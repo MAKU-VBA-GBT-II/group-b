@@ -7,12 +7,18 @@ Sorumlu: Ece Naz Aktürk (@ece-naz)
 import argparse
 import csv
 import json
-import os
 import re
 import sys
 from datetime import date, datetime, timezone
+from pathlib import Path
 
-KOK_DIZIN = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+KOK_DIZIN = Path(__file__).resolve().parent.parent
+
+
+def repo_yolu_coz(yol_degeri):
+    """Göreceli yolları çalışma dizininden bağımsız olarak repo köküne göre çözer."""
+    yol = Path(yol_degeri)
+    return yol if yol.is_absolute() else (KOK_DIZIN / yol)
 
 
 class GeriGonderimHatasi(ValueError):
@@ -74,8 +80,9 @@ def red_zarfi_uret(
     }
 
     if cikti_yolu:
-        os.makedirs(os.path.dirname(os.path.abspath(cikti_yolu)), exist_ok=True)
-        with open(cikti_yolu, "w", encoding="utf-8") as f:
+        hedef_yol = repo_yolu_coz(cikti_yolu)
+        hedef_yol.parent.mkdir(parents=True, exist_ok=True)
+        with hedef_yol.open("w", encoding="utf-8") as f:
             json.dump(red_paketi, f, ensure_ascii=False, indent=2)
 
     return red_paketi
@@ -607,18 +614,18 @@ def ornek_red_uret(cikti_yolu=None, ajan2_json_yolu=None):
     Duyuru 11 Şartı:
     Sayısal tutarsızlık veya bozuk girdi senaryosunda üretilen 1 örnek red zarfı kanıtı oluşturur.
     """
-    if not cikti_yolu:
-        cikti_yolu = os.path.join(KOK_DIZIN, "data", "ajan3_red_ornek.json")
-    if not ajan2_json_yolu:
-        if os.path.exists(os.path.join(KOK_DIZIN, "data", "ornek-ajan2.json")):
-            ajan2_json_yolu = os.path.join(KOK_DIZIN, "data", "ornek-ajan2.json")
-        else:
-            ajan2_json_yolu = os.path.join(KOK_DIZIN, "data", "ajan2_mesaj.json")
+    hedef_cikti = repo_yolu_coz(cikti_yolu) if cikti_yolu else (KOK_DIZIN / "data" / "ajan3_red_ornek.json")
+    if ajan2_json_yolu:
+        hedef_ajan2 = repo_yolu_coz(ajan2_json_yolu)
+    elif (KOK_DIZIN / "data" / "ornek-ajan2.json").exists():
+        hedef_ajan2 = KOK_DIZIN / "data" / "ornek-ajan2.json"
+    else:
+        hedef_ajan2 = KOK_DIZIN / "data" / "ajan2_mesaj.json"
 
     ref_id = "MSG-G3-20261128-A2-001"
-    if os.path.exists(ajan2_json_yolu):
+    if hedef_ajan2.exists():
         try:
-            with open(ajan2_json_yolu, "r", encoding="utf-8") as f:
+            with hedef_ajan2.open("r", encoding="utf-8-sig") as f:
                 p = json.load(f)
                 ref_id = p.get("mesaj_id", ref_id)
         except Exception:
@@ -633,10 +640,10 @@ def ornek_red_uret(cikti_yolu=None, ajan2_json_yolu=None):
             "ozet.iptal_sevkiyat",
         ],
         hata_kodu="ERR_NUMERICAL_INCONSISTENCY",
-        cikti_yolu=cikti_yolu,
+        cikti_yolu=hedef_cikti,
         zaman_damgasi="2026-11-28T10:00:00Z",
     )
-    print(f"[OK] Ajan 3 Ornek Red Zarfi Uretildi: {cikti_yolu}")
+    print(f"[OK] Ajan 3 Ornek Red Zarfi Uretildi: {hedef_cikti}")
     return red_paketi
 
 
@@ -652,33 +659,41 @@ def calistir(
     max_ort_risk=None,
 ):
     """Ajan 3 uçtan uca alma, denetleme ve teslim akışını çalıştırır."""
-    if not ajan2_json_yolu:
-        if os.path.exists(os.path.join(KOK_DIZIN, "data", "ajan2_mesaj.json")):
-            ajan2_json_yolu = os.path.join(KOK_DIZIN, "data", "ajan2_mesaj.json")
-        else:
-            ajan2_json_yolu = os.path.join(KOK_DIZIN, "data", "ornek-ajan2.json")
-    if not sevkiyat_csv_yolu:
-        sevkiyat_csv_yolu = os.path.join(KOK_DIZIN, "data", "lojistik_sevkiyat_g3_ornek.csv")
+    if ajan2_json_yolu:
+        ajan2_yol = repo_yolu_coz(ajan2_json_yolu)
+    elif (KOK_DIZIN / "data" / "ajan2_mesaj.json").exists():
+        ajan2_yol = KOK_DIZIN / "data" / "ajan2_mesaj.json"
+    else:
+        ajan2_yol = KOK_DIZIN / "data" / "ornek-ajan2.json"
+
+    sevkiyat_yol = (
+        repo_yolu_coz(sevkiyat_csv_yolu)
+        if sevkiyat_csv_yolu
+        else (KOK_DIZIN / "data" / "lojistik_sevkiyat_g3_ornek.csv")
+    )
 
     ozel_cikti_verildi = cikti_json_yolu is not None
-    if not cikti_json_yolu:
-        cikti_json_yolu = os.path.join(KOK_DIZIN, "data", "ajan3_mesaj.json")
-    if not cikti_md_yolu:
-        if ozel_cikti_verildi:
-            cikti_dizini = os.path.dirname(os.path.abspath(cikti_json_yolu))
-            cikti_md_yolu = os.path.join(cikti_dizini, "ajan3_rapor.md")
-        else:
-            cikti_md_yolu = os.path.join(KOK_DIZIN, "data", "ajan3_denetim_raporu.md")
+    cikti_json_yol = (
+        repo_yolu_coz(cikti_json_yolu)
+        if ozel_cikti_verildi
+        else (KOK_DIZIN / "data" / "ajan3_mesaj.json")
+    )
+    if cikti_md_yolu:
+        cikti_md_yol = repo_yolu_coz(cikti_md_yolu)
+    elif ozel_cikti_verildi:
+        cikti_md_yol = cikti_json_yol.parent / "ajan3_rapor.md"
+    else:
+        cikti_md_yol = KOK_DIZIN / "data" / "ajan3_denetim_raporu.md"
 
-    if not os.path.exists(ajan2_json_yolu):
-        raise FileNotFoundError(f"Ajan 2 girdi dosyası bulunamadı: {ajan2_json_yolu}")
+    if not ajan2_yol.exists():
+        raise FileNotFoundError(f"Ajan 2 girdi dosyası bulunamadı: {ajan2_yol}")
 
-    with open(ajan2_json_yolu, "r", encoding="utf-8-sig") as f:
+    with ajan2_yol.open("r", encoding="utf-8-sig") as f:
         ajan2_paketi = json.load(f)
 
     sevkiyat_kayitlari = []
-    if os.path.exists(sevkiyat_csv_yolu):
-        with open(sevkiyat_csv_yolu, "r", encoding="utf-8-sig") as f:
+    if sevkiyat_yol.exists():
+        with sevkiyat_yol.open("r", encoding="utf-8-sig") as f:
             reader = csv.DictReader(f)
             sevkiyat_kayitlari = list(reader)
 
@@ -701,22 +716,22 @@ def calistir(
         bildirim = musteri_mesaji_hazirla(sev)
         musteri_bildirimleri.append(bildirim)
 
-    # Nihai ACP JSON paketi
+    # Nihai ACP JSON paketi (UTF-8 BOM'suz)
     nihai_paket = teslim_paketi_olustur(ajan2_paketi, denetim_sonucu, musteri_bildirimleri)
 
-    os.makedirs(os.path.dirname(os.path.abspath(cikti_json_yolu)), exist_ok=True)
-    with open(cikti_json_yolu, "w", encoding="utf-8") as f:
+    cikti_json_yol.parent.mkdir(parents=True, exist_ok=True)
+    with cikti_json_yol.open("w", encoding="utf-8") as f:
         json.dump(nihai_paket, f, ensure_ascii=False, indent=2)
 
-    # Markdown denetim raporu
-    os.makedirs(os.path.dirname(os.path.abspath(cikti_md_yolu)), exist_ok=True)
+    # Markdown denetim raporu (UTF-8 BOM'suz)
+    cikti_md_yol.parent.mkdir(parents=True, exist_ok=True)
     md_metni = denetim_raporu_markdown_olustur(nihai_paket)
-    with open(cikti_md_yolu, "w", encoding="utf-8") as f:
+    with cikti_md_yol.open("w", encoding="utf-8") as f:
         f.write(md_metni)
 
     print(f"[OK] Ajan 3 Denetimi Basarili: {len(musteri_bildirimleri)} musteri mesaji uretildi.")
-    print(f" -> JSON Cikti: {cikti_json_yolu}")
-    print(f" -> Rapor     : {cikti_md_yolu}")
+    print(f" -> JSON Cikti: {cikti_json_yol}")
+    print(f" -> Rapor     : {cikti_md_yol}")
     return nihai_paket
 
 
@@ -797,9 +812,16 @@ def main():
         else None
     )
 
-    cikti_json_hedef = args.cikti_json or os.path.join(KOK_DIZIN, "data", "ajan3_mesaj.json")
-    cikti_dizini = os.path.dirname(os.path.abspath(cikti_json_hedef))
-    cikti_red_yolu = args.cikti_red_json or os.path.join(cikti_dizini, "ajan3_red.json")
+    cikti_json_hedef = (
+        repo_yolu_coz(args.cikti_json)
+        if args.cikti_json
+        else (KOK_DIZIN / "data" / "ajan3_mesaj.json")
+    )
+    cikti_red_yolu = (
+        repo_yolu_coz(args.cikti_red_json)
+        if args.cikti_red_json
+        else (cikti_json_hedef.parent / "ajan3_red.json")
+    )
 
     try:
         calistir(

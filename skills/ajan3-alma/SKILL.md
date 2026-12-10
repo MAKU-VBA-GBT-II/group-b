@@ -23,10 +23,12 @@ description: Ajan 3 için Ajan 2'nin gerçek risk analiz paketini alır; şema, 
 4. **Kaynak İzlenebilirliği:** Tüm dayanak kaynaklarda geçerli `http://` veya `https://` `kaynak_url` bulunmalıdır (`ERR_INVALID_URL` / `ERR_MISSING_SOURCE` ➔ `hedef_ajan: Ajan_1_WebToplayici`).
 5. **Veri Kümesi Eşleşmesi:** Riskli olarak bildirilen `sevkiyat_id` kayıtları şirket CSV veri setinde mevcut olmalıdır (`ERR_UNKNOWN_SHIPMENT`).
 
-## Nasıl Çalıştırılır (Çekirdek Akışı)
+## Nasıl Çalıştırılır (Çekirdek Akışı — Çapraz-OS)
+Çekirdek, `.venv` Python ortamını `PATH` önüne ekleyerek ve `PYTHONUTF8=1` ile betiği çalıştırır (göreceli yollar `pathlib.Path` ile repo kökünden çözülür; sabit makine yolu kullanılmaz):
 ```bash
 python src/ajan3_denetim.py --ajan2-json runs/<oturum-id>/ajan2.json --cikti runs/<oturum-id>/ajan3.json
 ```
+*(macOS/Linux sistem Python'unda elle çalıştırırken `python3` kullanılabilir.)*
 
 ## Geri Gönderim (Reddetme) Protokolü (Duyuru 12 & `docs/mesaj-bicimi.md` §4)
 Kural ihlali veya denetim politikası aşımı tespit edildiğinde:

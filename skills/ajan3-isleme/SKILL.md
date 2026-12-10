@@ -17,7 +17,8 @@ Ajan 2'nin gerçek risk analiz sonuçları içerisinden kritik risk eşiğini (`
 2. **Gerekçe Kontrolü:** Kritik riskli olarak işaretlenen her sevkiyatta en az 1 somut risk nedeni (`operasyonel_gecikme`, `kgm_kapali_...`, `mgm_...`, `yuksek_akaryakit_maliyeti`) bulunmalıdır; eksikse `Ajan_2_RiskAnaliz` hedefine `ERR_SCHEMA_MISSING` ile red üretilir.
 3. **Resmi Dayanak Kontrolü:** Her kritik sevkiyatta en az 1 geçerli resmi kaynak bağlantısı bulunmalıdır; eksikse `Ajan_1_WebToplayici` hedefine `ERR_MISSING_SOURCE` ile red üretilir.
 
-## Nasıl Çalıştırılır (Çekirdek Akışı)
+## Nasıl Çalıştırılır (Çekirdek Akışı — Çapraz-OS)
+Göreceli yollar `pathlib.Path` ile repo kökünden çözülür (macOS/Linux elle çalıştırmada `python3` kullanılabilir):
 ```bash
 python src/ajan3_denetim.py --ajan2-json runs/<oturum-id>/ajan2.json --cikti runs/<oturum-id>/ajan3.json --esik 65
 ```
