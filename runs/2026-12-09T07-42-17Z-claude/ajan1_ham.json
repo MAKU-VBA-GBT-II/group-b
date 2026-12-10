@@ -1,0 +1,1035 @@
+{
+  "alinma_zamani": "2026-12-09T07:46:55Z",
+  "toplanan_kaynaklar": [
+    "akaryakit",
+    "kgm",
+    "mgm"
+  ],
+  "red_referansi": null,
+  "mgm": {
+    "bugun": {
+      "url": "https://www.mgm.gov.tr/Meteouyari/turkiye.aspx?Gun=1",
+      "erisim_tarihi": "2026-12-09",
+      "renkler": {
+        "Adana": "rgb(29, 206, 125)",
+        "Adıyaman": "rgb(29, 206, 125)",
+        "Afyonkarahisar": "rgb(29, 206, 125)",
+        "Ağrı": "rgb(29, 206, 125)",
+        "Amasya": "rgb(29, 206, 125)",
+        "Ankara": "rgb(29, 206, 125)",
+        "Antalya": "rgb(29, 206, 125)",
+        "Artvin": "rgb(29, 206, 125)",
+        "Aydın": "rgb(29, 206, 125)",
+        "Balıkesir": "rgb(29, 206, 125)",
+        "Bilecik": "rgb(29, 206, 125)",
+        "Bingöl": "rgb(29, 206, 125)",
+        "Bitlis": "rgb(29, 206, 125)",
+        "Bolu": "rgb(247, 247, 57)",
+        "Burdur": "rgb(29, 206, 125)",
+        "Bursa": "rgb(29, 206, 125)",
+        "Çanakkale": "rgb(29, 206, 125)",
+        "Çankırı": "rgb(29, 206, 125)",
+        "Çorum": "rgb(29, 206, 125)",
+        "Denizli": "rgb(29, 206, 125)",
+        "Diyarbakır": "rgb(29, 206, 125)",
+        "Edirne": "rgb(29, 206, 125)",
+        "Elazığ": "rgb(29, 206, 125)",
+        "Erzincan": "rgb(29, 206, 125)",
+        "Erzurum": "rgb(29, 206, 125)",
+        "Eskişehir": "rgb(29, 206, 125)",
+        "Gaziantep": "rgb(29, 206, 125)",
+        "Giresun": "rgb(29, 206, 125)",
+        "Gümüşhane": "rgb(29, 206, 125)",
+        "Hakkâri": "rgb(29, 206, 125)",
+        "Hatay": "rgb(29, 206, 125)",
+        "Isparta": "rgb(29, 206, 125)",
+        "Mersin": "rgb(29, 206, 125)",
+        "İstanbul": "rgb(29, 206, 125)",
+        "İzmir": "rgb(29, 206, 125)",
+        "Kars": "rgb(29, 206, 125)",
+        "Kastamonu": "rgb(247, 247, 57)",
+        "Kayseri": "rgb(29, 206, 125)",
+        "Kırklareli": "rgb(29, 206, 125)",
+        "Kırşehir": "rgb(29, 206, 125)",
+        "Kocaeli": "rgb(29, 206, 125)",
+        "Konya": "rgb(29, 206, 125)",
+        "Kütahya": "rgb(29, 206, 125)",
+        "Malatya": "rgb(29, 206, 125)",
+        "Manisa": "rgb(29, 206, 125)",
+        "Kahramanmaraş": "rgb(29, 206, 125)",
+        "Mardin": "rgb(29, 206, 125)",
+        "Muğla": "rgb(29, 206, 125)",
+        "Muş": "rgb(29, 206, 125)",
+        "Nevşehir": "rgb(29, 206, 125)",
+        "Niğde": "rgb(29, 206, 125)",
+        "Ordu": "rgb(247, 247, 57)",
+        "Rize": "rgb(29, 206, 125)",
+        "Sakarya": "rgb(29, 206, 125)",
+        "Samsun": "rgb(247, 247, 57)",
+        "Siirt": "rgb(29, 206, 125)",
+        "Sinop": "rgb(247, 247, 57)",
+        "Sivas": "rgb(29, 206, 125)",
+        "Tekirdağ": "rgb(29, 206, 125)",
+        "Tokat": "rgb(29, 206, 125)",
+        "Trabzon": "rgb(29, 206, 125)",
+        "Tunceli": "rgb(29, 206, 125)",
+        "Şanlıurfa": "rgb(29, 206, 125)",
+        "Uşak": "rgb(29, 206, 125)",
+        "Van": "rgb(29, 206, 125)",
+        "Yozgat": "rgb(29, 206, 125)",
+        "Zonguldak": "rgb(247, 247, 57)",
+        "Aksaray": "rgb(29, 206, 125)",
+        "Bayburt": "rgb(29, 206, 125)",
+        "Karaman": "rgb(29, 206, 125)",
+        "Kırıkkale": "rgb(29, 206, 125)",
+        "Batman": "rgb(29, 206, 125)",
+        "Şırnak": "rgb(29, 206, 125)",
+        "Bartın": "rgb(247, 247, 57)",
+        "Ardahan": "rgb(29, 206, 125)",
+        "Iğdır": "rgb(29, 206, 125)",
+        "Yalova": "rgb(29, 206, 125)",
+        "Karabük": "rgb(247, 247, 57)",
+        "Kilis": "rgb(29, 206, 125)",
+        "Osmaniye": "rgb(29, 206, 125)",
+        "Düzce": "rgb(247, 247, 57)"
+      }
+    },
+    "yarin": {
+      "url": "https://www.mgm.gov.tr/Meteouyari/turkiye.aspx?Gun=2",
+      "erisim_tarihi": "2026-12-09",
+      "renkler": {
+        "Adana": "rgb(29, 206, 125)",
+        "Adıyaman": "rgb(29, 206, 125)",
+        "Afyonkarahisar": "rgb(29, 206, 125)",
+        "Ağrı": "rgb(29, 206, 125)",
+        "Amasya": "rgb(29, 206, 125)",
+        "Ankara": "rgb(29, 206, 125)",
+        "Antalya": "rgb(29, 206, 125)",
+        "Artvin": "rgb(29, 206, 125)",
+        "Aydın": "rgb(29, 206, 125)",
+        "Balıkesir": "rgb(29, 206, 125)",
+        "Bilecik": "rgb(29, 206, 125)",
+        "Bingöl": "rgb(29, 206, 125)",
+        "Bitlis": "rgb(29, 206, 125)",
+        "Bolu": "rgb(29, 206, 125)",
+        "Burdur": "rgb(29, 206, 125)",
+        "Bursa": "rgb(29, 206, 125)",
+        "Çanakkale": "rgb(29, 206, 125)",
+        "Çankırı": "rgb(29, 206, 125)",
+        "Çorum": "rgb(29, 206, 125)",
+        "Denizli": "rgb(29, 206, 125)",
+        "Diyarbakır": "rgb(29, 206, 125)",
+        "Edirne": "rgb(29, 206, 125)",
+        "Elazığ": "rgb(29, 206, 125)",
+        "Erzincan": "rgb(29, 206, 125)",
+        "Erzurum": "rgb(29, 206, 125)",
+        "Eskişehir": "rgb(29, 206, 125)",
+        "Gaziantep": "rgb(29, 206, 125)",
+        "Giresun": "rgb(29, 206, 125)",
+        "Gümüşhane": "rgb(29, 206, 125)",
+        "Hakkâri": "rgb(29, 206, 125)",
+        "Hatay": "rgb(29, 206, 125)",
+        "Isparta": "rgb(29, 206, 125)",
+        "Mersin": "rgb(29, 206, 125)",
+        "İstanbul": "rgb(29, 206, 125)",
+        "İzmir": "rgb(29, 206, 125)",
+        "Kars": "rgb(29, 206, 125)",
+        "Kastamonu": "rgb(29, 206, 125)",
+        "Kayseri": "rgb(29, 206, 125)",
+        "Kırklareli": "rgb(29, 206, 125)",
+        "Kırşehir": "rgb(29, 206, 125)",
+        "Kocaeli": "rgb(29, 206, 125)",
+        "Konya": "rgb(29, 206, 125)",
+        "Kütahya": "rgb(29, 206, 125)",
+        "Malatya": "rgb(29, 206, 125)",
+        "Manisa": "rgb(29, 206, 125)",
+        "Kahramanmaraş": "rgb(29, 206, 125)",
+        "Mardin": "rgb(29, 206, 125)",
+        "Muğla": "rgb(29, 206, 125)",
+        "Muş": "rgb(29, 206, 125)",
+        "Nevşehir": "rgb(29, 206, 125)",
+        "Niğde": "rgb(29, 206, 125)",
+        "Ordu": "rgb(29, 206, 125)",
+        "Rize": "rgb(29, 206, 125)",
+        "Sakarya": "rgb(29, 206, 125)",
+        "Samsun": "rgb(29, 206, 125)",
+        "Siirt": "rgb(29, 206, 125)",
+        "Sinop": "rgb(247, 247, 57)",
+        "Sivas": "rgb(29, 206, 125)",
+        "Tekirdağ": "rgb(29, 206, 125)",
+        "Tokat": "rgb(29, 206, 125)",
+        "Trabzon": "rgb(29, 206, 125)",
+        "Tunceli": "rgb(29, 206, 125)",
+        "Şanlıurfa": "rgb(29, 206, 125)",
+        "Uşak": "rgb(29, 206, 125)",
+        "Van": "rgb(29, 206, 125)",
+        "Yozgat": "rgb(29, 206, 125)",
+        "Zonguldak": "rgb(29, 206, 125)",
+        "Aksaray": "rgb(29, 206, 125)",
+        "Bayburt": "rgb(29, 206, 125)",
+        "Karaman": "rgb(29, 206, 125)",
+        "Kırıkkale": "rgb(29, 206, 125)",
+        "Batman": "rgb(29, 206, 125)",
+        "Şırnak": "rgb(29, 206, 125)",
+        "Bartın": "rgb(29, 206, 125)",
+        "Ardahan": "rgb(29, 206, 125)",
+        "Iğdır": "rgb(29, 206, 125)",
+        "Yalova": "rgb(29, 206, 125)",
+        "Karabük": "rgb(29, 206, 125)",
+        "Kilis": "rgb(29, 206, 125)",
+        "Osmaniye": "rgb(29, 206, 125)",
+        "Düzce": "rgb(29, 206, 125)"
+      }
+    }
+  },
+  "kgm": {
+    "tablo": [
+      {
+        "sira": "1",
+        "sube": "SAKARYA (17. Şube)",
+        "kk_no": "54-02",
+        "yol_adi": "Hendek-Kocaali (Çamdağı Geçidi)",
+        "neden": "Kar ve Tipi",
+        "guncelleme": "9.12.2026 10:19:28"
+      },
+      {
+        "sira": "2",
+        "sube": "AFYON (31. Şube)",
+        "kk_no": "03-54",
+        "yol_adi": "Sandıklı-Şuhut",
+        "neden": "Kar ve Tipi",
+        "guncelleme": "9.12.2026 10:19:28"
+      },
+      {
+        "sira": "3",
+        "sube": "KARAMAN (33. Şube)",
+        "kk_no": "70-03",
+        "yol_adi": "Ayrancı-Erdemli",
+        "neden": "Kar ve Tipi",
+        "guncelleme": "9.12.2026 10:19:28"
+      },
+      {
+        "sira": "4",
+        "sube": "BEYŞEHİR (36. Şube)",
+        "kk_no": "42-52",
+        "yol_adi": "Tarascı-Durak",
+        "neden": "Kar ve Tipi",
+        "guncelleme": "9.12.2026 10:19:28"
+      },
+      {
+        "sira": "5",
+        "sube": "ERMENEK (37. Şube)",
+        "kk_no": "42-65",
+        "yol_adi": "Hadim-Alanya",
+        "neden": "Kar ve Tipi",
+        "guncelleme": "9.12.2026 10:19:28"
+      },
+      {
+        "sira": "6",
+        "sube": "ERMENEK (37. Şube)",
+        "kk_no": "70-50",
+        "yol_adi": "ERMENEK BUCAKKIŞLA YOLU",
+        "neden": "Kar ve Tipi",
+        "guncelleme": "9.12.2026 10:19:28"
+      },
+      {
+        "sira": "7",
+        "sube": "SİLİFKE (51. Şube)",
+        "kk_no": "33-78",
+        "yol_adi": "Karaman-Kırobası",
+        "neden": "Kar ve Tipi",
+        "guncelleme": "9.12.2026 10:19:28"
+      },
+      {
+        "sira": "8",
+        "sube": "MERSİN (52. Şube)",
+        "kk_no": "33-77",
+        "yol_adi": "Güzeloluk-Ayrancı",
+        "neden": "Kar ve Tipi",
+        "guncelleme": "9.12.2026 10:19:28"
+      },
+      {
+        "sira": "9",
+        "sube": "KOZAN (56. Şube)",
+        "kk_no": "01-21",
+        "yol_adi": "Mansurlu-Kayseri Bl.Sn.",
+        "neden": "Kar ve Tipi",
+        "guncelleme": "9.12.2026 10:19:28"
+      },
+      {
+        "sira": "10",
+        "sube": "PINARBAŞI (62. Şube)",
+        "kk_no": "44-87",
+        "yol_adi": "Gürün-Elbistan",
+        "neden": "Kar ve Tipi",
+        "guncelleme": "9.12.2026 10:19:28"
+      },
+      {
+        "sira": "11",
+        "sube": "PINARBAŞI (62. Şube)",
+        "kk_no": "58-43",
+        "yol_adi": "Gürün-Elbistan",
+        "neden": "Kar ve Tipi",
+        "guncelleme": "9.12.2026 10:19:28"
+      },
+      {
+        "sira": "12",
+        "sube": "DEVELİ (66. Şube)",
+        "kk_no": "38-60",
+        "yol_adi": "Develi-Yahyalı-Mansurlu",
+        "neden": "Kar ve Tipi",
+        "guncelleme": "9.12.2026 10:19:28"
+      },
+      {
+        "sira": "13",
+        "sube": "ADIYAMAN (87. Şube)",
+        "kk_no": "02-03",
+        "yol_adi": "Sincik-Malatya",
+        "neden": "Kar ve Tipi (Tır ve Çekici için Kapalı)",
+        "guncelleme": "9.12.2026 10:19:28"
+      },
+      {
+        "sira": "14",
+        "sube": "ADIYAMAN (87. Şube)",
+        "kk_no": "02-06",
+        "yol_adi": "Nemrut Dağı",
+        "neden": "Kar ve Tipi",
+        "guncelleme": "9.12.2026 10:19:28"
+      },
+      {
+        "sira": "15",
+        "sube": "DİYARBAKIR (92. Şube)",
+        "kk_no": "21-04",
+        "yol_adi": "Kulp-Muş Yolu",
+        "neden": "Kar ve Tipi",
+        "guncelleme": "9.12.2026 10:19:28"
+      },
+      {
+        "sira": "16",
+        "sube": "ŞIRNAK (98. Şube)",
+        "kk_no": "73-25",
+        "yol_adi": "ULUDERE UZUNGEÇİT ARASI",
+        "neden": "Kar ve Tipi",
+        "guncelleme": "9.12.2026 10:19:28"
+      },
+      {
+        "sira": "17",
+        "sube": "ARTVİN (102. Şube)",
+        "kk_no": "08-05",
+        "yol_adi": "Artvin-Ardanuç-Yalnızçam (Bülbülan Geçidi)",
+        "neden": "Kar ve Tipi",
+        "guncelleme": "9.12.2026 10:19:28"
+      },
+      {
+        "sira": "18",
+        "sube": "ARTVİN (102. Şube)",
+        "kk_no": "08-26",
+        "yol_adi": "Ardanuç-Olur",
+        "neden": "Kar ve Tipi",
+        "guncelleme": "9.12.2026 10:19:28"
+      },
+      {
+        "sira": "19",
+        "sube": "RİZE (103. Şube)",
+        "kk_no": "53-35",
+        "yol_adi": "Ovit Dağı Geçidi",
+        "neden": "Kar ve Tipi",
+        "guncelleme": "9.12.2026 10:19:28"
+      },
+      {
+        "sira": "20",
+        "sube": "GİRESUN (104. Şube)",
+        "kk_no": "28-03",
+        "yol_adi": "Yağlıdere-Alucra",
+        "neden": "Kar ve Tipi",
+        "guncelleme": "9.12.2026 10:19:28"
+      },
+      {
+        "sira": "21",
+        "sube": "GİRESUN (104. Şube)",
+        "kk_no": "28-08",
+        "yol_adi": "Köprübaşı-Çatak-Doğankent",
+        "neden": "Kar ve Tipi",
+        "guncelleme": "9.12.2026 10:19:28"
+      },
+      {
+        "sira": "22",
+        "sube": "TRABZON (105. Şube)",
+        "kk_no": "61-25",
+        "yol_adi": "Yomra-Üçpınar-Yağmurdere",
+        "neden": "Kar ve Tipi",
+        "guncelleme": "9.12.2026 10:19:28"
+      },
+      {
+        "sira": "23",
+        "sube": "TRABZON (105. Şube)",
+        "kk_no": "61-28",
+        "yol_adi": "Sürmene-Köprübaşı-Bayburt",
+        "neden": "Kar ve Tipi",
+        "guncelleme": "9.12.2026 10:19:28"
+      },
+      {
+        "sira": "24",
+        "sube": "TRABZON (105. Şube)",
+        "kk_no": "61-33",
+        "yol_adi": "Atayurt-Santa Harabeleri",
+        "neden": "Kar ve Tipi",
+        "guncelleme": "9.12.2026 10:19:28"
+      },
+      {
+        "sira": "25",
+        "sube": "TRABZON (105. Şube)",
+        "kk_no": "61-53",
+        "yol_adi": "Maçka-Çakırgöl",
+        "neden": "Kar ve Tipi",
+        "guncelleme": "9.12.2026 10:19:28"
+      },
+      {
+        "sira": "26",
+        "sube": "TRABZON (105. Şube)",
+        "kk_no": "61-65",
+        "yol_adi": "Şalpazarı-Sisdağı",
+        "neden": "Kar ve Tipi",
+        "guncelleme": "9.12.2026 10:19:28"
+      },
+      {
+        "sira": "27",
+        "sube": "TRABZON (105. Şube)",
+        "kk_no": "61-74",
+        "yol_adi": "Sisdağı-Erikbeli",
+        "neden": "Kar ve Tipi",
+        "guncelleme": "9.12.2026 10:19:28"
+      },
+      {
+        "sira": "28",
+        "sube": "TRABZON (105. Şube)",
+        "kk_no": "61-80",
+        "yol_adi": "Düzköy-Haçka Yaylası-Maçka Yolu",
+        "neden": "Kar ve Tipi",
+        "guncelleme": "9.12.2026 10:19:28"
+      },
+      {
+        "sira": "29",
+        "sube": "BAYBURT (106. Şube)",
+        "kk_no": "29-26",
+        "yol_adi": "Trabzon-Gümüşhane İl Sınırı-Salmankaş Geçidi",
+        "neden": "Kar ve Tipi",
+        "guncelleme": "9.12.2026 10:19:28"
+      },
+      {
+        "sira": "30",
+        "sube": "BAYBURT (106. Şube)",
+        "kk_no": "69-75",
+        "yol_adi": "Salmankaş Geçidi-Arpalı-Bayburt",
+        "neden": "Kar ve Tipi",
+        "guncelleme": "9.12.2026 10:19:28"
+      },
+      {
+        "sira": "31",
+        "sube": "BAYBURT (106. Şube)",
+        "kk_no": "915-01",
+        "yol_adi": "OF-ÇAYKARA-BAYBURT (SOĞANLI GEÇİDİ)",
+        "neden": "Kar ve Tipi",
+        "guncelleme": "9.12.2026 10:19:28"
+      },
+      {
+        "sira": "32",
+        "sube": "BAYBURT (106. Şube)",
+        "kk_no": "915-02",
+        "yol_adi": "OF-ÇAYKARA-BAYBURT (SOĞANLI GEÇİDİ)",
+        "neden": "Kar ve Tipi",
+        "guncelleme": "9.12.2026 10:19:28"
+      },
+      {
+        "sira": "33",
+        "sube": "VAN (111. Şube)",
+        "kk_no": "65-51",
+        "yol_adi": "Van-Bahçesaray",
+        "neden": "Kar ve Tipi",
+        "guncelleme": "9.12.2026 10:19:28"
+      },
+      {
+        "sira": "34",
+        "sube": "MUŞ (113. Şube)",
+        "kk_no": "49-30",
+        "yol_adi": "Hasköy - Mutki",
+        "neden": "Kar ve Tipi",
+        "guncelleme": "9.12.2026 10:19:28"
+      },
+      {
+        "sira": "35",
+        "sube": "BİTLİS (118. Şube)",
+        "kk_no": "13-77",
+        "yol_adi": "Mutki- Hasköy",
+        "neden": "Kar ve Tipi",
+        "guncelleme": "9.12.2026 10:19:28"
+      },
+      {
+        "sira": "36",
+        "sube": "ERZURUM (122. Şube)",
+        "kk_no": "25-26",
+        "yol_adi": "Erzurum-Tekman",
+        "neden": "Kar ve Tipi",
+        "guncelleme": "9.12.2026 10:19:28"
+      },
+      {
+        "sira": "37",
+        "sube": "AĞRI (123. Şube)",
+        "kk_no": "965-07",
+        "yol_adi": "Kağızman-Cumaçay-Ağrı Yolu",
+        "neden": "Kar ve Tipi",
+        "guncelleme": "9.12.2026 10:19:28"
+      },
+      {
+        "sira": "38",
+        "sube": "OLTU (124. Şube)",
+        "kk_no": "25-10",
+        "yol_adi": "Gaziler-Karaurgan",
+        "neden": "Kar ve Tipi",
+        "guncelleme": "9.12.2026 10:19:28"
+      },
+      {
+        "sira": "39",
+        "sube": "OLTU (124. Şube)",
+        "kk_no": "36-54",
+        "yol_adi": "Gaziler-Karaurgan",
+        "neden": "Kar ve Tipi",
+        "guncelleme": "9.12.2026 10:19:28"
+      },
+      {
+        "sira": "40",
+        "sube": "İNEBOLU (152. Şube)",
+        "kk_no": "37-05",
+        "yol_adi": "Evrenye-Radar-Devrekani Yolu",
+        "neden": "Kar ve Tipi",
+        "guncelleme": "9.12.2026 10:19:28"
+      },
+      {
+        "sira": "41",
+        "sube": "ERZİNCAN (164. Şube)",
+        "kk_no": "24-01",
+        "yol_adi": "Erzincan-Başköy",
+        "neden": "Kar ve Tipi",
+        "guncelleme": "9.12.2026 10:19:28"
+      },
+      {
+        "sira": "42",
+        "sube": "ERZİNCAN (164. Şube)",
+        "kk_no": "29-29",
+        "yol_adi": "Erzincan Ayr.-Başköy-Çayırlı",
+        "neden": "Kar ve Tipi",
+        "guncelleme": "9.12.2026 10:19:28"
+      },
+      {
+        "sira": "43",
+        "sube": "KARS (181. Şube)",
+        "kk_no": "36-57",
+        "yol_adi": "Göle-Selim",
+        "neden": "Kar ve Tipi",
+        "guncelleme": "9.12.2026 10:19:28"
+      },
+      {
+        "sira": "44",
+        "sube": "KAĞIZMAN (182. Şube)",
+        "kk_no": "965-05",
+        "yol_adi": "KAĞIZMAN - AĞRI (KARACAÖREN GEÇİDİ)",
+        "neden": "Kar ve Tipi",
+        "guncelleme": "9.12.2026 10:19:28"
+      },
+      {
+        "sira": "45",
+        "sube": "KAĞIZMAN (182. Şube)",
+        "kk_no": "965-06",
+        "yol_adi": "KAĞIZMAN - AĞRI (KARACAÖREN GEÇİDİ)",
+        "neden": "Kar ve Tipi",
+        "guncelleme": "9.12.2026 10:19:28"
+      },
+      {
+        "sira": "46",
+        "sube": "ARDAHAN (183. Şube)",
+        "kk_no": "010-27",
+        "yol_adi": "ARDAHAN - ŞAVŞAT (Sahara geçidi)",
+        "neden": "Kar ve Tipi (Tır ve Çekici için Kapalı)",
+        "guncelleme": "9.12.2026 10:19:28"
+      },
+      {
+        "sira": "47",
+        "sube": "ARDAHAN (183. Şube)",
+        "kk_no": "010-28",
+        "yol_adi": "ARDAHAN - ŞAVŞAT (Sahara geçidi)",
+        "neden": "Kar ve Tipi (Tır ve Çekici için Kapalı)",
+        "guncelleme": "9.12.2026 10:19:28"
+      },
+      {
+        "sira": "48",
+        "sube": "ARDAHAN (183. Şube)",
+        "kk_no": "75-25",
+        "yol_adi": "Göle-Selim",
+        "neden": "Kar ve Tipi",
+        "guncelleme": "9.12.2026 10:19:28"
+      },
+      {
+        "sira": "49",
+        "sube": "ARDAHAN (183. Şube)",
+        "kk_no": "75-51",
+        "yol_adi": "Ardanuç - Yalnızçam (Bülbülan Geçidi)",
+        "neden": "Kar ve Tipi",
+        "guncelleme": "9.12.2026 10:19:28"
+      }
+    ],
+    "bulten": [
+      {
+        "no": "1",
+        "metin": "İzmir-Aydın Otoyolu O-31/02 13-14.km.leri arasında Torbalı Köprüsü Aydın İstikameti köprü derzlerinin yenileme çalışmaları olacağından dolayı sağ ve emniyet şeridi trafiğe kapatılacak olup trafik akışı sol ve orta şeritten sağlanmaktadır."
+      },
+      {
+        "no": "2",
+        "metin": "Ankara-Niğde Otoyolu, Pozantı Kavşağı İncek İstikameti üst yapı çalışması nedeniyle Sağ Şerit Kapatılarak Trafik Kontrollü Olarak Diğer Şeritten Verilmektedir."
+      },
+      {
+        "no": "3",
+        "metin": "Adana-Şanlıurfa Otoyolunun 6-10.km.leri arasında (Güney taşıma Şanlıurfa yönü) yapılacak üst yapı onarım çalışmaları nedeniyle 2 şerit trafiğe kapatılacak olup, ulaşım sol şeritten aynı istikamette kontrollü olarak sağlanmaktadır."
+      },
+      {
+        "no": "4",
+        "metin": "Sakarya-Bilecik yolunun 18-21.km.leri arasında üst yapı yenileme çalışmaları nedeniyle Bilecik-Sakarya istikameti trafiğe kapatılarak ulaşım Sakarya-Bilecik istikametinden iki yönlü olarak sağlanmaktadır."
+      },
+      {
+        "no": "5",
+        "metin": "Tosya-İskilip yolunun 18-22.km.leri arasında 24.11.2026 tarihi itibariyle ÇOMU Köprüsü yapım çalışmaları nedeniyle ulaşım trafiğe kapatılmış olup, ulaşım köy grup yollarından sağlanmaktadır."
+      },
+      {
+        "no": "6",
+        "metin": "İyidere-Rize-Pazar yolunun 0-62.km.leri arasında 02.12.2026-18.12.2026 tarihlerinde muhtelif kesimlerinde yapılacak olan trafik baş üstü levhası montaj çalışması nedeniyle bölünmüş yolun her iki yönünde ulaşım tek şeritten kontrollü olarak sağlanmaktadır."
+      },
+      {
+        "no": "7",
+        "metin": "Seydişehir-Akseki-Alanya yolunun 24-26 km.leri arasında patlatmalı kazı çalışması nedeniyle 09.12.2026 Çarşamba günü 10:00-17:00 saatleri arasında aralıklarla yol trafiğe kapatılacaktır. Cevizli-Derebucak-İbradı güzergahı alternatif hat olarak belirlenmiştir."
+      },
+      {
+        "no": "8",
+        "metin": "Bursa-Bilecik yolunun 17-34.km.leri arasında 24.11.2026 tarihi itibariyle aydınlatma hattı bakım çalışmaları nedeniyle trafik akışı kontrollü olarak sağlanmaktadır."
+      },
+      {
+        "no": "9",
+        "metin": "İnebolu - Abana - Çatalzeytin Yolunun 43-44.km.leri arasındaki yol yapım çalışmaları nedeniyle ulaşım kontrollü olarak sağlanmaktadır."
+      },
+      {
+        "no": "10",
+        "metin": "Kayseri Kuzey Çevre yolunun 33-37.km.leri arasında yol yapım çalışması olduğundan şerit daraltılması yapılmaktadır. Ulaşım kontrollü olarak sağlanmaktadır."
+      }
+    ]
+  },
+  "akaryakit": [
+    {
+      "sehir": "ISTANBUL (AVRUPA)",
+      "fiyat_metin": "85.90",
+      "hucre_metin": "85.90 TL/LT"
+    },
+    {
+      "sehir": "ISTANBUL (ANADOLU)",
+      "fiyat_metin": "85.70",
+      "hucre_metin": "85.70 TL/LT"
+    },
+    {
+      "sehir": "ANKARA",
+      "fiyat_metin": "87.00",
+      "hucre_metin": "87.00 TL/LT"
+    },
+    {
+      "sehir": "IZMIR",
+      "fiyat_metin": "87.20",
+      "hucre_metin": "87.20 TL/LT"
+    },
+    {
+      "sehir": "ADANA",
+      "fiyat_metin": "87.80",
+      "hucre_metin": "87.80 TL/LT"
+    },
+    {
+      "sehir": "ADIYAMAN",
+      "fiyat_metin": "88.20",
+      "hucre_metin": "88.20 TL/LT"
+    },
+    {
+      "sehir": "AFYON",
+      "fiyat_metin": "88.20",
+      "hucre_metin": "88.20 TL/LT"
+    },
+    {
+      "sehir": "AGRI",
+      "fiyat_metin": "88.60",
+      "hucre_metin": "88.60 TL/LT"
+    },
+    {
+      "sehir": "AKSARAY",
+      "fiyat_metin": "87.90",
+      "hucre_metin": "87.90 TL/LT"
+    },
+    {
+      "sehir": "AMASYA",
+      "fiyat_metin": "87.50",
+      "hucre_metin": "87.50 TL/LT"
+    },
+    {
+      "sehir": "ANTALYA",
+      "fiyat_metin": "88.30",
+      "hucre_metin": "88.30 TL/LT"
+    },
+    {
+      "sehir": "ARDAHAN",
+      "fiyat_metin": "88.10",
+      "hucre_metin": "88.10 TL/LT"
+    },
+    {
+      "sehir": "ARTVIN",
+      "fiyat_metin": "87.90",
+      "hucre_metin": "87.90 TL/LT"
+    },
+    {
+      "sehir": "AYDIN",
+      "fiyat_metin": "87.50",
+      "hucre_metin": "87.50 TL/LT"
+    },
+    {
+      "sehir": "BALIKESIR",
+      "fiyat_metin": "87.60",
+      "hucre_metin": "87.60 TL/LT"
+    },
+    {
+      "sehir": "BARTIN",
+      "fiyat_metin": "87.10",
+      "hucre_metin": "87.10 TL/LT"
+    },
+    {
+      "sehir": "BATMAN",
+      "fiyat_metin": "88.50",
+      "hucre_metin": "88.50 TL/LT"
+    },
+    {
+      "sehir": "BAYBURT",
+      "fiyat_metin": "87.90",
+      "hucre_metin": "87.90 TL/LT"
+    },
+    {
+      "sehir": "BILECIK",
+      "fiyat_metin": "86.70",
+      "hucre_metin": "86.70 TL/LT"
+    },
+    {
+      "sehir": "BINGOL",
+      "fiyat_metin": "88.60",
+      "hucre_metin": "88.60 TL/LT"
+    },
+    {
+      "sehir": "BITLIS",
+      "fiyat_metin": "88.70",
+      "hucre_metin": "88.70 TL/LT"
+    },
+    {
+      "sehir": "BOLU",
+      "fiyat_metin": "86.80",
+      "hucre_metin": "86.80 TL/LT"
+    },
+    {
+      "sehir": "BURDUR",
+      "fiyat_metin": "88.10",
+      "hucre_metin": "88.10 TL/LT"
+    },
+    {
+      "sehir": "BURSA",
+      "fiyat_metin": "86.80",
+      "hucre_metin": "86.80 TL/LT"
+    },
+    {
+      "sehir": "CANAKKALE",
+      "fiyat_metin": "87.60",
+      "hucre_metin": "87.60 TL/LT"
+    },
+    {
+      "sehir": "CANKIRI",
+      "fiyat_metin": "87.40",
+      "hucre_metin": "87.40 TL/LT"
+    },
+    {
+      "sehir": "CORUM",
+      "fiyat_metin": "87.60",
+      "hucre_metin": "87.60 TL/LT"
+    },
+    {
+      "sehir": "DENIZLI",
+      "fiyat_metin": "87.80",
+      "hucre_metin": "87.80 TL/LT"
+    },
+    {
+      "sehir": "DIYARBAKIR",
+      "fiyat_metin": "88.50",
+      "hucre_metin": "88.50 TL/LT"
+    },
+    {
+      "sehir": "DUZCE",
+      "fiyat_metin": "86.70",
+      "hucre_metin": "86.70 TL/LT"
+    },
+    {
+      "sehir": "EDIRNE",
+      "fiyat_metin": "87.10",
+      "hucre_metin": "87.10 TL/LT"
+    },
+    {
+      "sehir": "ELAZIG",
+      "fiyat_metin": "88.60",
+      "hucre_metin": "88.60 TL/LT"
+    },
+    {
+      "sehir": "ERZINCAN",
+      "fiyat_metin": "88.00",
+      "hucre_metin": "88.00 TL/LT"
+    },
+    {
+      "sehir": "ERZURUM",
+      "fiyat_metin": "88.00",
+      "hucre_metin": "88.00 TL/LT"
+    },
+    {
+      "sehir": "ESKISEHIR",
+      "fiyat_metin": "87.00",
+      "hucre_metin": "87.00 TL/LT"
+    },
+    {
+      "sehir": "GAZIANTEP",
+      "fiyat_metin": "87.90",
+      "hucre_metin": "87.90 TL/LT"
+    },
+    {
+      "sehir": "GIRESUN",
+      "fiyat_metin": "87.80",
+      "hucre_metin": "87.80 TL/LT"
+    },
+    {
+      "sehir": "GUMUSHANE",
+      "fiyat_metin": "87.70",
+      "hucre_metin": "87.70 TL/LT"
+    },
+    {
+      "sehir": "HAKKARI",
+      "fiyat_metin": "88.70",
+      "hucre_metin": "88.70 TL/LT"
+    },
+    {
+      "sehir": "HATAY",
+      "fiyat_metin": "87.70",
+      "hucre_metin": "87.70 TL/LT"
+    },
+    {
+      "sehir": "IGDIR",
+      "fiyat_metin": "88.60",
+      "hucre_metin": "88.60 TL/LT"
+    },
+    {
+      "sehir": "ISPARTA",
+      "fiyat_metin": "88.20",
+      "hucre_metin": "88.20 TL/LT"
+    },
+    {
+      "sehir": "KAHRAMANMARAS",
+      "fiyat_metin": "88.00",
+      "hucre_metin": "88.00 TL/LT"
+    },
+    {
+      "sehir": "KARABUK",
+      "fiyat_metin": "87.10",
+      "hucre_metin": "87.10 TL/LT"
+    },
+    {
+      "sehir": "KARAMAN",
+      "fiyat_metin": "87.90",
+      "hucre_metin": "87.90 TL/LT"
+    },
+    {
+      "sehir": "KARS",
+      "fiyat_metin": "88.10",
+      "hucre_metin": "88.10 TL/LT"
+    },
+    {
+      "sehir": "KASTAMONU",
+      "fiyat_metin": "87.70",
+      "hucre_metin": "87.70 TL/LT"
+    },
+    {
+      "sehir": "KAYSERI",
+      "fiyat_metin": "88.00",
+      "hucre_metin": "88.00 TL/LT"
+    },
+    {
+      "sehir": "KILIS",
+      "fiyat_metin": "87.70",
+      "hucre_metin": "87.70 TL/LT"
+    },
+    {
+      "sehir": "KIRIKKALE",
+      "fiyat_metin": "87.30",
+      "hucre_metin": "87.30 TL/LT"
+    },
+    {
+      "sehir": "KIRKLARELI",
+      "fiyat_metin": "87.10",
+      "hucre_metin": "87.10 TL/LT"
+    },
+    {
+      "sehir": "KIRSEHIR",
+      "fiyat_metin": "87.30",
+      "hucre_metin": "87.30 TL/LT"
+    },
+    {
+      "sehir": "KOCAELI",
+      "fiyat_metin": "86.20",
+      "hucre_metin": "86.20 TL/LT"
+    },
+    {
+      "sehir": "KONYA",
+      "fiyat_metin": "88.10",
+      "hucre_metin": "88.10 TL/LT"
+    },
+    {
+      "sehir": "KUTAHYA",
+      "fiyat_metin": "87.70",
+      "hucre_metin": "87.70 TL/LT"
+    },
+    {
+      "sehir": "MALATYA",
+      "fiyat_metin": "88.10",
+      "hucre_metin": "88.10 TL/LT"
+    },
+    {
+      "sehir": "MANISA",
+      "fiyat_metin": "87.30",
+      "hucre_metin": "87.30 TL/LT"
+    },
+    {
+      "sehir": "MARDIN",
+      "fiyat_metin": "88.50",
+      "hucre_metin": "88.50 TL/LT"
+    },
+    {
+      "sehir": "MERSIN",
+      "fiyat_metin": "87.80",
+      "hucre_metin": "87.80 TL/LT"
+    },
+    {
+      "sehir": "MUGLA",
+      "fiyat_metin": "87.80",
+      "hucre_metin": "87.80 TL/LT"
+    },
+    {
+      "sehir": "MUS",
+      "fiyat_metin": "88.60",
+      "hucre_metin": "88.60 TL/LT"
+    },
+    {
+      "sehir": "NEVSEHIR",
+      "fiyat_metin": "87.90",
+      "hucre_metin": "87.90 TL/LT"
+    },
+    {
+      "sehir": "NIGDE",
+      "fiyat_metin": "87.80",
+      "hucre_metin": "87.80 TL/LT"
+    },
+    {
+      "sehir": "ORDU",
+      "fiyat_metin": "87.50",
+      "hucre_metin": "87.50 TL/LT"
+    },
+    {
+      "sehir": "OSMANIYE",
+      "fiyat_metin": "87.70",
+      "hucre_metin": "87.70 TL/LT"
+    },
+    {
+      "sehir": "RIZE",
+      "fiyat_metin": "87.70",
+      "hucre_metin": "87.70 TL/LT"
+    },
+    {
+      "sehir": "SAKARYA",
+      "fiyat_metin": "86.50",
+      "hucre_metin": "86.50 TL/LT"
+    },
+    {
+      "sehir": "SAMSUN",
+      "fiyat_metin": "87.50",
+      "hucre_metin": "87.50 TL/LT"
+    },
+    {
+      "sehir": "SANLIURFA",
+      "fiyat_metin": "88.10",
+      "hucre_metin": "88.10 TL/LT"
+    },
+    {
+      "sehir": "SIIRT",
+      "fiyat_metin": "88.50",
+      "hucre_metin": "88.50 TL/LT"
+    },
+    {
+      "sehir": "SINOP",
+      "fiyat_metin": "87.60",
+      "hucre_metin": "87.60 TL/LT"
+    },
+    {
+      "sehir": "SIRNAK",
+      "fiyat_metin": "88.60",
+      "hucre_metin": "88.60 TL/LT"
+    },
+    {
+      "sehir": "SIVAS",
+      "fiyat_metin": "88.00",
+      "hucre_metin": "88.00 TL/LT"
+    },
+    {
+      "sehir": "TEKIRDAG",
+      "fiyat_metin": "86.70",
+      "hucre_metin": "86.70 TL/LT"
+    },
+    {
+      "sehir": "TOKAT",
+      "fiyat_metin": "87.60",
+      "hucre_metin": "87.60 TL/LT"
+    },
+    {
+      "sehir": "TRABZON",
+      "fiyat_metin": "87.70",
+      "hucre_metin": "87.70 TL/LT"
+    },
+    {
+      "sehir": "TUNCELI",
+      "fiyat_metin": "88.60",
+      "hucre_metin": "88.60 TL/LT"
+    },
+    {
+      "sehir": "USAK",
+      "fiyat_metin": "87.80",
+      "hucre_metin": "87.80 TL/LT"
+    },
+    {
+      "sehir": "VAN",
+      "fiyat_metin": "88.60",
+      "hucre_metin": "88.60 TL/LT"
+    },
+    {
+      "sehir": "YALOVA",
+      "fiyat_metin": "86.50",
+      "hucre_metin": "86.50 TL/LT"
+    },
+    {
+      "sehir": "YOZGAT",
+      "fiyat_metin": "87.60",
+      "hucre_metin": "87.60 TL/LT"
+    },
+    {
+      "sehir": "ZONGULDAK",
+      "fiyat_metin": "87.00",
+      "hucre_metin": "87.00 TL/LT"
+    }
+  ]
+}

@@ -1,0 +1,308 @@
+{
+  "mesaj_id": "MSG-G3-20261209-A2-002",
+  "uretim_zamani": "2026-12-09T07:52:40Z",
+  "kaynak_ajan": "Ajan_2_RiskAnaliz",
+  "hedef_ajan": "Ajan_3_Denetim",
+  "referans_mesaj_id": "MSG-G3-20261209-A1-001",
+  "durum": "onay",
+  "kaynaklar": [
+    {
+      "kaynak": "MGM",
+      "kaynak_url": "https://www.mgm.gov.tr/Meteouyari/turkiye.aspx?Gun=1",
+      "erisim_tarihi": "2026-12-09"
+    },
+    {
+      "kaynak": "MGM",
+      "kaynak_url": "https://www.mgm.gov.tr/Meteouyari/turkiye.aspx?Gun=2",
+      "erisim_tarihi": "2026-12-09"
+    },
+    {
+      "kaynak": "KGM",
+      "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+      "erisim_tarihi": "2026-12-09"
+    },
+    {
+      "kaynak": "AKARYAKIT",
+      "kaynak_url": "https://www.petrolofisi.com.tr/akaryakit-fiyatlari",
+      "erisim_tarihi": "2026-12-09"
+    }
+  ],
+  "ozet": {
+    "toplam_sevkiyat": 140,
+    "aktif_sevkiyat": 134,
+    "iptal_sevkiyat": 6,
+    "yuksek_ve_kritik_risk_sayisi": 3,
+    "ortalama_risk_puani": 15.34,
+    "ortalama_motorin_tl": 87.33,
+    "genel_yakit_carpani": 1.0274,
+    "en_riskli_rotalar": [
+      {
+        "rota": "Izmir -> Trabzon",
+        "aktif_sevkiyat": 1,
+        "ortalama_risk_puani": 55.0,
+        "yuksek_riskli_adet": 0
+      },
+      {
+        "rota": "Bursa -> Trabzon",
+        "aktif_sevkiyat": 2,
+        "ortalama_risk_puani": 50.0,
+        "yuksek_riskli_adet": 1
+      },
+      {
+        "rota": "Trabzon -> Adana",
+        "aktif_sevkiyat": 3,
+        "ortalama_risk_puani": 45.0,
+        "yuksek_riskli_adet": 1
+      },
+      {
+        "rota": "Gaziantep -> Trabzon",
+        "aktif_sevkiyat": 1,
+        "ortalama_risk_puani": 40.0,
+        "yuksek_riskli_adet": 0
+      },
+      {
+        "rota": "Izmir -> Istanbul",
+        "aktif_sevkiyat": 2,
+        "ortalama_risk_puani": 32.5,
+        "yuksek_riskli_adet": 0
+      }
+    ],
+    "ajan1_mesaj_id": "MSG-G3-20261209-A1-001",
+    "ajan1_uretim_zamani": "2026-12-09T07:50:01Z",
+    "uretim_zamani": "2026-12-09T07:52:40Z"
+  },
+  "yuksek_riskli_sevkiyatlar": [
+    {
+      "sevkiyat_id": "SVK-G3-0034",
+      "tarih": "2026-11-21",
+      "rota": "Trabzon -> Izmir",
+      "tasima_modu": "kara",
+      "durum": "gecikmeli",
+      "baz_ucret_tl": "5946.50",
+      "yakit_etkili_ucret_tl": "6135.60",
+      "risk_puani": 75,
+      "risk_seviyesi": "yuksek",
+      "ek_gecikme_saat": 16.0,
+      "tahmini_teslim_suresi_saat": "45.2",
+      "risk_nedenleri": [
+        "operasyonel_gecikme",
+        "yuksek_akaryakit_maliyeti",
+        "kgm_kapali_Artvin-Ardanuç-Yalnızçam (Bülbülan Geçidi) (08-05)",
+        "kgm_tek_serit_İzmir-Aydın Otoyolu O-31/02 13-14.km.leri"
+      ],
+      "dayanak_kaynaklar": [
+        {
+          "kaynak": "AKARYAKIT",
+          "detay": "Trabzon motorin 87.7 TL/LT",
+          "kaynak_url": "https://www.petrolofisi.com.tr/akaryakit-fiyatlari",
+          "erisim_tarihi": "2026-12-09"
+        },
+        {
+          "kaynak": "KGM",
+          "detay": "Artvin-Ardanuç-Yalnızçam (Bülbülan Geçidi) (08-05) (kapali)",
+          "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+          "erisim_tarihi": "2026-12-09"
+        },
+        {
+          "kaynak": "KGM",
+          "detay": "Ovit Dağı Geçidi (53-35) (kapali) [ayni sehir, puana eklenmedi]",
+          "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+          "erisim_tarihi": "2026-12-09"
+        },
+        {
+          "kaynak": "KGM",
+          "detay": "Trabzon-Gümüşhane İl Sınırı-Salmankaş Geçidi (29-26) (kapali) [ayni sehir, puana eklenmedi]",
+          "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+          "erisim_tarihi": "2026-12-09"
+        },
+        {
+          "kaynak": "KGM",
+          "detay": "OF-ÇAYKARA-BAYBURT (SOĞANLI GEÇİDİ) (915-01) (kapali) [ayni sehir, puana eklenmedi]",
+          "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+          "erisim_tarihi": "2026-12-09"
+        },
+        {
+          "kaynak": "KGM",
+          "detay": "OF-ÇAYKARA-BAYBURT (SOĞANLI GEÇİDİ) (915-02) (kapali) [ayni sehir, puana eklenmedi]",
+          "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+          "erisim_tarihi": "2026-12-09"
+        },
+        {
+          "kaynak": "KGM",
+          "detay": "ARDAHAN - ŞAVŞAT (Sahara geçidi) (010-27) (kapali) [ayni sehir, puana eklenmedi]",
+          "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+          "erisim_tarihi": "2026-12-09"
+        },
+        {
+          "kaynak": "KGM",
+          "detay": "ARDAHAN - ŞAVŞAT (Sahara geçidi) (010-28) (kapali) [ayni sehir, puana eklenmedi]",
+          "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+          "erisim_tarihi": "2026-12-09"
+        },
+        {
+          "kaynak": "KGM",
+          "detay": "İzmir-Aydın Otoyolu O-31/02 13-14.km.leri (tek_serit)",
+          "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+          "erisim_tarihi": "2026-12-09"
+        }
+      ],
+      "ajan1_mesaj_id": "MSG-G3-20261209-A1-001",
+      "uretim_zamani": "2026-12-09T07:52:40Z"
+    },
+    {
+      "sevkiyat_id": "SVK-G3-0093",
+      "tarih": "2026-11-24",
+      "rota": "Trabzon -> Adana",
+      "tasima_modu": "kara",
+      "durum": "gecikmeli",
+      "baz_ucret_tl": "5253.50",
+      "yakit_etkili_ucret_tl": "5420.56",
+      "risk_puani": 75,
+      "risk_seviyesi": "yuksek",
+      "ek_gecikme_saat": 16.0,
+      "tahmini_teslim_suresi_saat": "57.1",
+      "risk_nedenleri": [
+        "operasyonel_gecikme",
+        "yuksek_akaryakit_maliyeti",
+        "kgm_kapali_Artvin-Ardanuç-Yalnızçam (Bülbülan Geçidi) (08-05)",
+        "kgm_tek_serit_Adana-Şanlıurfa Otoyolunun 6-10.km.leri"
+      ],
+      "dayanak_kaynaklar": [
+        {
+          "kaynak": "AKARYAKIT",
+          "detay": "Trabzon motorin 87.7 TL/LT",
+          "kaynak_url": "https://www.petrolofisi.com.tr/akaryakit-fiyatlari",
+          "erisim_tarihi": "2026-12-09"
+        },
+        {
+          "kaynak": "KGM",
+          "detay": "Artvin-Ardanuç-Yalnızçam (Bülbülan Geçidi) (08-05) (kapali)",
+          "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+          "erisim_tarihi": "2026-12-09"
+        },
+        {
+          "kaynak": "KGM",
+          "detay": "Ovit Dağı Geçidi (53-35) (kapali) [ayni sehir, puana eklenmedi]",
+          "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+          "erisim_tarihi": "2026-12-09"
+        },
+        {
+          "kaynak": "KGM",
+          "detay": "Trabzon-Gümüşhane İl Sınırı-Salmankaş Geçidi (29-26) (kapali) [ayni sehir, puana eklenmedi]",
+          "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+          "erisim_tarihi": "2026-12-09"
+        },
+        {
+          "kaynak": "KGM",
+          "detay": "OF-ÇAYKARA-BAYBURT (SOĞANLI GEÇİDİ) (915-01) (kapali) [ayni sehir, puana eklenmedi]",
+          "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+          "erisim_tarihi": "2026-12-09"
+        },
+        {
+          "kaynak": "KGM",
+          "detay": "OF-ÇAYKARA-BAYBURT (SOĞANLI GEÇİDİ) (915-02) (kapali) [ayni sehir, puana eklenmedi]",
+          "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+          "erisim_tarihi": "2026-12-09"
+        },
+        {
+          "kaynak": "KGM",
+          "detay": "ARDAHAN - ŞAVŞAT (Sahara geçidi) (010-27) (kapali) [ayni sehir, puana eklenmedi]",
+          "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+          "erisim_tarihi": "2026-12-09"
+        },
+        {
+          "kaynak": "KGM",
+          "detay": "ARDAHAN - ŞAVŞAT (Sahara geçidi) (010-28) (kapali) [ayni sehir, puana eklenmedi]",
+          "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+          "erisim_tarihi": "2026-12-09"
+        },
+        {
+          "kaynak": "KGM",
+          "detay": "Adana-Şanlıurfa Otoyolunun 6-10.km.leri (tek_serit)",
+          "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+          "erisim_tarihi": "2026-12-09"
+        }
+      ],
+      "ajan1_mesaj_id": "MSG-G3-20261209-A1-001",
+      "uretim_zamani": "2026-12-09T07:52:40Z"
+    },
+    {
+      "sevkiyat_id": "SVK-G3-0059",
+      "tarih": "2026-11-22",
+      "rota": "Bursa -> Trabzon",
+      "tasima_modu": "kara",
+      "durum": "gecikmeli",
+      "baz_ucret_tl": "6251.50",
+      "yakit_etkili_ucret_tl": "6384.03",
+      "risk_puani": 60,
+      "risk_seviyesi": "yuksek",
+      "ek_gecikme_saat": 12.0,
+      "tahmini_teslim_suresi_saat": "43.9",
+      "risk_nedenleri": [
+        "operasyonel_gecikme",
+        "yuksek_akaryakit_maliyeti",
+        "kgm_kapali_Artvin-Ardanuç-Yalnızçam (Bülbülan Geçidi) (08-05)"
+      ],
+      "dayanak_kaynaklar": [
+        {
+          "kaynak": "AKARYAKIT",
+          "detay": "Bursa motorin 86.8 TL/LT",
+          "kaynak_url": "https://www.petrolofisi.com.tr/akaryakit-fiyatlari",
+          "erisim_tarihi": "2026-12-09"
+        },
+        {
+          "kaynak": "KGM",
+          "detay": "Artvin-Ardanuç-Yalnızçam (Bülbülan Geçidi) (08-05) (kapali)",
+          "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+          "erisim_tarihi": "2026-12-09"
+        },
+        {
+          "kaynak": "KGM",
+          "detay": "Ovit Dağı Geçidi (53-35) (kapali) [ayni sehir, puana eklenmedi]",
+          "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+          "erisim_tarihi": "2026-12-09"
+        },
+        {
+          "kaynak": "KGM",
+          "detay": "Trabzon-Gümüşhane İl Sınırı-Salmankaş Geçidi (29-26) (kapali) [ayni sehir, puana eklenmedi]",
+          "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+          "erisim_tarihi": "2026-12-09"
+        },
+        {
+          "kaynak": "KGM",
+          "detay": "OF-ÇAYKARA-BAYBURT (SOĞANLI GEÇİDİ) (915-01) (kapali) [ayni sehir, puana eklenmedi]",
+          "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+          "erisim_tarihi": "2026-12-09"
+        },
+        {
+          "kaynak": "KGM",
+          "detay": "OF-ÇAYKARA-BAYBURT (SOĞANLI GEÇİDİ) (915-02) (kapali) [ayni sehir, puana eklenmedi]",
+          "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+          "erisim_tarihi": "2026-12-09"
+        },
+        {
+          "kaynak": "KGM",
+          "detay": "ARDAHAN - ŞAVŞAT (Sahara geçidi) (010-27) (kapali) [ayni sehir, puana eklenmedi]",
+          "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+          "erisim_tarihi": "2026-12-09"
+        },
+        {
+          "kaynak": "KGM",
+          "detay": "ARDAHAN - ŞAVŞAT (Sahara geçidi) (010-28) (kapali) [ayni sehir, puana eklenmedi]",
+          "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+          "erisim_tarihi": "2026-12-09"
+        }
+      ],
+      "ajan1_mesaj_id": "MSG-G3-20261209-A1-001",
+      "uretim_zamani": "2026-12-09T07:52:40Z"
+    }
+  ],
+  "geri_gonderme": {
+    "red_mesaj_id": "MSG-G3-20261209-RED-001",
+    "kaynak_ajan": "Ajan_3_Denetim",
+    "gerekce": "Ortalama risk puanı (15.34) denetim üst sınırını (5.0) aşıyor; Ajan 2 risk ağırlıklarının yeniden doğrulanması gerekiyor.",
+    "sorunlu_alanlar": [
+      "ozet.ortalama_risk_puani"
+    ]
+  }
+}
