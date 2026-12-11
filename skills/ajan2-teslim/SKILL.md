@@ -24,6 +24,8 @@ description: Ajan 2 risk analizi çıktısını ortak JSON mesaj formatına (Aja
 5. **Çıktı yolu:** `--cikti runs/<oturum-id>/ajan2.json` (Çekirdek); verilmezse `data/ajan2_mesaj.json`.
 
 ## Ajan 3 Reddine Yanıt (`--red-json`)
+> **Çapraz-OS:** Komutlar Windows, macOS ve Linux'ta aynıdır. `python`, etkin `.venv` ortamının Python'udur (Çekirdek ajanı `.venv` `PATH` önceliği ve `PYTHONUTF8=1` ile çalıştırır; `.venv` dışında macOS/Linux'ta `python3` gerekebilir). Yollar repo köküne göre ve `/` ile yazılır; betik bunları `pathlib.Path` ile çözer, sabit makine yolu kullanılmaz. JSON çıktıları UTF-8 BOM'suz yazılır.
+
 ```bash
 python src/ajan2_risk.py --ajan1-json runs/<id>/ajan1.json --cikti runs/<id>/ajan2.json --red-json runs/<id>/ajan3_red.json
 ```
