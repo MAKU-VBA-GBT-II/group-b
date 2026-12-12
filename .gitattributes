@@ -1,0 +1,4 @@
+# Kısayollar her işletim sisteminde doğru satır sonuyla çıksın
+*.sh text eol=lf
+*.command text eol=lf
+*.bat text eol=crlf

@@ -1,0 +1,78 @@
+name: Capraz OS Test
+
+# İnşa Haftası 3 (#102): temiz kurulum + birim testleri + sahte ACP ile uçtan uca zincir,
+# Windows, macOS ve Linux'un üçünde. API anahtarı ve dış abonelik gerekmez.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: bash
+    env:
+      # data/ajan1_gercek_ciktisi_2aralik.json 2 Aralık'ta toplandı; Ajan 2'nin tazelik
+      # denetimi bu tarihe göre yapılır, yoksa zincir her gün "bayat veri" reddiyle durur.
+      REFERANS: "--referans-tarih 2026-12-02"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Tek komutla kurulum (python baslat.py --sadece-kur)
+        run: python baslat.py --sadece-kur
+
+      - name: İkinci çalıştırma kurulumu atlar
+        run: |
+          python baslat.py --sadece-kur | tee ikinci.txt
+          grep -q "kurulum atlandı" ikinci.txt
+
+      - name: Birim testleri (.venv Python'u ile)
+        run: |
+          if [ -x .venv/bin/python ]; then PY=.venv/bin/python; else PY=.venv/Scripts/python.exe; fi
+          "$PY" -m unittest discover -s tests -p "test_*.py" -v
+
+      - name: Sahte ACP ile Ajan 1 → 2 → 3 zinciri (beklenen çıkış 0)
+        run: python baslat.py --arac sahte --izin evet --ek ajan2="$REFERANS"
+
+      - name: Üst sınırlı geri gönderme döngüsü (beklenen çıkış 3)
+        run: |
+          set +e
+          python baslat.py --arac sahte --izin evet --max-red 1 --ek ajan2="$REFERANS" --ek ajan3="--max-ort-risk 10"
+          kod=$?
+          set -e
+          echo "çıkış kodu: $kod"
+          test "$kod" -eq 3
+
+      - name: Oturum kayıtlarında makine yolu yok
+        run: |
+          if grep -rlE '/home/runner|/Users/runner|[A-Za-z]:\\\\Users' runs/*-sahte*/oturum.jsonl; then
+            echo "Oturum kaydında maskelenmemiş makine yolu var"; exit 1
+          fi
+
+      - name: Koşu klasörlerini sakla
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kosular-${{ matrix.os }}
+          path: runs/*-sahte*/
+          if-no-files-found: ignore

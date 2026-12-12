@@ -12,3 +12,11 @@ __pycache__/
 
 # Geçici çıktılar
 *.tmp
+
+# İzole ortam ve bağımlılıklar (baslat.py oluşturur)
+.venv/
+node_modules/
+
+# Gizli bilgiler
+.env
+.env.*

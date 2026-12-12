@@ -10,13 +10,36 @@ bir oturum kaydında toplar.
 Arşivlenmiş IBM ACP (`acp-sdk`) **kullanılmaz**. Kodda API anahtarı ya da `.env` yoktur. Araç,
 kullanıcının yerel oturumuyla çalışır.
 
-## Gereksinim
-- Node.js 18 veya üstü (ek paket yok), Python 3 (ajan betikleri için).
-- Ajan 1'in canlı web toplama betiği (`src/ajan1_alma.py`) için Playwright (`pip install playwright && playwright install chromium`).
-- Seçilen araçta oturum açılmış olmalı: Claude için `claude`, Codex için `codex login`, Mistral için `vibe`.
+## Gereksinim ve kurulum
+- Python 3.10+ ve Node.js 18+ (Çekirdek ek npm paketi kullanmaz). Seçilen araçta oturum açılmış olmalı:
+  Claude için `claude`, Codex için `codex login`, Mistral için `vibe`.
+- Kurulumu repo kökündeki **`baslat.py`** yapar (yalnızca Python standart kütüphanesi, Windows/macOS/Linux):
+
+```bash
+python baslat.py                 # gerekirse kurulum, ardından Çekirdek (etkileşimli)
+python baslat.py --sadece-kur    # yalnızca kurulum + ortam doğrulaması (CI, temiz klasör testi)
+python baslat.py --yeniden-kur   # kurulumu baştan yap
+python baslat.py --arac sahte --izin evet   # diğer argümanlar Çekirdek'e aynen geçer
+```
+
+  İlk çalıştırmada repo içinde `.venv` oluşturulur (sistem Python'una dokunulmaz, PEP 668), ardından
+  `requirements.txt`, `npm install` ve `python -m playwright install chromium` kurulur. Dosyalar değişmedikçe
+  sonraki çalıştırmalarda kurulum atlanır (`.venv/lin-kurulum.json`). Kısayollar: `baslat.bat` (Windows),
+  `baslat.command` (macOS), `baslat.sh` (Linux/macOS).
+
+### İzole ortam ve UTF-8 (#102)
+- Çekirdek ACP aracını başlatırken `.venv/bin` (Linux/macOS) veya `.venv\Scripts` (Windows) yolunu alt sürecin
+  `PATH`'inin **başına** ekler, `VIRTUAL_ENV`'i ayarlar ve `PYTHONUTF8=1` tanımlar. Böylece ajanların çalıştırdığı
+  `python` her işletim sisteminde `.venv`'deki Python'dur ve Türkçe karakterler Windows konsolunda bozulmaz.
+- `config.json`'daki ajan komutları `{python} src/...` biçimindedir. `{python}`, `.venv` varsa `python`
+  (PATH'te önde olan `.venv` Python'u), yoksa sistemde bulunan `python`/`python3` olur.
+- ACP komutu `shutil.which` eşdeğeriyle çözülür (`.venv`, `node_modules/.bin`, `PATH`; Windows'ta `PATHEXT` ile
+  `npx.cmd`, `vibe-acp.exe`). Bulunamazsa Çekirdek ne kurulması gerektiğini söyleyip `1` ile çıkar.
+- `oturum.jsonl`'e yazılırken repo kökü `<repo>`, kullanıcı klasörü `~` olarak maskelenir; kayıtlarda makineye
+  özel yol kalmaz.
 
 ## Çalıştırma
-Repo kök dizininden:
+Repo kök dizininden (`python baslat.py ...` ile aynı argümanlar):
 
 ```bash
 node cekirdek/cekirdek.mjs                                  # etkileşimli: araç seçimi + iş girişi
