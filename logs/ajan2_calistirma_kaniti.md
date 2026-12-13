@@ -70,7 +70,7 @@ OK
 - **Komut:** `python src/ajan2_risk.py --ajan1-json data/ornek-ajan1.json --referans-tarih 2026-11-28`
 - **Gerçek Çıktı:**
 ```text
-[OK] Ajan 2 Risk Analizi tamamlandi: 140 sevkiyat incelendi, 1 yuksek/kritik riskli sevkiyat -> C:\Users\Lenovo\Desktop\group-b\data\ajan2_mesaj.json
+[OK] Ajan 2 Risk Analizi tamamlandi: 140 sevkiyat incelendi, 1 yuksek/kritik riskli sevkiyat -> <repo>\data\ajan2_mesaj.json
 ```
 - **Özet Bulgular:**
   - İncelenen toplam sevkiyat: `140` (`134` aktif, `6` iptal)
@@ -82,7 +82,7 @@ OK
 - **Gerçek Çıktı (Çıkış kodu: `2`):**
 ```text
 [GERI GONDERIM - AJAN 2] Ajan 1 verisi bayat: üretim tarihi 2026-11-26, referans tarih 2026-12-05 (> 3 gün).
-[BILGI] Standart red zarfı kaydedildi -> C:\Users\Lenovo\AppData\Local\Temp\ajan2_red_test.json
+[BILGI] Standart red zarfı kaydedildi -> ~\AppData\Local\Temp\ajan2_red_test.json
 ```
 - Üretilen red zarfı `docs/mesaj-bicimi.md` §4 standardına uygundur (`durum: "red"`, `hata_kodu: "ERR_STALE_DATA"`, `sorunlu_alanlar: ["uretim_zamani"]`, `hedef_ajan: "Ajan_1_WebToplayici"`).
 
