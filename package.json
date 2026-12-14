@@ -1,0 +1,14 @@
+{
+  "name": "lin-cekirdek",
+  "version": "1.0.0",
+  "private": true,
+  "description": "LIN çok ajanlı lojistik risk sistemi: Zed ACP Çekirdeği (Ajan 1 -> Ajan 2 -> Ajan 3). Çekirdek yalnızca Node.js standart kütüphanesini kullanır; ACP adaptörleri npx ile çalıştırılır.",
+  "license": "UNLICENSED",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "start": "node cekirdek/cekirdek.mjs",
+    "zincir:sahte": "node cekirdek/cekirdek.mjs --arac sahte --izin evet --ek ajan2=\"--referans-tarih 2026-12-02\""
+  }
+}

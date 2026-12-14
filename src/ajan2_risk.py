@@ -7,11 +7,14 @@ Sorumlu: Aykut Çakıcı (@Aykuutt)
 import argparse
 import csv
 import json
-import os
 import re
 import sys
 from collections import defaultdict
 from datetime import date, datetime, timezone
+from pathlib import Path
+
+KOK_DIZIN = Path(__file__).resolve().parent.parent
+VERI_DIZINI = KOK_DIZIN / "data"
 
 BEKLENEN_SEVKIYAT_SUTUNLARI = [
     "sevkiyat_id",
@@ -124,8 +127,7 @@ def _risk_seviyesi_belirle(puan):
 def _ajan1_mesaj_id_oku(ajan1_yolu):
     """Red zarfı için Ajan 1 paketinin mesaj_id'sini okur; okunamazsa None döner."""
     try:
-        with open(ajan1_yolu, "r", encoding="utf-8-sig") as f:
-            paket = json.load(f)
+        paket = json.loads(Path(ajan1_yolu).read_text(encoding="utf-8-sig"))
     except (OSError, ValueError):
         return None
     mesaj_id = paket.get("mesaj_id") if isinstance(paket, dict) else None
@@ -147,14 +149,13 @@ def al_ve_dogrula(ajan1_yolu, sevkiyat_yolu, referans_tarih=None, max_yas_gun=3)
 
 
 def _al_ve_dogrula(ajan1_yolu, sevkiyat_yolu, referans_tarih, max_yas_gun):
-    if not os.path.exists(ajan1_yolu):
+    if not Path(ajan1_yolu).exists():
         raise GeriGonderimHatasi(f"Ajan 1 mesaj dosyası bulunamadı: {ajan1_yolu}")
-    if not os.path.exists(sevkiyat_yolu):
+    if not Path(sevkiyat_yolu).exists():
         raise GeriGonderimHatasi(f"Sevkiyat CSV dosyası bulunamadı: {sevkiyat_yolu}")
 
     try:
-        with open(ajan1_yolu, "r", encoding="utf-8-sig") as f:
-            ajan1_veri = json.load(f)
+        ajan1_veri = json.loads(Path(ajan1_yolu).read_text(encoding="utf-8-sig"))
     except json.JSONDecodeError as exc:
         raise GeriGonderimHatasi(f"Ajan 1 JSON ayrıştırılamadı: {exc}") from exc
 
@@ -229,7 +230,7 @@ def _al_ve_dogrula(ajan1_yolu, sevkiyat_yolu, referans_tarih, max_yas_gun):
             if (bugun - erisim).days > max_yas_gun:
                 raise GeriGonderimHatasi(f"Akaryakıt kaydı #{idx} erişim tarihi bayat: {erisim.isoformat()}")
 
-    with open(sevkiyat_yolu, "r", encoding="utf-8-sig") as f:
+    with Path(sevkiyat_yolu).open("r", encoding="utf-8-sig", newline="") as f:
         okuyucu = csv.DictReader(f)
         if okuyucu.fieldnames != BEKLENEN_SEVKIYAT_SUTUNLARI:
             raise GeriGonderimHatasi(
@@ -544,11 +545,10 @@ def teslim_paketi_hazirla(
     if geri_gonderme:
         paket["geri_gonderme"] = geri_gonderme
 
-    os.makedirs(os.path.dirname(os.path.abspath(cikti_json_yolu)), exist_ok=True)
-    with open(cikti_json_yolu, "w", encoding="utf-8") as f:
-        json.dump(paket, f, ensure_ascii=False, indent=2)
+    _json_yaz(cikti_json_yolu, paket)
 
-    os.makedirs(os.path.dirname(os.path.abspath(cikti_csv_yolu)), exist_ok=True)
+    cikti_csv_yolu = Path(cikti_csv_yolu)
+    cikti_csv_yolu.parent.mkdir(parents=True, exist_ok=True)
     csv_alanlari = [
         "sevkiyat_id",
         "tarih",
@@ -567,7 +567,7 @@ def teslim_paketi_hazirla(
         "ajan1_mesaj_id",
         "uretim_zamani",
     ]
-    with open(cikti_csv_yolu, "w", newline="", encoding="utf-8") as f:
+    with cikti_csv_yolu.open("w", newline="", encoding="utf-8") as f:
         yazici = csv.DictWriter(f, fieldnames=csv_alanlari)
         yazici.writeheader()
         for r in analiz_sonucu["sevkiyat_riskleri"]:
@@ -603,8 +603,7 @@ def red_zarfi_oku(red_json_yolu):
     Ajan 3'ten (veya Çekirdek'ten) gelen red zarfını okur. Zarf `durum: red` olmalı ve
     Ajan 2'ye hitap etmelidir; değilse ValueError fırlatılır.
     """
-    with open(red_json_yolu, "r", encoding="utf-8-sig") as f:
-        red = json.load(f)
+    red = json.loads(Path(red_json_yolu).read_text(encoding="utf-8-sig"))
     if not isinstance(red, dict) or red.get("durum") != "red":
         raise ValueError(f"Red zarfı değil (durum != 'red'): {red_json_yolu}")
     if red.get("hedef_ajan") != "Ajan_2_RiskAnaliz":
@@ -627,9 +626,10 @@ def _red_ajan1_verisine_mi_dayaniyor(red):
 
 
 def _json_yaz(yol, icerik):
-    os.makedirs(os.path.dirname(os.path.abspath(yol)), exist_ok=True)
-    with open(yol, "w", encoding="utf-8") as f:
-        json.dump(icerik, f, ensure_ascii=False, indent=2)
+    """UTF-8 (BOM'suz) JSON yazar; üst klasörü gerekirse oluşturur."""
+    yol = Path(yol)
+    yol.parent.mkdir(parents=True, exist_ok=True)
+    yol.write_text(json.dumps(icerik, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
 def calistir(
@@ -653,9 +653,9 @@ def calistir(
 
     Dönüş: (0, onay_paketi) veya (2, red_zarfi).
     """
-    cikti_dizini = os.path.dirname(os.path.abspath(cikti_json))
-    cikti_csv = cikti_csv or os.path.join(cikti_dizini, "ajan2_risk.csv")
-    cikti_red_json = cikti_red_json or os.path.join(cikti_dizini, "ajan2_red.json")
+    cikti_dizini = Path(cikti_json).resolve().parent
+    cikti_csv = cikti_csv or str(cikti_dizini / "ajan2_risk.csv")
+    cikti_red_json = cikti_red_json or str(cikti_dizini / "ajan2_red.json")
     gelen_red = red_zarfi_oku(red_json) if red_json else None
 
     try:
@@ -703,27 +703,24 @@ def varsayilan_ajan1_yolu(veri_dizini):
     Ajan 1'in en güncel gerçek çıktısını (data/ajan1_gercek_ciktisi*.json, en yeni
     uretim_zamani) döndürür. Hiç gerçek çıktı yoksa eski data/ajan1_mesaj.json'a düşer.
     """
+    veri_dizini = Path(veri_dizini)
     adaylar = []
-    for ad in sorted(os.listdir(veri_dizini)) if os.path.isdir(veri_dizini) else []:
-        if ad.startswith("ajan1_gercek_ciktisi") and ad.endswith(".json"):
-            yol = os.path.join(veri_dizini, ad)
-            try:
-                with open(yol, "r", encoding="utf-8-sig") as f:
-                    paket = json.load(f)
-            except (OSError, ValueError):
-                continue
-            if isinstance(paket, dict) and paket.get("durum", "onay") == "onay":
-                adaylar.append((str(paket.get("uretim_zamani", "")), yol))
+    for yol in sorted(veri_dizini.glob("ajan1_gercek_ciktisi*.json")) if veri_dizini.is_dir() else []:
+        try:
+            paket = json.loads(yol.read_text(encoding="utf-8-sig"))
+        except (OSError, ValueError):
+            continue
+        if isinstance(paket, dict) and paket.get("durum", "onay") == "onay":
+            adaylar.append((str(paket.get("uretim_zamani", "")), str(yol)))
     if adaylar:
         return max(adaylar)[1]
-    return os.path.join(veri_dizini, "ajan1_mesaj.json")
+    return str(veri_dizini / "ajan1_mesaj.json")
 
 
 def main():
     parser = argparse.ArgumentParser(
         description="Görev 3 - Ajan 2: Sevkiyat & Rota Risk Analiz Motoru (LIN Group-B)"
     )
-    kok_dizin = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     parser.add_argument(
         "--ajan1-json",
         type=str,
@@ -733,7 +730,7 @@ def main():
     parser.add_argument(
         "--sevkiyat-csv",
         type=str,
-        default=os.path.join(kok_dizin, "data", "lojistik_sevkiyat_g3_ornek.csv"),
+        default=str(VERI_DIZINI / "lojistik_sevkiyat_g3_ornek.csv"),
         help="Şirket içi sentetik sevkiyat CSV dosyası",
     )
     parser.add_argument(
@@ -779,14 +776,14 @@ def main():
 
     args = parser.parse_args()
     if not args.ajan1_json:
-        args.ajan1_json = varsayilan_ajan1_yolu(os.path.join(kok_dizin, "data"))
+        args.ajan1_json = varsayilan_ajan1_yolu(VERI_DIZINI)
     print(f"[BILGI] Ajan 1 girdisi: {args.ajan1_json}")
     ref_tarih = date.fromisoformat(args.referans_tarih) if args.referans_tarih else None
 
     if not args.cikti_json:
-        args.cikti_json = os.path.join(kok_dizin, "data", "ajan2_mesaj.json")
+        args.cikti_json = str(VERI_DIZINI / "ajan2_mesaj.json")
         if not args.cikti_csv:
-            args.cikti_csv = os.path.join(kok_dizin, "data", "ajan2_risk_analizi.csv")
+            args.cikti_csv = str(VERI_DIZINI / "ajan2_risk_analizi.csv")
 
     try:
         kod, sonuc = calistir(
