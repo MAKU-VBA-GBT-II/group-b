@@ -24,6 +24,8 @@ description: Ajan 2 için MGM uyarıları, KGM yol bülteni ve akaryakıt fiyatl
 5. **Sınıflandırma:** Toplam risk puanı `100` ile sınırlandırılır (`dusuk`: 0–29, `orta`: 30–59, `yuksek`: 60–79, `kritik`: 80–100).
 
 ## Örnek Kullanım
+> **Çapraz-OS:** Komutlar Windows, macOS ve Linux'ta aynıdır. `python`, etkin `.venv` ortamının Python'udur (Çekirdek ajanı `.venv` `PATH` önceliği ve `PYTHONUTF8=1` ile çalıştırır; `.venv` dışında macOS/Linux'ta `python3` gerekebilir). Yollar repo köküne göre ve `/` ile yazılır; betik bunları `pathlib.Path` ile çözer, sabit makine yolu kullanılmaz. JSON çıktıları UTF-8 BOM'suz yazılır.
+
 ```bash
 python src/ajan2_risk.py --sevkiyat-csv data/lojistik_sevkiyat_g3_ornek.csv   # girdi: en güncel gerçek Ajan 1 çıktısı
 ```
