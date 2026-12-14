@@ -16,18 +16,24 @@
 //   node cekirdek/cekirdek.mjs --arac sahte --izin evet          # yapay zekâ olmadan zincir testi
 //   node cekirdek/cekirdek.mjs --ek ajan3="--max-ort-risk 10"    # ajan betiğine ek argüman
 //
+// İnşa Haftası 3 (#102): ACP alt süreci repo içindeki .venv'i PATH'in başında ve PYTHONUTF8=1 ile görür;
+// ajan komutlarındaki {python} bu .venv Python'una çözülür. Önerilen başlatma: python baslat.py
+//
 // Bağımlılık yok: yalnızca Node.js >= 18. API anahtarı kullanılmaz; ACP aracı kullanıcının
 // yerel oturumuyla (ör. `claude` girişi) çalışır.
 
 import { spawn } from "node:child_process";
 import { createInterface } from "node:readline";
-import { readFileSync, writeFileSync, mkdirSync, appendFileSync, existsSync, renameSync, copyFileSync, readdirSync } from "node:fs";
-import { resolve, dirname, isAbsolute, join, relative } from "node:path";
+import { readFileSync, writeFileSync, mkdirSync, appendFileSync, existsSync, renameSync, copyFileSync, readdirSync, statSync } from "node:fs";
+import { resolve, dirname, isAbsolute, join, relative, delimiter, extname } from "node:path";
+import { homedir } from "node:os";
 import { fileURLToPath } from "node:url";
 
 const PROTOKOL_SURUMU = 1;
 const BURASI = dirname(fileURLToPath(import.meta.url));
 let bitiyor = false;
+let iptalIstendi = false; // yalnızca Ctrl+C ile true olur
+let reddedilenIzin = 0; // o anki ajan adımında reddedilen izin isteği sayısı
 const CIKIS = { onay: 0, hata: 1, kullanim: 2, kontrollu_durus: 3, iptal: 130 };
 
 // ---------- argümanlar ve ayar ----------
@@ -155,13 +161,60 @@ const kosuDizini = join(kosuKoku, oturumKimligi);
 mkdirSync(kosuDizini, { recursive: true });
 const logYolu = join(kosuDizini, "oturum.jsonl");
 
+// Oturum kayıtları repoya kanıt olarak girdiği için makineye özel yollar (repo kökü, kullanıcı klasörü)
+// kayda yazılırken <repo> ve ~ ile maskelenir; ekranda gösterilen metin değişmez.
+const maskeler = [
+  [calismaDizini, "<repo>"],
+  [homedir(), "~"],
+]
+  .filter(([yol]) => yol && yol.length > 3)
+  .flatMap(([yol, yerine]) => [...new Set([yol, yol.split("\\").join("/")])].map((y) => [JSON.stringify(y).slice(1, -1), yerine]));
+const maskele = (metin) => maskeler.reduce((m, [aranan, yerine]) => m.split(aranan).join(yerine), metin);
+
 // Her satır: zaman, olay, arac, ajan, red_turu + olaya özgü alanlar.
 const baglam = { ajan: null, red_turu: 0, acp_oturum: null };
 function kaydet(olay, veri = {}) {
   const kayit = { zaman: new Date().toISOString(), olay, arac: aracAdi, ajan: baglam.ajan, red_turu: baglam.red_turu, ...veri };
-  appendFileSync(logYolu, JSON.stringify(kayit) + "\n");
+  appendFileSync(logYolu, maskele(JSON.stringify(kayit)) + "\n");
 }
 const etiket = () => `[${baglam.ajan ? ajanlar.find((a) => a.anahtar === baglam.ajan).ad : "Çekirdek"}${baglam.red_turu ? ` | red turu ${baglam.red_turu}/${maxRed}` : ""}]`;
+
+// ---------- izole ortam (.venv) ve komut çözümleme (#102) ----------
+// ACP alt süreci ve onun çalıştırdığı ajan betikleri repo içindeki .venv'i PATH'in başında görür;
+// böylece "python" her işletim sisteminde .venv Python'u ve paketleri demektir.
+const pencere = process.platform === "win32";
+const venvDizini = join(calismaDizini, ".venv");
+const venvBin = join(venvDizini, pencere ? "Scripts" : "bin");
+const venvVar = existsSync(join(venvBin, pencere ? "python.exe" : "python"));
+const pathAnahtari = Object.keys(process.env).find((k) => k.toUpperCase() === "PATH") || "PATH";
+const aramaYollari = [
+  ...(venvVar ? [venvBin] : []),
+  join(calismaDizini, "node_modules", ".bin"),
+  ...String(process.env[pathAnahtari] || "").split(delimiter).filter(Boolean),
+];
+
+// shutil.which eşdeğeri: Windows'ta PATHEXT uzantılarını (npx.cmd, vibe-acp.exe …) dener.
+function komutBul(ad) {
+  if (ad === "node") return process.execPath;
+  const dosyaMi = (y) => {
+    try {
+      return statSync(y).isFile();
+    } catch {
+      return false;
+    }
+  };
+  if (isAbsolute(ad) || /[\\/]/.test(ad)) {
+    const y = isAbsolute(ad) ? ad : resolve(calismaDizini, ad);
+    return dosyaMi(y) ? y : null;
+  }
+  const uzantilar = pencere && !extname(ad) ? String(process.env.PATHEXT || ".COM;.EXE;.BAT;.CMD").split(";").filter(Boolean) : [""];
+  for (const dizin of aramaYollari) for (const uz of uzantilar) if (dosyaMi(join(dizin, ad + uz))) return join(dizin, ad + uz);
+  return null;
+}
+
+// Ajan komutlarındaki {python}: .venv varsa (PATH'te önde olduğu için) "python", yoksa sistemde bulunan ad.
+const python = venvVar || komutBul("python") ? "python" : komutBul("python3") ? "python3" : "python";
+if (!venvVar) satir(renk.sari("[çekirdek] uyarı: .venv bulunamadı; önce `python baslat.py --sadece-kur` çalıştırın. Sistem Python'u kullanılacak."));
 
 satir(renk.mavi(`[çekirdek] araç: ${aracAdi} -> ${arac.komut} ${(arac.argumanlar || []).join(" ")}`));
 satir(renk.mavi(`[çekirdek] iş: ${is}`));
@@ -172,23 +225,36 @@ kaydet("baslangic", {
   komut: arac.komut,
   argumanlar: arac.argumanlar || [],
   calisma_dizini: calismaDizini,
+  venv: venvVar,
+  python,
+  platform: process.platform,
   izin_modu: izinModu,
+  oturum_modu: arac.oturum_modu ?? ayar.oturum_modu ?? null,
   max_red_turu: maxRed,
   zincir: ajanlar.map((a) => a.anahtar),
   ek_argumanlar: arg.ek,
 });
 
 // ---------- ACP alt süreci ve JSON-RPC ----------
-// Windows'ta npx/vibe-acp birer .cmd dosyasıdır ve kabuk üzerinden başlatılmalıdır;
-// bu durumda komutu tek bir (tırnaklanmış) satır olarak veriyoruz.
-const pencere = process.platform === "win32";
-const tirnakla = (s) => (/[\s"]/.test(s) ? `"${s.replace(/"/g, '\\"')}"` : s);
-// Ajanların çalıştırdığı Python betikleri Türkçe karakterleri Windows konsolunda bozmasın diye UTF-8 zorlanır.
-const ortam = { ...process.env, PYTHONIOENCODING: "utf-8", PYTHONUTF8: "1", ...(arac.ortam || {}) };
+const komutYolu = komutBul(arac.komut);
+if (!komutYolu) {
+  const ipucu = { npx: "Node.js 18+ (npm/npx dahil) kurulu olmalı.", "vibe-acp": "Mistral Vibe kurulu olmalı (mistral-vibe)." }[arac.komut] || "Aracın kurulu ve PATH'te olduğundan emin olun.";
+  satir(renk.kirmizi(`[çekirdek] "${arac.komut}" bulunamadı. ${ipucu}`));
+  kaydet("hata", { mesaj: `ACP komutu bulunamadı: ${arac.komut}` });
+  process.exit(CIKIS.hata);
+}
+// Ajanların çalıştırdığı Python betikleri .venv'i kullansın ve Türkçe karakterler/→ Windows konsolunda bozulmasın.
+const ortam = { ...process.env, [pathAnahtari]: aramaYollari.join(delimiter), PYTHONIOENCODING: "utf-8", PYTHONUTF8: "1" };
+if (venvVar) ortam.VIRTUAL_ENV = venvDizini;
+delete ortam.PYTHONHOME;
+Object.assign(ortam, arac.ortam || {});
 const secenek = { cwd: calismaDizini, stdio: ["pipe", "pipe", "pipe"], env: ortam };
-const alt = pencere
-  ? spawn([arac.komut, ...(arac.argumanlar || [])].map(tirnakla).join(" "), { ...secenek, shell: true })
-  : spawn(arac.komut, arac.argumanlar || [], secenek);
+// Windows'ta .cmd/.bat (ör. npx.cmd) yalnızca kabuk üzerinden başlatılabilir; tek, tırnaklı satır veriyoruz.
+const tirnakla = (s) => (/[\s"&|<>^]/.test(s) ? `"${s.replace(/"/g, '\\"')}"` : s);
+const alt =
+  pencere && /\.(cmd|bat)$/i.test(komutYolu)
+    ? spawn([komutYolu, ...(arac.argumanlar || [])].map(tirnakla).join(" "), { ...secenek, shell: true })
+    : spawn(komutYolu, arac.argumanlar || [], secenek);
 alt.on("error", (e) => {
   satir(renk.kirmizi(`[çekirdek] araç başlatılamadı: ${e.message}`));
   kaydet("hata", { mesaj: `araç başlatılamadı: ${e.message}` });
@@ -359,6 +425,7 @@ async function izinSor(p) {
 
   kaydet("izin_karari", { arac_id: tc.toolCallId, baslik, girdi: tc.rawInput, secenek: secim?.optionId ?? null, karar: secim?.kind ?? "iptal", kaynak });
   if (!secim) return { outcome: { outcome: "cancelled" } };
+  if (secim.kind.startsWith("reject")) reddedilenIzin++;
   satir((secim.kind.startsWith("allow") ? renk.yesil : renk.kirmizi)(`  → ${secim.name}`));
   return { outcome: { outcome: "selected", optionId: secim.optionId } };
 }
@@ -423,6 +490,7 @@ function promptHazirla(ajan, onceki, redYolu, redZarfi) {
     cikti: goreli(join(kosuDizini, ajan.cikti)),
     red_cikti: ajan.red_cikti ? goreli(join(kosuDizini, ajan.red_cikti)) : "",
     girdi: onceki ? goreli(join(kosuDizini, onceki.cikti)) : "",
+    python,
     ek: arg.ek[ajan.anahtar] ? ` ${arg.ek[ajan.anahtar]}` : ajan.ek_argumanlar ? ` ${ajan.ek_argumanlar}` : "",
     red_arg: redYolu && ajan.red_parametresi ? ` ${ajan.red_parametresi} ${goreli(redYolu)}` : "",
   };
@@ -466,12 +534,19 @@ async function ajanCalistir(ajan, indeks, onceki, redYolu) {
   kaydet("ajan_basladi", { acp_oturum: oturum.sessionId, girdi: onceki ? goreli(join(kosuDizini, onceki.cikti)) : null, red_zarfi: redYolu ? goreli(redYolu) : null, prompt });
   await modAyarla(oturum);
 
+  reddedilenIzin = 0;
   const sonuc = await istek("session/prompt", { sessionId: oturum.sessionId, prompt: [{ type: "text", text: prompt }] });
   baglam.acp_oturum = null;
   const sureSn = Number(((Date.now() - baslangicMs) / 1000).toFixed(1));
   satir(renk.gri(`\n${etiket()} ajan bitti (stopReason: ${sonuc.stopReason}, ${sureSn} sn)`));
   kaydet("ajan_bitti", { stop_reason: sonuc.stopReason, sure_sn: sureSn });
-  if (sonuc.stopReason === "cancelled") return { durum: "iptal", sure_sn: sureSn };
+  // Codex, reddedilen izinden sonra turu "cancelled" ile bitirir (#104). Bu kullanıcı iptali (Ctrl+C) değildir:
+  // zincir kapanmaz, aşağıdaki dosya denetimi ve üst sınırlı geri gönderme işler.
+  if (sonuc.stopReason === "cancelled") {
+    if (iptalIstendi || !reddedilenIzin) return { durum: "iptal", sure_sn: sureSn };
+    satir(renk.sari(`[çekirdek] ${etiket()} izin reddedildiği için ajan turu bitirdi; zincir sürüyor.`));
+    kaydet("uyari", { mesaj: "izin reddi sonrası tur cancelled ile bitti; kullanıcı iptali sayılmadı", reddedilen_izin: reddedilenIzin });
+  }
 
   // Ajanın kendi beyanına değil, dosyalara bakılır.
   if (redCiktiYolu && existsSync(redCiktiYolu)) {
@@ -480,6 +555,7 @@ async function ajanCalistir(ajan, indeks, onceki, redYolu) {
   }
   const denetim = paketDenetle(ajan, ciktiYolu);
   if (denetim.sorunlar.length) {
+    if (reddedilenIzin) denetim.sorunlar.push(`bu adımda kullanıcı ${reddedilenIzin} izin isteğini reddetti`);
     const zarf = cekirdekRedi(ajan, denetim);
     writeFileSync(cekirdekRedYolu, JSON.stringify(zarf, null, 2), "utf8");
     return { durum: "red", zarf, yol: cekirdekRedYolu, sure_sn: sureSn };
@@ -492,7 +568,9 @@ async function ajanCalistir(ajan, indeks, onceki, redYolu) {
 let modUyarisiVerildi = false;
 async function modAyarla(oturum) {
   // İzinlerin her zaman Çekirdek'e sorulması için ajanın modunu ayardan seçiyoruz.
-  const istenen = ayar.oturum_modu;
+  // Araçların mod adları farklı olduğundan (Claude: default, Codex: read-only/agent/…) önce
+  // aracın kendi oturum_modu'na, yoksa genel oturum_modu'na bakılır (#104).
+  const istenen = arac.oturum_modu ?? ayar.oturum_modu;
   if (!istenen || oturum.modes?.currentModeId === istenen) return;
   const modlar = oturum.modes?.availableModes || [];
   if (modlar.some((m) => m.id === istenen)) {
@@ -577,6 +655,7 @@ function sonucEkrani(s) {
 
 // ---------- ana akış ----------
 process.on("SIGINT", () => {
+  iptalIstendi = true;
   if (baglam.acp_oturum) {
     satir(renk.kirmizi("\n[çekirdek] iptal ediliyor (session/cancel)…"));
     gonder({ method: "session/cancel", params: { sessionId: baglam.acp_oturum } });
