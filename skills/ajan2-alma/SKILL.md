@@ -15,6 +15,8 @@ Ajan 1'in gerçek çıktısını (en güncel `data/ajan1_gercek_ciktisi*.json`; 
 - Ajan 3'ten gelen red zarfı: `--red-json` (opsiyonel; ayrıntı `ajan2-teslim` skill'inde)
 
 ## Çekirdek Akışı (İnşa Haftası 2, #87)
+> **Çapraz-OS:** Komutlar Windows, macOS ve Linux'ta aynıdır. `python`, etkin `.venv` ortamının Python'udur (Çekirdek ajanı `.venv` `PATH` önceliği ve `PYTHONUTF8=1` ile çalıştırır; `.venv` dışında macOS/Linux'ta `python3` gerekebilir). Yollar repo köküne göre ve `/` ile yazılır; betik bunları `pathlib.Path` ile çözer, sabit makine yolu kullanılmaz. JSON çıktıları UTF-8 BOM'suz yazılır.
+
 Çekirdek her koşu için `runs/<oturum-id>/` klasörü açar ve Ajan 2'yi şöyle çağırır:
 ```bash
 python src/ajan2_risk.py --ajan1-json runs/<oturum-id>/ajan1.json --cikti runs/<oturum-id>/ajan2.json

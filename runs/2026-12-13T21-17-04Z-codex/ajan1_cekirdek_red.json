@@ -1,0 +1,13 @@
+{
+  "mesaj_id": "MSG-G3-20261213-RED-CK3",
+  "uretim_zamani": "2026-12-13T21:25:01Z",
+  "kaynak_ajan": "Cekirdek",
+  "hedef_ajan": "Ajan_1_WebToplayici",
+  "referans_mesaj_id": null,
+  "durum": "red",
+  "gerekce": "Çekirdek denetimi: runs/2026-12-13T21-17-04Z-codex/ajan1.json dosyası üretilmedi",
+  "sorunlu_alanlar": [
+    "(dosya)"
+  ],
+  "hata_kodu": "ERR_SCHEMA_MISSING"
+}
