@@ -385,13 +385,26 @@ def _sayfadan_akaryakit_topla(tarayici, bugun_str, bekleme_sn, zaman_asimi_ms, d
 
 def canli_kaynaklari_topla(hedef_kaynaklar, bugun_str, ekran_cikti=None, bekleme_sn=BEKLEME_SN, zaman_asimi_ms=ZAMAN_ASIMI_MS, deneme_sayisi=VARSAYILAN_DENEME):
     """Belirtilen web kaynaklarını tek Playwright Chromium oturumunda sırayla toplar."""
-    from playwright.sync_api import sync_playwright
+    try:
+        from playwright.sync_api import sync_playwright
+    except ImportError as hata:
+        raise ToplamaHatasi(
+            "Playwright kurulu değil. Çözüm: python -m pip install -r requirements.txt",
+            hata_kodu="ERR_SCRAPE_FAILED",
+        ) from hata
 
     sonuclar = {}
     ham = {}
     bekleme_sn = max(3.0, float(bekleme_sn))
     with sync_playwright() as p:
-        tarayici = p.chromium.launch(headless=True)
+        try:
+            tarayici = p.chromium.launch(headless=True)
+        except Exception as hata:  # Chromium indirilmemişse Playwright "Executable doesn't exist" fırlatır
+            raise ToplamaHatasi(
+                "Chromium başlatılamadı (kurulu olmayabilir). Çözüm: python -m playwright install chromium"
+                f" | ayrıntı: {str(hata).splitlines()[0][:160]}",
+                hata_kodu="ERR_SCRAPE_FAILED",
+            ) from hata
         try:
             ilk = True
             if "mgm" in hedef_kaynaklar:
