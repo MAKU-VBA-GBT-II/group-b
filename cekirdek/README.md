@@ -10,13 +10,40 @@ bir oturum kaydında toplar.
 Arşivlenmiş IBM ACP (`acp-sdk`) **kullanılmaz**. Kodda API anahtarı ya da `.env` yoktur. Araç,
 kullanıcının yerel oturumuyla çalışır.
 
-## Gereksinim
-- Node.js 18 veya üstü (ek paket yok), Python 3 (ajan betikleri için).
-- Ajan 1'in canlı web toplama betiği (`src/ajan1_alma.py`) için Playwright (`pip install playwright && playwright install chromium`).
-- Seçilen araçta oturum açılmış olmalı: Claude için `claude`, Codex için `codex login`, Mistral için `vibe`.
+## Gereksinim ve kurulum
+- Python 3.10+ ve Node.js 18+ (Çekirdek ek npm paketi kullanmaz). Seçilen araçta oturum açılmış olmalı:
+  Claude için `claude`, Codex için `codex login`, Mistral için `vibe`.
+- Kurulumu repo kökündeki **`baslat.py`** yapar (yalnızca Python standart kütüphanesi, Windows/macOS/Linux):
+
+```bash
+python baslat.py                 # gerekirse kurulum, ardından Çekirdek (etkileşimli)
+python baslat.py --sadece-kur    # yalnızca kurulum + ortam doğrulaması (CI, temiz klasör testi)
+python baslat.py --yeniden-kur   # kurulumu baştan yap
+python baslat.py --arac sahte --izin evet   # diğer argümanlar Çekirdek'e aynen geçer
+```
+
+  İlk çalıştırmada repo içinde `.venv` oluşturulur (sistem Python'una dokunulmaz, PEP 668), ardından
+  `requirements.txt`, `npm install` ve `python -m playwright install chromium` kurulur. Dosyalar değişmedikçe
+  sonraki çalıştırmalarda kurulum atlanır (`.venv/lin-kurulum.json`). Kısayollar: `baslat.bat` (Windows),
+  `baslat.command` (macOS), `baslat.sh` (Linux/macOS).
+
+### İzole ortam ve UTF-8 (#102)
+- Çekirdek ACP aracını başlatırken `.venv/bin` (Linux/macOS) veya `.venv\Scripts` (Windows) yolunu alt sürecin
+  `PATH`'inin **başına** ekler, `VIRTUAL_ENV`'i ayarlar ve `PYTHONUTF8=1` tanımlar. Böylece ajanların çalıştırdığı
+  `python` her işletim sisteminde `.venv`'deki Python'dur ve Türkçe karakterler Windows konsolunda bozulmaz.
+- `config.json`'daki ajan komutları `{python} src/...` biçimindedir. `{python}`, `.venv` varsa `python`
+  (PATH'te önde olan `.venv` Python'u), yoksa sistemde bulunan `python`/`python3` olur.
+- ACP komutu `shutil.which` eşdeğeriyle çözülür (`.venv`, `node_modules/.bin`, `PATH`; Windows'ta `PATHEXT` ile
+  `npx.cmd`, `vibe-acp.exe`). Bulunamazsa Çekirdek ne kurulması gerektiğini söyleyip `1` ile çıkar.
+- **Araç başına oturum modu (#104):** Çekirdek her `session/new` sonrasında `session/set_mode` ile izinlerin
+  kendisine sorulduğu modu seçer. Mod adları araca göre değişir: Claude'da `default`, Codex'te `read-only`
+  (Codex `default`'u tanımaz; `agent` modunda izin sormadan ayrı bir Windows hesabında çalışır ve `python`'u
+  bulamaz). Bu yüzden `araclar.<ad>.oturum_modu` varsa o, yoksa genel `oturum_modu` kullanılır.
+- `oturum.jsonl`'e yazılırken repo kökü `<repo>`, kullanıcı klasörü `~` olarak maskelenir; kayıtlarda makineye
+  özel yol kalmaz.
 
 ## Çalıştırma
-Repo kök dizininden:
+Repo kök dizininden (`python baslat.py ...` ile aynı argümanlar):
 
 ```bash
 node cekirdek/cekirdek.mjs                                  # etkileşimli: araç seçimi + iş girişi
@@ -40,6 +67,9 @@ node cekirdek/cekirdek.mjs --max-red 1 ...                  # red üst sınırı
     Seçiminiz (1-3, e=bir kez izin ver, h=reddet):
   ```
   Girdi kapanırsa (ör. stdin yoksa) istek **reddedilir**.
+  Reddetmek programı kapatmaz: ajan çıktısını üretemezse Çekirdek red zarfı yazıp aynı ajanı yeniden çalıştırır
+  ve izin tekrar sorulur; üst sınır aşılırsa `3` ile durur. Codex ret sonrası turu `cancelled` ile bitirir,
+  bu da aynı şekilde işlenir (#104). Yalnızca Ctrl+C iptaldir (`130`).
 - **Red:** `✘ [Ajan 2] RED: Ajan_2_RiskAnaliz → Ajan_1_WebToplayici`, gerekçe ve sorunlu alanlar,
   ardından `↩ geri gönderiliyor → Ajan 1`.
 - **Son sonuç:** adım + süre tablosu, klasörde üretilen dosyaların listesi, ardından ya Ajan 3 raporunun ilk satırları ya da kontrollü duruş gerekçesi.
@@ -117,4 +147,5 @@ Ajan 2 ve 3'ün gerçek betiklerini koşar. Bu yüzden **kanıt koşusu sayılma
 node cekirdek/cekirdek.mjs --arac sahte --izin evet                                       # bayat veri: Ajan 2 reddi, 2 turdan sonra kontrollü duruş
 node cekirdek/cekirdek.mjs --arac sahte --izin evet --ek ajan2="--referans-tarih 2026-12-03"   # başarılı zincir
 node cekirdek/cekirdek.mjs --arac sahte --izin evet --ek ajan2="--referans-tarih 2026-12-03" --ek ajan3="--max-ort-risk 5"   # Ajan 3 → Ajan 2 reddi
+SAHTE_RET=iptal node cekirdek/cekirdek.mjs --arac sahte --izin hayir                      # Codex gibi: ret turu "cancelled" ile bitirir, çıkış 3 (bash)
 ```
