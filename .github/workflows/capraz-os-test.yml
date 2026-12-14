@@ -70,6 +70,17 @@ jobs:
           echo "çıkış kodu: $kod"
           test "$kod" -eq 3
 
+      - name: İzin reddi programı kapatmaz (Codex gibi "cancelled", beklenen çıkış 3)
+        env:
+          SAHTE_RET: iptal
+        run: |
+          set +e
+          python baslat.py --arac sahte --izin hayir --max-red 1 --ek ajan2="$REFERANS"
+          kod=$?
+          set -e
+          echo "çıkış kodu: $kod"
+          test "$kod" -eq 3
+
       - name: Oturum kayıtlarında makine yolu yok
         run: |
           if grep -rlE '/home/runner|/Users/runner|[A-Za-z]:\\\\Users' runs/*-sahte*/oturum.jsonl; then

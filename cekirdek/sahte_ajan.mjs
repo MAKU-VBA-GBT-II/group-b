@@ -7,6 +7,8 @@
 // gerçekten çalıştırır ve çıkış kodunu bildirir (Çekirdek zincir testinde ajan betiklerini böyle koşar).
 // Satır yoksa İnşa Haftası 1'deki örnek akışı (CSV okuma + izinli wc -l) gösterir.
 //   node cekirdek/cekirdek.mjs --arac sahte --izin evet
+//
+// SAHTE_RET=iptal ortam değişkeni Codex'i taklit eder: izin reddedilince tur "cancelled" ile biter (#104).
 import { createInterface } from "node:readline";
 import { spawnSync } from "node:child_process";
 import { resolve } from "node:path";
@@ -38,7 +40,8 @@ async function komutCalistir(sid, komut) {
   const izin = await istek("session/request_permission", { sessionId: sid, toolCall: tc, options: SECENEKLER });
   if (!izinVerildi(izin)) {
     guncelle(sid, { sessionUpdate: "tool_call_update", toolCallId: tc.toolCallId, status: "failed" });
-    return mesaj(sid, "Komut kullanıcı tarafından reddedildi; çalıştırılmadı.");
+    mesaj(sid, "Komut kullanıcı tarafından reddedildi; çalıştırılmadı.");
+    return process.env.SAHTE_RET === "iptal" ? "cancelled" : "end_turn";
   }
   guncelle(sid, { sessionUpdate: "tool_call_update", toolCallId: tc.toolCallId, status: "in_progress" });
   const s = spawnSync(komut, { cwd, shell: true, encoding: "utf8", env: process.env });
@@ -78,9 +81,8 @@ createInterface({ input: process.stdin }).on("line", async (s) => {
     const sid = m.params.sessionId;
     const metin = (m.params.prompt || []).map((p) => p.text || "").join("\n");
     const komut = metin.match(/^SAHTE_KOMUT: (.+)$/m)?.[1]?.trim();
-    if (komut) await komutCalistir(sid, komut);
-    else await ornekAkis(sid);
-    return yaz({ id: m.id, result: { stopReason: "end_turn" } });
+    const stopReason = (komut ? await komutCalistir(sid, komut) : await ornekAkis(sid)) || "end_turn";
+    return yaz({ id: m.id, result: { stopReason } });
   }
   if (m.id !== undefined) yaz({ id: m.id, error: { code: -32601, message: "yok" } });
 });

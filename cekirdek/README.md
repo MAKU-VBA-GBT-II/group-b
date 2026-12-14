@@ -67,6 +67,9 @@ node cekirdek/cekirdek.mjs --max-red 1 ...                  # red üst sınırı
     Seçiminiz (1-3, e=bir kez izin ver, h=reddet):
   ```
   Girdi kapanırsa (ör. stdin yoksa) istek **reddedilir**.
+  Reddetmek programı kapatmaz: ajan çıktısını üretemezse Çekirdek red zarfı yazıp aynı ajanı yeniden çalıştırır
+  ve izin tekrar sorulur; üst sınır aşılırsa `3` ile durur. Codex ret sonrası turu `cancelled` ile bitirir,
+  bu da aynı şekilde işlenir (#104). Yalnızca Ctrl+C iptaldir (`130`).
 - **Red:** `✘ [Ajan 2] RED: Ajan_2_RiskAnaliz → Ajan_1_WebToplayici`, gerekçe ve sorunlu alanlar,
   ardından `↩ geri gönderiliyor → Ajan 1`.
 - **Son sonuç:** adım + süre tablosu, klasörde üretilen dosyaların listesi, ardından ya Ajan 3 raporunun ilk satırları ya da kontrollü duruş gerekçesi.
@@ -144,4 +147,5 @@ Ajan 2 ve 3'ün gerçek betiklerini koşar. Bu yüzden **kanıt koşusu sayılma
 node cekirdek/cekirdek.mjs --arac sahte --izin evet                                       # bayat veri: Ajan 2 reddi, 2 turdan sonra kontrollü duruş
 node cekirdek/cekirdek.mjs --arac sahte --izin evet --ek ajan2="--referans-tarih 2026-12-03"   # başarılı zincir
 node cekirdek/cekirdek.mjs --arac sahte --izin evet --ek ajan2="--referans-tarih 2026-12-03" --ek ajan3="--max-ort-risk 5"   # Ajan 3 → Ajan 2 reddi
+SAHTE_RET=iptal node cekirdek/cekirdek.mjs --arac sahte --izin hayir                      # Codex gibi: ret turu "cancelled" ile bitirir, çıkış 3 (bash)
 ```

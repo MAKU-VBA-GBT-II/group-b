@@ -32,6 +32,8 @@ import { fileURLToPath } from "node:url";
 const PROTOKOL_SURUMU = 1;
 const BURASI = dirname(fileURLToPath(import.meta.url));
 let bitiyor = false;
+let iptalIstendi = false; // yalnızca Ctrl+C ile true olur
+let reddedilenIzin = 0; // o anki ajan adımında reddedilen izin isteği sayısı
 const CIKIS = { onay: 0, hata: 1, kullanim: 2, kontrollu_durus: 3, iptal: 130 };
 
 // ---------- argümanlar ve ayar ----------
@@ -423,6 +425,7 @@ async function izinSor(p) {
 
   kaydet("izin_karari", { arac_id: tc.toolCallId, baslik, girdi: tc.rawInput, secenek: secim?.optionId ?? null, karar: secim?.kind ?? "iptal", kaynak });
   if (!secim) return { outcome: { outcome: "cancelled" } };
+  if (secim.kind.startsWith("reject")) reddedilenIzin++;
   satir((secim.kind.startsWith("allow") ? renk.yesil : renk.kirmizi)(`  → ${secim.name}`));
   return { outcome: { outcome: "selected", optionId: secim.optionId } };
 }
@@ -531,12 +534,19 @@ async function ajanCalistir(ajan, indeks, onceki, redYolu) {
   kaydet("ajan_basladi", { acp_oturum: oturum.sessionId, girdi: onceki ? goreli(join(kosuDizini, onceki.cikti)) : null, red_zarfi: redYolu ? goreli(redYolu) : null, prompt });
   await modAyarla(oturum);
 
+  reddedilenIzin = 0;
   const sonuc = await istek("session/prompt", { sessionId: oturum.sessionId, prompt: [{ type: "text", text: prompt }] });
   baglam.acp_oturum = null;
   const sureSn = Number(((Date.now() - baslangicMs) / 1000).toFixed(1));
   satir(renk.gri(`\n${etiket()} ajan bitti (stopReason: ${sonuc.stopReason}, ${sureSn} sn)`));
   kaydet("ajan_bitti", { stop_reason: sonuc.stopReason, sure_sn: sureSn });
-  if (sonuc.stopReason === "cancelled") return { durum: "iptal", sure_sn: sureSn };
+  // Codex, reddedilen izinden sonra turu "cancelled" ile bitirir (#104). Bu kullanıcı iptali (Ctrl+C) değildir:
+  // zincir kapanmaz, aşağıdaki dosya denetimi ve üst sınırlı geri gönderme işler.
+  if (sonuc.stopReason === "cancelled") {
+    if (iptalIstendi || !reddedilenIzin) return { durum: "iptal", sure_sn: sureSn };
+    satir(renk.sari(`[çekirdek] ${etiket()} izin reddedildiği için ajan turu bitirdi; zincir sürüyor.`));
+    kaydet("uyari", { mesaj: "izin reddi sonrası tur cancelled ile bitti; kullanıcı iptali sayılmadı", reddedilen_izin: reddedilenIzin });
+  }
 
   // Ajanın kendi beyanına değil, dosyalara bakılır.
   if (redCiktiYolu && existsSync(redCiktiYolu)) {
@@ -545,6 +555,7 @@ async function ajanCalistir(ajan, indeks, onceki, redYolu) {
   }
   const denetim = paketDenetle(ajan, ciktiYolu);
   if (denetim.sorunlar.length) {
+    if (reddedilenIzin) denetim.sorunlar.push(`bu adımda kullanıcı ${reddedilenIzin} izin isteğini reddetti`);
     const zarf = cekirdekRedi(ajan, denetim);
     writeFileSync(cekirdekRedYolu, JSON.stringify(zarf, null, 2), "utf8");
     return { durum: "red", zarf, yol: cekirdekRedYolu, sure_sn: sureSn };
@@ -644,6 +655,7 @@ function sonucEkrani(s) {
 
 // ---------- ana akış ----------
 process.on("SIGINT", () => {
+  iptalIstendi = true;
   if (baglam.acp_oturum) {
     satir(renk.kirmizi("\n[çekirdek] iptal ediliyor (session/cancel)…"));
     gonder({ method: "session/cancel", params: { sessionId: baglam.acp_oturum } });
