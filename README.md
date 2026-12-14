@@ -39,7 +39,7 @@ Kullanıcı İşi ──▶ [ Çekirdek (Zed ACP) ]
 - **Node.js 18+** (`npx` ile birlikte)
 - Yerel oturumu açılmış **en az 1 Zed ACP uyumlu araç**:
   - **Claude Code:** `claude` ile giriş yapılmış olmalı
-  - **Codex (ChatGPT):** `codex login` ile giriş yapılmış olmalı
+  - **Codex (ChatGPT):** `codex login` ile giriş yapılmış olmalı *(Codex'te hesabınızın desteklediği modeli seçin)*
   - **Mistral Vibe:** `mistral-vibe` (`vibe-acp`) kurulu ve oturumu açık olmalı
 
 > **Sıfır API Anahtarı Kuralı:** Kodda ve repoda hiçbir API anahtarı veya `.env` dosyası bulunmaz; tüm araçlar kullanıcının kendi yerel oturumuyla çalışır.
@@ -102,6 +102,8 @@ cp config.example.json cekirdek/config.json
 Copy-Item config.example.json cekirdek\config.json
 ```
 Varsayılan aracı değiştirmek için `cekirdek/config.json` içindeki `"aktif_arac"` alanını (`"claude"`, `"codex"` veya `"vibe"`) düzenleyebilir ya da çalıştırırken `--arac <ad>` bayrağını verebilirsiniz.
+
+> **Not (Codex):** Codex'te hesabınızın desteklediği modeli seçin.
 
 ---
 
