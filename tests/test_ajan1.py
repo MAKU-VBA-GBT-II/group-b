@@ -315,5 +315,36 @@ class Ajan1CekirdekVeRedTestleri(unittest.TestCase):
         self.assertEqual(sayac["n"], 2)
 
 
+class Ajan1TarayiciYokTestleri(unittest.TestCase):
+    """Chromium kurulu değilken Ajan 1 çökmemeli; standart red zarfı + anlaşılır çözüm vermeli."""
+
+    def test_chromium_baslatilamazsa_toplama_hatasi(self):
+        from unittest import mock
+        import sys
+        import types
+
+        class SahteChromium:
+            def launch(self, **_):
+                raise RuntimeError("BrowserType.launch: Executable doesn't exist at X\nsatir2")
+
+        class SahtePlaywright:
+            chromium = SahteChromium()
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_):
+                return False
+
+        sahte_modul = types.ModuleType("playwright.sync_api")
+        sahte_modul.sync_playwright = lambda: SahtePlaywright()
+        sahte_paket = types.ModuleType("playwright")
+        with mock.patch.dict(sys.modules, {"playwright": sahte_paket, "playwright.sync_api": sahte_modul}):
+            with self.assertRaises(ajan1_alma.ToplamaHatasi) as baglam:
+                ajan1_alma.canli_kaynaklari_topla({"mgm"}, "2026-12-14")
+        self.assertIn("playwright install chromium", baglam.exception.gerekce)
+        self.assertEqual(baglam.exception.hata_kodu, "ERR_SCRAPE_FAILED")
+
+
 if __name__ == "__main__":
     unittest.main()
