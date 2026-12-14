@@ -1,7 +1,12 @@
-# LIN - Python bagimliliklari (surumler sabit). Kurulum: python baslat.py  (veya: pip install -r requirements.txt)
+# LIN - Python bagimliliklari (surumler sabit, Python 3.10+ icin ortam isaretcileriyle ayrilmis).
+# Kurulum: python baslat.py  (veya: pip install -r requirements.txt)
 # Ajan zinciri (Ajan 1 web toplama)
 playwright==1.63.0
 # Gorsel / analiz betikleri (src/gorsel_g2.py, src/grafik_uret.py)
-pandas==3.0.6
-numpy==2.5.4
-matplotlib==3.11.2
+pandas==2.3.3; python_version < "3.11"
+pandas==3.0.6; python_version >= "3.11"
+numpy==2.2.6; python_version < "3.11"
+numpy==2.4.6; python_version == "3.11"
+numpy==2.5.4; python_version >= "3.12"
+matplotlib==3.10.9; python_version < "3.11"
+matplotlib==3.11.2; python_version >= "3.11"
