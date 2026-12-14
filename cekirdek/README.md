@@ -35,6 +35,10 @@ python baslat.py --arac sahte --izin evet   # diğer argümanlar Çekirdek'e ayn
   (PATH'te önde olan `.venv` Python'u), yoksa sistemde bulunan `python`/`python3` olur.
 - ACP komutu `shutil.which` eşdeğeriyle çözülür (`.venv`, `node_modules/.bin`, `PATH`; Windows'ta `PATHEXT` ile
   `npx.cmd`, `vibe-acp.exe`). Bulunamazsa Çekirdek ne kurulması gerektiğini söyleyip `1` ile çıkar.
+- **Araç başına oturum modu (#104):** Çekirdek her `session/new` sonrasında `session/set_mode` ile izinlerin
+  kendisine sorulduğu modu seçer. Mod adları araca göre değişir: Claude'da `default`, Codex'te `read-only`
+  (Codex `default`'u tanımaz; `agent` modunda izin sormadan ayrı bir Windows hesabında çalışır ve `python`'u
+  bulamaz). Bu yüzden `araclar.<ad>.oturum_modu` varsa o, yoksa genel `oturum_modu` kullanılır.
 - `oturum.jsonl`'e yazılırken repo kökü `<repo>`, kullanıcı klasörü `~` olarak maskelenir; kayıtlarda makineye
   özel yol kalmaz.
 

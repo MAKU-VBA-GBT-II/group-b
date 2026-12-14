@@ -227,6 +227,7 @@ kaydet("baslangic", {
   python,
   platform: process.platform,
   izin_modu: izinModu,
+  oturum_modu: arac.oturum_modu ?? ayar.oturum_modu ?? null,
   max_red_turu: maxRed,
   zincir: ajanlar.map((a) => a.anahtar),
   ek_argumanlar: arg.ek,
@@ -556,7 +557,9 @@ async function ajanCalistir(ajan, indeks, onceki, redYolu) {
 let modUyarisiVerildi = false;
 async function modAyarla(oturum) {
   // İzinlerin her zaman Çekirdek'e sorulması için ajanın modunu ayardan seçiyoruz.
-  const istenen = ayar.oturum_modu;
+  // Araçların mod adları farklı olduğundan (Claude: default, Codex: read-only/agent/…) önce
+  // aracın kendi oturum_modu'na, yoksa genel oturum_modu'na bakılır (#104).
+  const istenen = arac.oturum_modu ?? ayar.oturum_modu;
   if (!istenen || oturum.modes?.currentModeId === istenen) return;
   const modlar = oturum.modes?.availableModes || [];
   if (modlar.some((m) => m.id === istenen)) {

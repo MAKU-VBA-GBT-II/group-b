@@ -9,7 +9,8 @@
     "codex": {
       "aciklama": "Codex / ChatGPT (resmi ACP adaptörü). Önce `codex login` yapılmış olmalı.",
       "komut": "npx",
-      "argumanlar": ["-y", "@agentclientprotocol/codex-acp"]
+      "argumanlar": ["-y", "@agentclientprotocol/codex-acp"],
+      "oturum_modu": "read-only"
     },
     "vibe": {
       "aciklama": "Mistral Vibe (mistral-vibe kurulumuyla gelir).",
