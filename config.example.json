@@ -9,7 +9,8 @@
     "codex": {
       "aciklama": "Codex / ChatGPT (resmi Zed ACP adaptörü). Önce `codex login` ile oturum açılmış olmalı.",
       "komut": "npx",
-      "argumanlar": ["-y", "@agentclientprotocol/codex-acp"]
+      "argumanlar": ["-y", "@agentclientprotocol/codex-acp"],
+      "oturum_modu": "read-only"
     },
     "vibe": {
       "aciklama": "Mistral Vibe (mistral-vibe kurulumuyla gelen yerleşik ACP komutu).",

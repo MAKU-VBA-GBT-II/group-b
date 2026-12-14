@@ -297,6 +297,7 @@ class TestAjan3Denetim(unittest.TestCase):
         self.assertIn("@agentclientprotocol/claude-agent-acp", araclar["claude"]["argumanlar"])
         self.assertEqual(araclar["codex"]["komut"], "npx")
         self.assertIn("@agentclientprotocol/codex-acp", araclar["codex"]["argumanlar"])
+        self.assertEqual(araclar["codex"].get("oturum_modu"), "read-only")
         self.assertEqual(araclar["vibe"]["komut"], "vibe-acp")
 
 

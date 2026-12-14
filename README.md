@@ -35,7 +35,7 @@ Kullanıcı İşi ──▶ [ Çekirdek (Zed ACP) ]
 
 ## 2. Ön Koşullar
 
-- **Python 3.12+** *(standart başlatıcı `baslat.py` 3.10+ ile çalışır; `requirements.txt` sabit sürümleri için 3.12+ önerilir)*
+- **Python 3.10+** (`baslat.py` ve `requirements.txt` Python 3.10+ ile uyumludur)
 - **Node.js 18+** (`npx` ile birlikte)
 - Yerel oturumu açılmış **en az 1 Zed ACP uyumlu araç**:
   - **Claude Code:** `claude` ile giriş yapılmış olmalı
