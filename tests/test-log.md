@@ -5,6 +5,37 @@
 
 ---
 
+## 5. Koşum: Görev 3 İnşa Haftası 3 — Temiz Klasörde Gerçek ACP Aracıyla (Codex) Canlı Koşu (2026-12-15)
+
+**Test Eden:** Aykut Çakıcı (Ajan 2 — `@Aykuutt`; Çekirdeği yazmayan üye)  
+**İlgili Issue:** [#101](https://github.com/MAKU-VBA-GBT-II/group-b/issues/101) (final kontrol listesi: temiz klasörde kurulum ve canlı koşu)  
+**İşletim Sistemi / Kabuk:** Windows 11 Pro (`win32`)  
+**Python Sürümü:** `3.11.6` (`.venv` izole sanal ortam)  
+**Node.js Sürümü:** `v24.21.0`  
+**ACP Aracı:** `codex` (`npx -y @agentclientprotocol/codex-acp`, ChatGPT hesabıyla `codex login`; oturum modu `read-only`)  
+**Test Edilen Sürüm:** `main` @ `0ad6e3c`, mevcut çalışma klasörü dışında boş bir klasöre sıfırdan `git clone`  
+**Oturum Kaydı:** [`runs/2026-12-15T20-47-50Z-codex`](../runs/2026-12-15T20-47-50Z-codex/oturum.jsonl)
+
+### Adımlar ve Sonuçlar
+
+| No | Adım / Komut | Beklenen | Gerçekleşen Sonuç | Durum |
+|---:|---|---|---|---|
+| **1** | `git clone https://github.com/MAKU-VBA-GBT-II/group-b.git` (boş klasörde) | Temiz kopya | `main` @ `0ad6e3c` | **GEÇTİ** |
+| **2** | `python baslat.py --sadece-kur` (1. kurulum) | `.venv`, `requirements.txt`, `npm install`, Playwright Chromium kurulur, çıkış `0` | `.venv` (Python 3.11.6) oluşturuldu, bağımlılıklar ve Chromium kuruldu. Ortam doğrulaması: Playwright kurulu, `claude`/`codex`/`sahte` hazır (`vibe` bu makinede yok). Çıkış kodu `0` | **GEÇTİ** |
+| **3** | `python baslat.py --sadece-kur` (2. çalıştırma) | Kurulum atlanır | Kurulum atlandı, ortam doğrulaması başarılı. Çıkış kodu `0` | **GEÇTİ** |
+| **4** | `python baslat.py --arac codex --izin sor` | Ajan 1 → 2 → 3 onay, çıkış `0` | Zincir **3/3 onay, 0 red turu**, çıkış kodu **`0`**. Toplam 245 sn (Ajan 1 / 2 / 3: 100 / 52 / 84 sn) | **GEÇTİ** |
+| **5** | Oturum modu ve izinler (`oturum.jsonl`) | Codex `read-only`, izinler Çekirdek'e gelir | Her ajanda `mod`: `agent → read-only`. **3** `izin_karari` (yalnızca üç ajan betiği), üçü de `allow_once` | **GEÇTİ** |
+| **6** | Kayıt maskeleme denetimi | Makine yolu ve e-posta kalmaz | Makine yolu (`C:\Users\...`, `/Users/...`): **0** (Çekirdek `<repo>` / `~` ile maskeledi). Codex'in `auth/status_update` mesajındaki hesap e-postası (2 yer) önceki koşulardaki gibi `<gizlendi>` ile maskelendi. Başka düzenleme yapılmadı. Dosyalar UTF-8 BOM'suz | **GEÇTİ** |
+
+**Zincir çıktısı:** Ajan 1: 9 MGM uyarısı, 36 KGM yol kaydı, 8 akaryakıt fiyatı (`MSG-G3-20261215-A1-001`). Ajan 2: 140 sevkiyat, 27 yüksek/kritik riskli (`MSG-G3-20261215-A2-001`). Ajan 3: denetim `ONAYLANDI`, 23 müşteri bilgilendirme mesajı (`MSG-G3-20261215-A3-001`).
+
+### Notlar
+1. **Codex modeli:** `~/.codex/config.toml` içindeki varsayılan model (`gpt-6-astra`) ChatGPT hesabıyla desteklenmiyor (`docs/coklu-arac-testi.md`, Sorun 1). Koşu süresince `model = "gpt-6-luna"` yapıldı, koşudan sonra eski hâline getirildi. README'deki "hesabınızın desteklediği modeli seçin" notu bu durum içindir.
+2. **İzinlerin yanıtlanması:** Koşu `--izin sor` ile yapıldı. İzin soruları, Çekirdek'in stdin'ine bağlanan küçük bir yardımcı betikle yanıtlandı (kayıtta `kaynak: kullanici_girdi_borusu`). Betik yalnızca üç ajan betiğine ve `skills/`/`docs/` okumalarına izin verecek, geri kalanı reddedecek şekilde ayarlıydı. Gelen 3 isteğin üçü de ajan betikleriydi.
+3. #111'deki 4. koşum `sahte` araçla yapılmıştı. Bu koşu, final kontrol listesindeki "Çekirdeği yazmayan bir üye temiz klasörde kurulum ve canlı koşuyu denemiş" maddesinin gerçek ACP aracıyla kanıtıdır.
+
+---
+
 ## 4. Koşum: Görev 3 İnşa Haftası 3 — Temiz Klasör Provası ve Temizlik Taraması (2026-12-13)
 
 **Test Eden:** İpek Özarslan (Junior — `@ipek0-0`)  
