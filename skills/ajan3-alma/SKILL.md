@@ -10,6 +10,7 @@ description: Ajan 3 için Ajan 2'nin gerçek risk analiz paketini alır; şema, 
 
 ## Girdiler (Parametreli — Çekirdek Uyumlu)
 - `--ajan2-json`: Ajan 2 mesaj paketi (`runs/<oturum-id>/ajan2.json`, varsayılan `data/ajan2_mesaj.json`)
+- `--ajan1-json`: Ajan 1 ham paketi (`runs/<oturum-id>/ajan1.json`); verilirse Ajan 2 sonuçları bağımsız yeniden hesaplanır (Çekirdek her koşuda geçirir)
 - `--sevkiyat-csv`: Şirket sevkiyat verisi (varsayılan `data/lojistik_sevkiyat_g3_ornek.csv`)
 - `--max-yas-gun`: Paket tazelik üst sınırı (varsayılan `7`)
 - `--referans-tarih`: Tazelik kontrolü için referans tarih `YYYY-MM-DD` (varsayılan: bugün)
@@ -22,11 +23,12 @@ description: Ajan 3 için Ajan 2'nin gerçek risk analiz paketini alır; şema, 
 3. **Sayısal Tutarlılık:** `toplam_sevkiyat == aktif_sevkiyat + iptal_sevkiyat` eşitliği sağlanmalı, risk puanları 0–100 arasında olmalıdır (`ERR_NUMERICAL_INCONSISTENCY`, `ERR_INVALID_RISK_SCORE`).
 4. **Kaynak İzlenebilirliği:** Tüm dayanak kaynaklarda geçerli `http://` veya `https://` `kaynak_url` bulunmalıdır (`ERR_INVALID_URL` / `ERR_MISSING_SOURCE` ➔ `hedef_ajan: Ajan_1_WebToplayici`).
 5. **Veri Kümesi Eşleşmesi:** Riskli olarak bildirilen `sevkiyat_id` kayıtları şirket CSV veri setinde mevcut olmalıdır (`ERR_UNKNOWN_SHIPMENT`).
+6. **Bağımsız Yeniden Hesap (#120):** `--ajan1-json` verildiğinde Ajan 3, `ajan2_risk.py`'yi import **etmeden** ham Ajan 1 verisi + şirket CSV'sinden her sevkiyatın risk puanını ve ek gecikmesini kendisi hesaplar; Ajan 2'nin `ozet` metrikleri (toplam/aktif/iptal, yüksek riskli sayısı, ortalama risk), listedeki her yüksek riskli sevkiyatın `risk_puani` / `ek_gecikme_saat` değeri ve listeden düşmüş yüksek riskli sevkiyatlar karşılaştırılır. Uyuşmazlıkta `ERR_RECOMPUTE_MISMATCH`, Ajan 2 paketi başka bir Ajan 1 mesajına dayanıyorsa `ERR_REFERENCE_MISMATCH` ile Ajan 2'ye red zarfı döner. Sonuç `ajan3.json` içindeki `bagimsiz_dogrulama` alanına ve rapora yazılır.
 
 ## Nasıl Çalıştırılır (Çekirdek Akışı — Çapraz-OS)
 Çekirdek, `.venv` Python ortamını `PATH` önüne ekleyerek ve `PYTHONUTF8=1` ile betiği çalıştırır (göreceli yollar `pathlib.Path` ile repo kökünden çözülür; sabit makine yolu kullanılmaz):
 ```bash
-python src/ajan3_denetim.py --ajan2-json runs/<oturum-id>/ajan2.json --cikti runs/<oturum-id>/ajan3.json
+python src/ajan3_denetim.py --ajan2-json runs/<oturum-id>/ajan2.json --ajan1-json runs/<oturum-id>/ajan1.json --cikti runs/<oturum-id>/ajan3.json
 ```
 *(macOS/Linux sistem Python'unda elle çalıştırırken `python3` kullanılabilir.)*
 

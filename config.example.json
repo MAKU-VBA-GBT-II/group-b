@@ -62,7 +62,7 @@
       "cikti": "ajan3.json",
       "red_cikti": "ajan3_red.json",
       "rapor": "ajan3_rapor.md",
-      "komut": "{python} src/ajan3_denetim.py --ajan2-json {girdi} --cikti {cikti} --cikti-md {kosu}/ajan3_rapor.md --cikti-red-json {red_cikti}{ek}",
+      "komut": "{python} src/ajan3_denetim.py --ajan2-json {girdi} --ajan1-json {kosu}/ajan1.json --cikti {cikti} --cikti-md {kosu}/ajan3_rapor.md --cikti-red-json {red_cikti}{ek}",
       "gorev": "Sen LIN şirketinin Ajan 3'üsün (Denetim ve Teslim). Kullanıcının işi: \"{is}\"\n\nÖnce skills/ajan3-alma/SKILL.md, skills/ajan3-isleme/SKILL.md ve skills/ajan3-teslim/SKILL.md dosyalarını oku. Sonra şu komutu repo kökünde aynen çalıştır:\n\n    {komut}\n\nÇıkış kodu 0 ise denetim onaylanmış, rapor {kosu}/ajan3_rapor.md dosyasına yazılmıştır. Çıkış kodu 2 ise Ajan 2 paketi reddedilmiş ve red zarfı {red_cikti} dosyasına yazılmıştır. Komutu değiştirme, başka dosya yazma. Sonunda denetim sonucunu 2-3 cümleyle özetle."
     }
   ]
