@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, mkdirSync, writeFileSync, symlinkSync, rmSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
-import { yolDenetle, ortamTemizle } from "../cekirdek/guvenlik.mjs";
+import { yolDenetle, ortamTemizle, kayitMaskeleyici, yolBicimleri } from "../cekirdek/guvenlik.mjs";
 
 const kok = mkdtempSync(join(tmpdir(), "lin-guvenlik-"));
 const repo = join(kok, "repo");
@@ -80,4 +80,44 @@ test("kaynak ortam nesnesi değiştirilmez", () => {
   const kaynak = { OPENAI_API_KEY: "x", PATH: "p" };
   ortamTemizle(kaynak);
   assert.equal(kaynak.OPENAI_API_KEY, "x");
+});
+
+test("kayıt maskeleme: ACP hesap kimliği (e-posta, organizasyon) gizlenir", () => {
+  const m = kayitMaskeleyici([]);
+  const kayit = {
+    olay: "gelen",
+    mesaj: { method: "auth/status_update", params: { accounts: [{ label: "Claude Pro", email: "ornek.kisi@example.com", organization: "Ornek Org", plan: "pro" }] } },
+  };
+  const satir = m(kayit);
+  assert.ok(!satir.includes("ornek.kisi@example.com") && !satir.includes("Ornek Org"));
+  const geri = JSON.parse(satir);
+  assert.equal(geri.mesaj.params.accounts[0].email, "<gizli>");
+  assert.equal(geri.mesaj.params.accounts[0].organization, "<gizli>");
+  assert.equal(geri.mesaj.params.accounts[0].plan, "pro");
+  assert.equal(geri.mesaj.params.accounts[0].label, "Claude Pro");
+});
+
+test("kayıt maskeleme: metin içindeki e-posta adresi gizlenir, paket sürümleri bozulmaz", () => {
+  const m = kayitMaskeleyici([]);
+  const satir = m({ metin: "giriş yapan: kisi_1@ornek.com.tr; araç: @agentclientprotocol/claude-agent-acp@0.5.1" });
+  assert.ok(!satir.includes("kisi_1@ornek.com.tr"));
+  assert.ok(satir.includes("<e-posta>"));
+  assert.ok(satir.includes("@agentclientprotocol/claude-agent-acp@0.5.1"));
+});
+
+test("kayıt maskeleme: Windows, Git Bash ve WSL yol biçimleri maskelenir", () => {
+  assert.deepEqual(yolBicimleri("C:\\Users\\kisi").sort(), ["/C/Users/kisi", "/c/Users/kisi", "/mnt/c/Users/kisi", "C:/Users/kisi", "C:\\Users\\kisi"].sort());
+  const m = kayitMaskeleyici([["C:\\Users\\kisi\\proje", "<repo>"], ["C:\\Users\\kisi", "~"]]);
+  const satir = m({ a: "C:\\Users\\kisi\\proje\\data\\x.csv", b: "/c/Users/kisi/proje/runs", c: "/c/Users/kisi/.claude", d: "C:/Users/kisi/AppData", e: "/mnt/c/Users/kisi/x" });
+  assert.ok(!satir.includes("kisi"), satir);
+  const geri = JSON.parse(satir);
+  assert.equal(geri.a, "<repo>\\data\\x.csv");
+  assert.equal(geri.b, "<repo>/runs");
+  assert.equal(geri.c, "~/.claude");
+});
+
+test("kayıt maskeleme: POSIX yolları ve kısa yollar", () => {
+  const m = kayitMaskeleyici([["/home/kisi/proje", "<repo>"], ["/home/kisi", "~"], ["/", "x"]]);
+  const geri = JSON.parse(m({ a: "/home/kisi/proje/src", b: "/home/kisi/.npm", c: "/usr/bin" }));
+  assert.deepEqual(geri, { a: "<repo>/src", b: "~/.npm", c: "/usr/bin" });
 });

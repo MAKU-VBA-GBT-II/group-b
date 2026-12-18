@@ -77,3 +77,47 @@ export function ortamTemizle(kaynak) {
   }
   return { ortam, silinen: silinen.sort() };
 }
+
+// ---------- oturum kaydı maskeleme ----------
+// oturum.jsonl repoya kanıt olarak girer. Makineye özel yollar ve hesap kimliği kayda yazılmamalı:
+// claude-agent-acp kimlik doğrulama bildirimlerinde hesap e-postasını ve organizasyon adını gönderir;
+// Git Bash / MSYS yolları "/c/Users/..." biçimindedir.
+
+/** Değeri "<gizli>" yapılan kimlik alanları (anahtar adına göre, büyük/küçük harf duyarsız). */
+const KIMLIK_ALANI = /^(e-?mail|user_?e-?mail|organi[sz]ation(_?(name|id|uuid))?|org_?(name|id|uuid)|account_?(id|uuid)|user_?(id|uuid))$/i;
+/** Metnin içinde kalan e-posta adresleri. */
+const EPOSTA = /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/g;
+
+/**
+ * Bir yolun kayıtta görülebilecek biçimleri: "C:\\x", "C:/x", "/c/x" (Git Bash), "/C/x", "/mnt/c/x" (WSL).
+ * @param {string} yol
+ * @returns {string[]}
+ */
+export function yolBicimleri(yol) {
+  if (typeof yol !== "string" || yol.length <= 3) return [];
+  const ileri = yol.split("\\").join("/");
+  const bicimler = new Set([yol, ileri]);
+  const m = /^([A-Za-z]):\/(.*)$/.exec(ileri);
+  if (m) {
+    const [, surucu, kalan] = m;
+    for (const b of [`/${surucu.toLowerCase()}/${kalan}`, `/${surucu.toUpperCase()}/${kalan}`, `/mnt/${surucu.toLowerCase()}/${kalan}`]) bicimler.add(b);
+  }
+  return [...bicimler];
+}
+
+/**
+ * Kayıt nesnesini maskelenmiş JSON satırına çeviren fonksiyon üretir.
+ * @param {Array<[string, string]>} yollar [yol, yerine] çiftleri, örn. [[repoKoku, "<repo>"], [homedir(), "~"]]
+ * @returns {(kayit: unknown) => string}
+ */
+export function kayitMaskeleyici(yollar) {
+  const ciftler = yollar
+    .flatMap(([yol, yerine]) => yolBicimleri(yol).map((y) => [JSON.stringify(y).slice(1, -1), yerine]))
+    .sort((a, b) => b[0].length - a[0].length); // uzun yol önce: repo kullanıcı klasörünün içinde olabilir
+  return (kayit) => {
+    let metin = JSON.stringify(kayit, (anahtar, deger) =>
+      KIMLIK_ALANI.test(anahtar) && (typeof deger === "string" || typeof deger === "number") ? "<gizli>" : deger);
+    for (const [aranan, yerine] of ciftler) metin = metin.split(aranan).join(yerine);
+    return metin.replace(EPOSTA, "<e-posta>");
+  };
+}
