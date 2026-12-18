@@ -95,6 +95,14 @@ python baslat.py --web                              # Şirket web paneli (http:/
 
 Şirket verileri `panel_veri/` klasöründe tutulur ve `.gitignore` ile repoya girmez.
 
+**Tarih penceresi:** Hava/yol uyarıları yalnızca Ajan 1 verisinin toplandığı gün ve sonraki 2 gün içindeki sevkiyatlara uygulanır (Ayarlar → *Tahmin penceresi*, varsayılan 3 gün). Daha ileri ya da geçmiş tarihli sevkiyatlar işaretlenir ve uyarı puanı almaz; böylece paneldeki tarih aralığı sonucu gerçekten değiştirir.
+
+**Gerçek koşudan ekran görüntüleri** — Claude Code ile panelden başlatılan, 4 izni elle onaylanmış canlı koşu: [`runs/2026-12-18T20-53-24Z-claude`](runs/2026-12-18T20-53-24Z-claude) (350 sevkiyat, 70'i pencere içinde, 8 yüksek riskli, 5 müşteri mesajı, Ajan 3 bağımsız denetim uyumlu):
+
+![Web paneli — riskli sevkiyatlar](visuals/web-panel-riskli-sevkiyatlar.jpg)
+
+![Web paneli — müşteri mesajları](visuals/web-panel-musteri-mesajlari.jpg)
+
 ---
 
 ## 4. `config.example.json` Kullanımı ve Araç Seçimi

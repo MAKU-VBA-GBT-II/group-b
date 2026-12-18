@@ -1,0 +1,580 @@
+{
+  "mesaj_id": "MSG-G3-20261218-A2-001",
+  "uretim_zamani": "2026-12-18T20:56:33Z",
+  "kaynak_ajan": "Ajan_2_RiskAnaliz",
+  "hedef_ajan": "Ajan_3_Denetim",
+  "referans_mesaj_id": "MSG-G3-20261218-A1-001",
+  "durum": "onay",
+  "kaynaklar": [
+    {
+      "kaynak": "MGM",
+      "kaynak_url": "https://www.mgm.gov.tr/Meteouyari/turkiye.aspx?Gun=1",
+      "erisim_tarihi": "2026-12-18",
+      "kayit_sayisi": 0,
+      "not": "Ajan 1 kaynağı kontrol etti; güncel uyarı/kayıt yok."
+    },
+    {
+      "kaynak": "KGM",
+      "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+      "erisim_tarihi": "2026-12-18"
+    },
+    {
+      "kaynak": "AKARYAKIT",
+      "kaynak_url": "https://www.petrolofisi.com.tr/akaryakit-fiyatlari",
+      "erisim_tarihi": "2026-12-18"
+    }
+  ],
+  "ozet": {
+    "toplam_sevkiyat": 350,
+    "aktif_sevkiyat": 341,
+    "iptal_sevkiyat": 9,
+    "yuksek_ve_kritik_risk_sayisi": 8,
+    "ortalama_risk_puani": 11.01,
+    "ortalama_motorin_tl": 87.44,
+    "genel_yakit_carpani": 1.0287,
+    "en_riskli_rotalar": [
+      {
+        "rota": "Trabzon -> Antalya",
+        "aktif_sevkiyat": 10,
+        "ortalama_risk_puani": 37.0,
+        "yuksek_riskli_adet": 4
+      },
+      {
+        "rota": "Izmir -> Antalya",
+        "aktif_sevkiyat": 10,
+        "ortalama_risk_puani": 27.0,
+        "yuksek_riskli_adet": 1
+      },
+      {
+        "rota": "Istanbul -> Trabzon",
+        "aktif_sevkiyat": 6,
+        "ortalama_risk_puani": 24.17,
+        "yuksek_riskli_adet": 0
+      },
+      {
+        "rota": "Adana -> Istanbul",
+        "aktif_sevkiyat": 6,
+        "ortalama_risk_puani": 21.67,
+        "yuksek_riskli_adet": 0
+      },
+      {
+        "rota": "Antalya -> Izmir",
+        "aktif_sevkiyat": 3,
+        "ortalama_risk_puani": 21.67,
+        "yuksek_riskli_adet": 0
+      }
+    ],
+    "tarih_penceresi": {
+      "ufuk_gun": 3,
+      "referans_tarih": "2026-12-18",
+      "son_gecerli_tarih": "2026-12-20",
+      "ufuk_ici": 70,
+      "ufuk_disi": 271,
+      "gecmis": 0
+    },
+    "ajan1_mesaj_id": "MSG-G3-20261218-A1-001",
+    "ajan1_uretim_zamani": "2026-12-18T20:55:18Z",
+    "uretim_zamani": "2026-12-18T20:56:33Z"
+  },
+  "yuksek_riskli_sevkiyatlar": [
+    {
+      "sevkiyat_id": "SVK-LINLO-0114",
+      "tarih": "2026-12-19",
+      "rota": "Izmir -> Antalya",
+      "tasima_modu": "kara",
+      "durum": "gecikmeli",
+      "baz_ucret_tl": "2352.00",
+      "yakit_etkili_ucret_tl": "2415.74",
+      "risk_puani": 75,
+      "risk_seviyesi": "yuksek",
+      "ek_gecikme_saat": 16.0,
+      "tahmini_teslim_suresi_saat": "47.0",
+      "risk_nedenleri": [
+        "operasyonel_gecikme",
+        "yuksek_akaryakit_maliyeti",
+        "kgm_tek_serit_İzmir Çevre otoyolunun Sanayi kavşak kolları ile Fahrettin Altay kavşak kolları",
+        "kgm_kapali_Hadim-Alanya (42-65)"
+      ],
+      "dayanak_kaynaklar": [
+        {
+          "kaynak": "AKARYAKIT",
+          "detay": "Izmir motorin 87.3 TL/LT",
+          "kaynak_url": "https://www.petrolofisi.com.tr/akaryakit-fiyatlari",
+          "erisim_tarihi": "2026-12-18"
+        },
+        {
+          "kaynak": "KGM",
+          "detay": "Hadim-Alanya (42-65) (kapali)",
+          "puana_eklendi": true,
+          "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+          "erisim_tarihi": "2026-12-18"
+        },
+        {
+          "kaynak": "KGM",
+          "detay": "İzmir Çevre otoyolunun Sanayi kavşak kolları ile Fahrettin Altay kavşak kolları (tek_serit)",
+          "puana_eklendi": true,
+          "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+          "erisim_tarihi": "2026-12-18"
+        }
+      ],
+      "tahmin_penceresi": "ufuk_ici",
+      "ajan1_mesaj_id": "MSG-G3-20261218-A1-001",
+      "uretim_zamani": "2026-12-18T20:56:33Z"
+    },
+    {
+      "sevkiyat_id": "SVK-LINLO-0200",
+      "tarih": "2026-12-20",
+      "rota": "Trabzon -> Antalya",
+      "tasima_modu": "kara",
+      "durum": "zamaninda",
+      "baz_ucret_tl": "4943.50",
+      "yakit_etkili_ucret_tl": "5106.14",
+      "risk_puani": 75,
+      "risk_seviyesi": "yuksek",
+      "ek_gecikme_saat": 24.0,
+      "tahmini_teslim_suresi_saat": "45.1",
+      "risk_nedenleri": [
+        "yuksek_akaryakit_maliyeti",
+        "kgm_kapali_Ovit Dağı Geçidi (53-35)",
+        "kgm_kapali_Hadim-Alanya (42-65)"
+      ],
+      "dayanak_kaynaklar": [
+        {
+          "kaynak": "AKARYAKIT",
+          "detay": "Trabzon motorin 87.8 TL/LT",
+          "kaynak_url": "https://www.petrolofisi.com.tr/akaryakit-fiyatlari",
+          "erisim_tarihi": "2026-12-18"
+        },
+        {
+          "kaynak": "KGM",
+          "detay": "Hadim-Alanya (42-65) (kapali)",
+          "puana_eklendi": true,
+          "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+          "erisim_tarihi": "2026-12-18"
+        },
+        {
+          "kaynak": "KGM",
+          "detay": "Ovit Dağı Geçidi (53-35) (kapali)",
+          "puana_eklendi": true,
+          "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+          "erisim_tarihi": "2026-12-18"
+        },
+        {
+          "kaynak": "KGM",
+          "detay": "Trabzon-Gümüşhane İl Sınırı-Salmankaş Geçidi (29-26) (kapali)",
+          "puana_eklendi": false,
+          "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+          "erisim_tarihi": "2026-12-18"
+        },
+        {
+          "kaynak": "KGM",
+          "detay": "Salmankaş Geçidi-Arpalı-Bayburt (69-75) (kapali)",
+          "puana_eklendi": false,
+          "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+          "erisim_tarihi": "2026-12-18"
+        },
+        {
+          "kaynak": "KGM",
+          "detay": "OF-ÇAYKARA-BAYBURT (SOĞANLI GEÇİDİ) (915-01) (kapali)",
+          "puana_eklendi": false,
+          "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+          "erisim_tarihi": "2026-12-18"
+        },
+        {
+          "kaynak": "KGM",
+          "detay": "OF-ÇAYKARA-BAYBURT (SOĞANLI GEÇİDİ) (915-02) (kapali)",
+          "puana_eklendi": false,
+          "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+          "erisim_tarihi": "2026-12-18"
+        },
+        {
+          "kaynak": "KGM",
+          "detay": "Trabzon-Maçka-Trabzon-Gümüşhane İl Sınırı yolunun 38. km. sinde bulunan Şehit Saner Ayar Tün... (kapali)",
+          "puana_eklendi": false,
+          "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+          "erisim_tarihi": "2026-12-18"
+        }
+      ],
+      "tahmin_penceresi": "ufuk_ici",
+      "ajan1_mesaj_id": "MSG-G3-20261218-A1-001",
+      "uretim_zamani": "2026-12-18T20:56:33Z"
+    },
+    {
+      "sevkiyat_id": "SVK-LINLO-0246",
+      "tarih": "2026-12-20",
+      "rota": "Trabzon -> Antalya",
+      "tasima_modu": "kara",
+      "durum": "zamaninda",
+      "baz_ucret_tl": "2930.50",
+      "yakit_etkili_ucret_tl": "3026.91",
+      "risk_puani": 75,
+      "risk_seviyesi": "yuksek",
+      "ek_gecikme_saat": 24.0,
+      "tahmini_teslim_suresi_saat": "47.5",
+      "risk_nedenleri": [
+        "yuksek_akaryakit_maliyeti",
+        "kgm_kapali_Ovit Dağı Geçidi (53-35)",
+        "kgm_kapali_Hadim-Alanya (42-65)"
+      ],
+      "dayanak_kaynaklar": [
+        {
+          "kaynak": "AKARYAKIT",
+          "detay": "Trabzon motorin 87.8 TL/LT",
+          "kaynak_url": "https://www.petrolofisi.com.tr/akaryakit-fiyatlari",
+          "erisim_tarihi": "2026-12-18"
+        },
+        {
+          "kaynak": "KGM",
+          "detay": "Hadim-Alanya (42-65) (kapali)",
+          "puana_eklendi": true,
+          "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+          "erisim_tarihi": "2026-12-18"
+        },
+        {
+          "kaynak": "KGM",
+          "detay": "Ovit Dağı Geçidi (53-35) (kapali)",
+          "puana_eklendi": true,
+          "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+          "erisim_tarihi": "2026-12-18"
+        },
+        {
+          "kaynak": "KGM",
+          "detay": "Trabzon-Gümüşhane İl Sınırı-Salmankaş Geçidi (29-26) (kapali)",
+          "puana_eklendi": false,
+          "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+          "erisim_tarihi": "2026-12-18"
+        },
+        {
+          "kaynak": "KGM",
+          "detay": "Salmankaş Geçidi-Arpalı-Bayburt (69-75) (kapali)",
+          "puana_eklendi": false,
+          "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+          "erisim_tarihi": "2026-12-18"
+        },
+        {
+          "kaynak": "KGM",
+          "detay": "OF-ÇAYKARA-BAYBURT (SOĞANLI GEÇİDİ) (915-01) (kapali)",
+          "puana_eklendi": false,
+          "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+          "erisim_tarihi": "2026-12-18"
+        },
+        {
+          "kaynak": "KGM",
+          "detay": "OF-ÇAYKARA-BAYBURT (SOĞANLI GEÇİDİ) (915-02) (kapali)",
+          "puana_eklendi": false,
+          "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+          "erisim_tarihi": "2026-12-18"
+        },
+        {
+          "kaynak": "KGM",
+          "detay": "Trabzon-Maçka-Trabzon-Gümüşhane İl Sınırı yolunun 38. km. sinde bulunan Şehit Saner Ayar Tün... (kapali)",
+          "puana_eklendi": false,
+          "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+          "erisim_tarihi": "2026-12-18"
+        }
+      ],
+      "tahmin_penceresi": "ufuk_ici",
+      "ajan1_mesaj_id": "MSG-G3-20261218-A1-001",
+      "uretim_zamani": "2026-12-18T20:56:33Z"
+    },
+    {
+      "sevkiyat_id": "SVK-LINLO-0247",
+      "tarih": "2026-12-18",
+      "rota": "Trabzon -> Antalya",
+      "tasima_modu": "kara",
+      "durum": "zamaninda",
+      "baz_ucret_tl": "2370.00",
+      "yakit_etkili_ucret_tl": "2447.97",
+      "risk_puani": 75,
+      "risk_seviyesi": "yuksek",
+      "ek_gecikme_saat": 24.0,
+      "tahmini_teslim_suresi_saat": "48.4",
+      "risk_nedenleri": [
+        "yuksek_akaryakit_maliyeti",
+        "kgm_kapali_Ovit Dağı Geçidi (53-35)",
+        "kgm_kapali_Hadim-Alanya (42-65)"
+      ],
+      "dayanak_kaynaklar": [
+        {
+          "kaynak": "AKARYAKIT",
+          "detay": "Trabzon motorin 87.8 TL/LT",
+          "kaynak_url": "https://www.petrolofisi.com.tr/akaryakit-fiyatlari",
+          "erisim_tarihi": "2026-12-18"
+        },
+        {
+          "kaynak": "KGM",
+          "detay": "Hadim-Alanya (42-65) (kapali)",
+          "puana_eklendi": true,
+          "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+          "erisim_tarihi": "2026-12-18"
+        },
+        {
+          "kaynak": "KGM",
+          "detay": "Ovit Dağı Geçidi (53-35) (kapali)",
+          "puana_eklendi": true,
+          "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+          "erisim_tarihi": "2026-12-18"
+        },
+        {
+          "kaynak": "KGM",
+          "detay": "Trabzon-Gümüşhane İl Sınırı-Salmankaş Geçidi (29-26) (kapali)",
+          "puana_eklendi": false,
+          "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+          "erisim_tarihi": "2026-12-18"
+        },
+        {
+          "kaynak": "KGM",
+          "detay": "Salmankaş Geçidi-Arpalı-Bayburt (69-75) (kapali)",
+          "puana_eklendi": false,
+          "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+          "erisim_tarihi": "2026-12-18"
+        },
+        {
+          "kaynak": "KGM",
+          "detay": "OF-ÇAYKARA-BAYBURT (SOĞANLI GEÇİDİ) (915-01) (kapali)",
+          "puana_eklendi": false,
+          "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+          "erisim_tarihi": "2026-12-18"
+        },
+        {
+          "kaynak": "KGM",
+          "detay": "OF-ÇAYKARA-BAYBURT (SOĞANLI GEÇİDİ) (915-02) (kapali)",
+          "puana_eklendi": false,
+          "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+          "erisim_tarihi": "2026-12-18"
+        },
+        {
+          "kaynak": "KGM",
+          "detay": "Trabzon-Maçka-Trabzon-Gümüşhane İl Sınırı yolunun 38. km. sinde bulunan Şehit Saner Ayar Tün... (kapali)",
+          "puana_eklendi": false,
+          "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+          "erisim_tarihi": "2026-12-18"
+        }
+      ],
+      "tahmin_penceresi": "ufuk_ici",
+      "ajan1_mesaj_id": "MSG-G3-20261218-A1-001",
+      "uretim_zamani": "2026-12-18T20:56:33Z"
+    },
+    {
+      "sevkiyat_id": "SVK-LINLO-0348",
+      "tarih": "2026-12-19",
+      "rota": "Trabzon -> Antalya",
+      "tasima_modu": "kara",
+      "durum": "zamaninda",
+      "baz_ucret_tl": "3029.00",
+      "yakit_etkili_ucret_tl": "3128.65",
+      "risk_puani": 75,
+      "risk_seviyesi": "yuksek",
+      "ek_gecikme_saat": 24.0,
+      "tahmini_teslim_suresi_saat": "45.7",
+      "risk_nedenleri": [
+        "yuksek_akaryakit_maliyeti",
+        "kgm_kapali_Ovit Dağı Geçidi (53-35)",
+        "kgm_kapali_Hadim-Alanya (42-65)"
+      ],
+      "dayanak_kaynaklar": [
+        {
+          "kaynak": "AKARYAKIT",
+          "detay": "Trabzon motorin 87.8 TL/LT",
+          "kaynak_url": "https://www.petrolofisi.com.tr/akaryakit-fiyatlari",
+          "erisim_tarihi": "2026-12-18"
+        },
+        {
+          "kaynak": "KGM",
+          "detay": "Hadim-Alanya (42-65) (kapali)",
+          "puana_eklendi": true,
+          "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+          "erisim_tarihi": "2026-12-18"
+        },
+        {
+          "kaynak": "KGM",
+          "detay": "Ovit Dağı Geçidi (53-35) (kapali)",
+          "puana_eklendi": true,
+          "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+          "erisim_tarihi": "2026-12-18"
+        },
+        {
+          "kaynak": "KGM",
+          "detay": "Trabzon-Gümüşhane İl Sınırı-Salmankaş Geçidi (29-26) (kapali)",
+          "puana_eklendi": false,
+          "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+          "erisim_tarihi": "2026-12-18"
+        },
+        {
+          "kaynak": "KGM",
+          "detay": "Salmankaş Geçidi-Arpalı-Bayburt (69-75) (kapali)",
+          "puana_eklendi": false,
+          "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+          "erisim_tarihi": "2026-12-18"
+        },
+        {
+          "kaynak": "KGM",
+          "detay": "OF-ÇAYKARA-BAYBURT (SOĞANLI GEÇİDİ) (915-01) (kapali)",
+          "puana_eklendi": false,
+          "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+          "erisim_tarihi": "2026-12-18"
+        },
+        {
+          "kaynak": "KGM",
+          "detay": "OF-ÇAYKARA-BAYBURT (SOĞANLI GEÇİDİ) (915-02) (kapali)",
+          "puana_eklendi": false,
+          "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+          "erisim_tarihi": "2026-12-18"
+        },
+        {
+          "kaynak": "KGM",
+          "detay": "Trabzon-Maçka-Trabzon-Gümüşhane İl Sınırı yolunun 38. km. sinde bulunan Şehit Saner Ayar Tün... (kapali)",
+          "puana_eklendi": false,
+          "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+          "erisim_tarihi": "2026-12-18"
+        }
+      ],
+      "tahmin_penceresi": "ufuk_ici",
+      "ajan1_mesaj_id": "MSG-G3-20261218-A1-001",
+      "uretim_zamani": "2026-12-18T20:56:33Z"
+    },
+    {
+      "sevkiyat_id": "SVK-LINLO-0106",
+      "tarih": "2026-12-19",
+      "rota": "Trabzon -> Ankara",
+      "tasima_modu": "kara",
+      "durum": "gecikmeli",
+      "baz_ucret_tl": "1549.50",
+      "yakit_etkili_ucret_tl": "1600.48",
+      "risk_puani": 60,
+      "risk_seviyesi": "yuksek",
+      "ek_gecikme_saat": 12.0,
+      "tahmini_teslim_suresi_saat": "47.8",
+      "risk_nedenleri": [
+        "operasyonel_gecikme",
+        "yuksek_akaryakit_maliyeti",
+        "kgm_kapali_Ovit Dağı Geçidi (53-35)"
+      ],
+      "dayanak_kaynaklar": [
+        {
+          "kaynak": "AKARYAKIT",
+          "detay": "Trabzon motorin 87.8 TL/LT",
+          "kaynak_url": "https://www.petrolofisi.com.tr/akaryakit-fiyatlari",
+          "erisim_tarihi": "2026-12-18"
+        },
+        {
+          "kaynak": "KGM",
+          "detay": "Ovit Dağı Geçidi (53-35) (kapali)",
+          "puana_eklendi": true,
+          "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+          "erisim_tarihi": "2026-12-18"
+        },
+        {
+          "kaynak": "KGM",
+          "detay": "Trabzon-Gümüşhane İl Sınırı-Salmankaş Geçidi (29-26) (kapali)",
+          "puana_eklendi": false,
+          "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+          "erisim_tarihi": "2026-12-18"
+        },
+        {
+          "kaynak": "KGM",
+          "detay": "Salmankaş Geçidi-Arpalı-Bayburt (69-75) (kapali)",
+          "puana_eklendi": false,
+          "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+          "erisim_tarihi": "2026-12-18"
+        },
+        {
+          "kaynak": "KGM",
+          "detay": "OF-ÇAYKARA-BAYBURT (SOĞANLI GEÇİDİ) (915-01) (kapali)",
+          "puana_eklendi": false,
+          "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+          "erisim_tarihi": "2026-12-18"
+        },
+        {
+          "kaynak": "KGM",
+          "detay": "OF-ÇAYKARA-BAYBURT (SOĞANLI GEÇİDİ) (915-02) (kapali)",
+          "puana_eklendi": false,
+          "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+          "erisim_tarihi": "2026-12-18"
+        },
+        {
+          "kaynak": "KGM",
+          "detay": "Trabzon-Maçka-Trabzon-Gümüşhane İl Sınırı yolunun 38. km. sinde bulunan Şehit Saner Ayar Tün... (kapali)",
+          "puana_eklendi": false,
+          "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+          "erisim_tarihi": "2026-12-18"
+        }
+      ],
+      "tahmin_penceresi": "ufuk_ici",
+      "ajan1_mesaj_id": "MSG-G3-20261218-A1-001",
+      "uretim_zamani": "2026-12-18T20:56:33Z"
+    },
+    {
+      "sevkiyat_id": "SVK-LINLO-0335",
+      "tarih": "2026-12-19",
+      "rota": "Gaziantep -> Antalya",
+      "tasima_modu": "kara",
+      "durum": "gecikmeli",
+      "baz_ucret_tl": "3867.50",
+      "yakit_etkili_ucret_tl": "4004.02",
+      "risk_puani": 60,
+      "risk_seviyesi": "yuksek",
+      "ek_gecikme_saat": 12.0,
+      "tahmini_teslim_suresi_saat": "48.8",
+      "risk_nedenleri": [
+        "operasyonel_gecikme",
+        "yuksek_akaryakit_maliyeti",
+        "kgm_kapali_Hadim-Alanya (42-65)"
+      ],
+      "dayanak_kaynaklar": [
+        {
+          "kaynak": "AKARYAKIT",
+          "detay": "Gaziantep motorin 88.0 TL/LT",
+          "kaynak_url": "https://www.petrolofisi.com.tr/akaryakit-fiyatlari",
+          "erisim_tarihi": "2026-12-18"
+        },
+        {
+          "kaynak": "KGM",
+          "detay": "Hadim-Alanya (42-65) (kapali)",
+          "puana_eklendi": true,
+          "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+          "erisim_tarihi": "2026-12-18"
+        }
+      ],
+      "tahmin_penceresi": "ufuk_ici",
+      "ajan1_mesaj_id": "MSG-G3-20261218-A1-001",
+      "uretim_zamani": "2026-12-18T20:56:33Z"
+    },
+    {
+      "sevkiyat_id": "SVK-LINLO-0339",
+      "tarih": "2026-12-19",
+      "rota": "Antalya -> Ankara",
+      "tasima_modu": "kara",
+      "durum": "gecikmeli",
+      "baz_ucret_tl": "2548.50",
+      "yakit_etkili_ucret_tl": "2650.44",
+      "risk_puani": 60,
+      "risk_seviyesi": "yuksek",
+      "ek_gecikme_saat": 12.0,
+      "tahmini_teslim_suresi_saat": "32.7",
+      "risk_nedenleri": [
+        "operasyonel_gecikme",
+        "yuksek_akaryakit_maliyeti",
+        "kgm_kapali_Hadim-Alanya (42-65)"
+      ],
+      "dayanak_kaynaklar": [
+        {
+          "kaynak": "AKARYAKIT",
+          "detay": "Antalya motorin 88.4 TL/LT",
+          "kaynak_url": "https://www.petrolofisi.com.tr/akaryakit-fiyatlari",
+          "erisim_tarihi": "2026-12-18"
+        },
+        {
+          "kaynak": "KGM",
+          "detay": "Hadim-Alanya (42-65) (kapali)",
+          "puana_eklendi": true,
+          "kaynak_url": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+          "erisim_tarihi": "2026-12-18"
+        }
+      ],
+      "tahmin_penceresi": "ufuk_ici",
+      "ajan1_mesaj_id": "MSG-G3-20261218-A1-001",
+      "uretim_zamani": "2026-12-18T20:56:33Z"
+    }
+  ]
+}
