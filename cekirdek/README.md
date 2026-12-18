@@ -110,6 +110,9 @@ node cekirdek/cekirdek.mjs --max-red 1 ...                  # red üst sınırı
 | `giden` / `gelen` | ham JSON-RPC mesajları |
 | `arac_stderr` / `ayristirilamayan` | ACP alt sürecinin stderr çıktısı veya JSON dışı stdout satırları |
 | `sonuc` / `hata` / `bitis` | zincirin sonucu ve adım tablosu, hata mesajı, çıkış kodu |
+| `guvenlik_reddi` | reddedilen `fs/read_text_file` / `fs/write_text_file` isteği: `islem`, `yol`, `neden` |
+| `ortam_temizligi` | ACP aracına aktarılmayan API anahtarı değişkenlerinin **yalnızca adları** |
+| `zaman_asimi` | süresi dolan ajan adımı (`zaman_asimi_sn`); ardından `session/cancel` gönderilir |
 
 Sadece izi görmek için (Linux / macOS):
 
@@ -123,6 +126,20 @@ Windows PowerShell'de:
 Select-String -Pattern '"olay":"(ajan_basladi|arac_izi|izin_karari|red|geri_gonderme|sonuc)"' runs/<oturum-id>/oturum.jsonl
 ```
 
+## Güvenlik (#119)
+- **Dosya yol sınırı:** Ajanın `fs/read_text_file` isteği yalnızca repo kökü içinde, `fs/write_text_file` isteği
+  yalnızca o koşunun klasöründe (ve `yazilabilir_dizinler`'de) karşılanır. `..`, mutlak yol, başka sürücü, repo
+  dışına giden sembolik bağ ve `.git/` erişimi JSON-RPC hatasıyla (`-32602`) reddedilir ve `guvenlik_reddi` olarak kaydedilir.
+- **API anahtarı ortam temizliği:** `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `OPENAI_API_KEY`, `CODEX_API_KEY`,
+  `MISTRAL_API_KEY`, `GEMINI_API_KEY`, `GOOGLE_API_KEY` ve adı `_API_KEY` ile biten her değişken ACP alt sürecine
+  aktarılmaz; araç kullanıcının yerel oturumuyla çalışır. Kayda değerler değil, yalnızca adlar yazılır.
+- **Zaman aşımı:** Bir ajan adımı `zaman_asimi_sn` içinde bitmezse Çekirdek `session/cancel` gönderir ve zincir
+  kontrollü durur (çıkış `3`).
+- Not: ajanın kendi araçlarıyla çalıştırdığı komutlar (Claude Code / Codex terminali) bu yol sınırına girmez; onlar
+  her seferinde izin ekranına gelir (`izin_modu: sor`).
+- Testler: `node --test tests/test_cekirdek_guvenlik.mjs`; uçtan uca senaryolar 3-OS CI'da sahte ajanla
+  (`SAHTE_KACIS=1`, `SAHTE_BEKLE=sn`) koşar.
+
 ## config.json
 | Alan | Anlamı |
 |---|---|
@@ -132,6 +149,8 @@ Select-String -Pattern '"olay":"(ajan_basladi|arac_izi|izin_karari|red|geri_gond
 | `izin_modu` | `sor` (varsayılan), `evet` (hepsine bir kez izin), `hayir` (hepsini reddet) |
 | `oturum_modu` | Her oturumda `session/set_mode` ile seçilen mod. Claude için `default`, izinlerin Çekirdek'e gelmesini sağlar |
 | `max_red_turu` | En fazla kaç kez geri gönderileceği (varsayılan `2`) |
+| `zaman_asimi_sn` | Her ajan adımının süre sınırı (varsayılan `900`, `0` = kapalı). Ajan bazında `ajanlar[].zaman_asimi_sn`, komut satırında `--zaman-asimi sn` ile değişir. Kullanıcı izin ekranındayken süre işlemez |
+| `yazilabilir_dizinler` | Ajanın `fs/write_text_file` ile yazabileceği ek dizinler (repo köküne göre). Koşu klasörü her zaman yazılabilir |
 | `varsayilan_is` | İş verilmezse kullanılan iş metni |
 | `ajanlar[]` | Zincir sırası. `anahtar`, `ad`, `kod` (mesajlardaki ajan adı), `cikti`, `red_cikti`, `komut`, `gorev` (prompt şablonu), `zorunlu_diziler`, `red_parametresi`, `sahte_komut` |
 
