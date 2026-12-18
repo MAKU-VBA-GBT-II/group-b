@@ -39,8 +39,10 @@ python baslat.py --arac sahte --izin evet   # diğer argümanlar Çekirdek'e ayn
   kendisine sorulduğu modu seçer. Mod adları araca göre değişir: Claude'da `default`, Codex'te `read-only`
   (Codex `default`'u tanımaz; `agent` modunda izin sormadan ayrı bir Windows hesabında çalışır ve `python`'u
   bulamaz). Bu yüzden `araclar.<ad>.oturum_modu` varsa o, yoksa genel `oturum_modu` kullanılır.
-- `oturum.jsonl`'e yazılırken repo kökü `<repo>`, kullanıcı klasörü `~` olarak maskelenir; kayıtlarda makineye
-  özel yol kalmaz.
+- `oturum.jsonl`'e yazılırken repo kökü `<repo>`, kullanıcı klasörü `~` olarak maskelenir (Windows `C:\\…`,
+  `C:/…`, Git Bash `/c/…` ve WSL `/mnt/c/…` biçimleri dahil); kayıtlarda makineye özel yol kalmaz. ACP aracının
+  gönderdiği hesap kimliği (`email`, `organization`, `account_id` vb. alanlar) `<gizli>`, metin içinde kalan
+  e-posta adresleri `<e-posta>` olarak yazılır.
 
 ## Çalıştırma
 Repo kök dizininden (`python baslat.py ...` ile aynı argümanlar):
