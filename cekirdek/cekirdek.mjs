@@ -28,6 +28,7 @@ import { readFileSync, writeFileSync, mkdirSync, appendFileSync, existsSync, ren
 import { resolve, dirname, isAbsolute, join, relative, delimiter, extname } from "node:path";
 import { homedir } from "node:os";
 import { fileURLToPath } from "node:url";
+import { yolDenetle, ortamTemizle } from "./guvenlik.mjs";
 
 const PROTOKOL_SURUMU = 1;
 const BURASI = dirname(fileURLToPath(import.meta.url));
@@ -38,13 +39,14 @@ const CIKIS = { onay: 0, hata: 1, kullanim: 2, kontrollu_durus: 3, iptal: 130 };
 
 // ---------- argümanlar ve ayar ----------
 function argumanlariAyristir(argv) {
-  const sonuc = { ayar: join(BURASI, "config.json"), arac: null, izin: null, maxRed: null, ek: {}, is: [] };
+  const sonuc = { ayar: join(BURASI, "config.json"), arac: null, izin: null, maxRed: null, zamanAsimi: null, ek: {}, is: [] };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--ayar") sonuc.ayar = argv[++i];
     else if (a === "--arac") sonuc.arac = argv[++i];
     else if (a === "--izin") sonuc.izin = argv[++i];
     else if (a === "--max-red") sonuc.maxRed = Number(argv[++i]);
+    else if (a === "--zaman-asimi") sonuc.zamanAsimi = Number(argv[++i]);
     else if (a === "--ek") {
       const [anahtar, ...deger] = String(argv[++i]).split("=");
       sonuc.ek[anahtar] = deger.join("=");
@@ -60,6 +62,7 @@ if (arg.yardim) {
   --arac ad          config.json'daki ACP aracı (claude, codex, vibe, sahte)
   --izin kip         sor (varsayılan) | evet | hayir
   --max-red n        en fazla kaç red turu (varsayılan: config max_red_turu)
+  --zaman-asimi sn   her ajan adımı için süre sınırı, 0 = kapalı (varsayılan: config zaman_asimi_sn)
   --ek ajanN="..."   o ajanın betiğine eklenecek argümanlar (ör. --ek ajan3="--max-ort-risk 10")
   --ayar dosya       başka bir config.json
 İş metni ve araç verilmezse ve terminal etkileşimliyse ikisi de sorulur.`);
@@ -85,6 +88,10 @@ if (!["sor", "evet", "hayir"].includes(izinModu)) {
   process.exit(CIKIS.kullanim);
 }
 const maxRed = Number.isInteger(arg.maxRed) ? arg.maxRed : Number(ayar.max_red_turu ?? 2);
+if (arg.zamanAsimi !== null && !(arg.zamanAsimi >= 0)) {
+  console.error("Hata: --zaman-asimi 0 veya pozitif bir saniye olmalı");
+  process.exit(CIKIS.kullanim);
+}
 for (const k of Object.keys(arg.ek)) {
   if (!ajanlar.some((a) => a.anahtar === k)) {
     console.error(`Hata: --ek ${k}=… tanımsız ajan. Tanımlı: ${ajanlar.map((a) => a.anahtar).join(", ")}`);
@@ -244,7 +251,14 @@ if (!komutYolu) {
   process.exit(CIKIS.hata);
 }
 // Ajanların çalıştırdığı Python betikleri .venv'i kullansın ve Türkçe karakterler/→ Windows konsolunda bozulmasın.
-const ortam = { ...process.env, [pathAnahtari]: aramaYollari.join(delimiter), PYTHONIOENCODING: "utf-8", PYTHONUTF8: "1" };
+// #119: bilgisayarda tanımlı API anahtarları alt sürece geçmez; ACP aracı kullanıcının yerel oturumuyla çalışır.
+// Bilerek anahtar kullanmak isteyen, config.json'da aracın "ortam" alanına yazabilir (aşağıda en son uygulanır).
+const { ortam: temizOrtam, silinen: silinenDegiskenler } = ortamTemizle(process.env);
+const ortam = { ...temizOrtam, [pathAnahtari]: aramaYollari.join(delimiter), PYTHONIOENCODING: "utf-8", PYTHONUTF8: "1" };
+if (silinenDegiskenler.length) {
+  satir(renk.gri(`[çekirdek] güvenlik: ${silinenDegiskenler.length} API anahtarı değişkeni ACP aracına aktarılmadı (${silinenDegiskenler.join(", ")})`));
+  kaydet("ortam_temizligi", { silinen: silinenDegiskenler }); // yalnızca adlar, değerler asla
+}
 if (venvVar) ortam.VIRTUAL_ENV = venvDizini;
 delete ortam.PYTHONHOME;
 Object.assign(ortam, arac.ortam || {});
@@ -309,6 +323,13 @@ createInterface({ input: alt.stdout }).on("line", (s) => {
 });
 
 // ---------- ajandan gelen istek/bildirimler ----------
+// Ajanın fs/write_text_file ile yazabileceği dizinler: koşu klasörü + config'te "yazilabilir_dizinler" (repo köküne göre).
+const yazilabilirDizinler = [kosuDizini, ...(ayar.yazilabilir_dizinler || []).map((d) => resolve(calismaDizini, d))];
+function guvenlikReddi(id, islem, yol, neden) {
+  satir(renk.kirmizi(`[çekirdek] güvenlik: ${etiket()} dosya ${islem} isteği reddedildi (${neden}): ${String(yol).slice(0, 200)}`));
+  kaydet("guvenlik_reddi", { islem, yol: String(yol), neden });
+  return hataCevapla(id, -32602, `Güvenlik: dosya ${islem} reddedildi: ${neden}`);
+}
 const sonGirdi = new Map();
 const aracBasliklari = new Map(); // tool_call_update başlık taşımazsa ilk tool_call'daki başlık gösterilir
 
@@ -320,20 +341,25 @@ async function ajandanGelen(m) {
     case "session/request_permission":
       return cevapla(m.id, await izinSor(p));
     case "fs/read_text_file": {
-      let icerik = readFileSync(p.path, "utf8");
+      const d = yolDenetle(calismaDizini, p.path);
+      if (!d.ok) return guvenlikReddi(m.id, "okuma", p.path, d.neden);
+      let icerik = readFileSync(d.yol, "utf8");
       if (p.line || p.limit) {
         const satirlar = icerik.split("\n");
         const bas = Math.max((p.line || 1) - 1, 0);
         icerik = satirlar.slice(bas, p.limit ? bas + p.limit : undefined).join("\n");
       }
-      kaydet("arac_izi", { islem: "dosya_okuma", yol: p.path });
+      kaydet("arac_izi", { islem: "dosya_okuma", yol: goreli(d.yol) });
       return cevapla(m.id, { content: icerik });
     }
     case "fs/write_text_file": {
-      // Ajan önce izin ister; buraya gelindiyse kullanıcı onaylamıştır.
-      mkdirSync(dirname(p.path), { recursive: true });
-      writeFileSync(p.path, p.content, "utf8");
-      kaydet("arac_izi", { islem: "dosya_yazma", yol: p.path, bayt: Buffer.byteLength(p.content) });
+      // Ajan önce izin ister; ayrıca Çekirdek yazmayı yalnızca koşu klasörüyle (ve config'teki
+      // "yazilabilir_dizinler" ile) sınırlar (#119).
+      const d = yolDenetle(calismaDizini, p.path, { yazma: true, yazilabilir: yazilabilirDizinler });
+      if (!d.ok) return guvenlikReddi(m.id, "yazma", p.path, d.neden);
+      mkdirSync(dirname(d.yol), { recursive: true });
+      writeFileSync(d.yol, String(p.content ?? ""), "utf8");
+      kaydet("arac_izi", { islem: "dosya_yazma", yol: goreli(d.yol), bayt: Buffer.byteLength(String(p.content ?? "")) });
       return cevapla(m.id, null);
     }
     default:
@@ -382,7 +408,16 @@ function guncellemeGoster(u) {
   }
 }
 
+let izinBekleniyor = false; // kullanıcı izin ekranındayken zaman aşımı tetiklenmez
 async function izinSor(p) {
+  izinBekleniyor = true;
+  try {
+    return await izinSorIc(p);
+  } finally {
+    izinBekleniyor = false;
+  }
+}
+async function izinSorIc(p) {
   const tc = p.toolCall || {};
   const secenekler = p.options || [];
   const baslik = tc.title || tc.kind || tc.toolCallId || "bilinmeyen araç";
@@ -535,7 +570,30 @@ async function ajanCalistir(ajan, indeks, onceki, redYolu) {
   await modAyarla(oturum);
 
   reddedilenIzin = 0;
-  const sonuc = await istek("session/prompt", { sessionId: oturum.sessionId, prompt: [{ type: "text", text: prompt }] });
+  // #119: takılan bir araç ya da web taraması zinciri sonsuza dek bekletmesin. Süre aşılınca
+  // session/cancel gönderilir ve zincir kontrollü durur (çıkış 3). Kullanıcı izin ekranındayken süre işlemez.
+  const zamanAsimiSn = Number(arg.zamanAsimi ?? ajan.zaman_asimi_sn ?? ayar.zaman_asimi_sn ?? 0);
+  const promptIstegi = istek("session/prompt", { sessionId: oturum.sessionId, prompt: [{ type: "text", text: prompt }] });
+  let sonuc;
+  if (zamanAsimiSn > 0) {
+    const ZAMAN_ASIMI = Symbol("zaman_asimi");
+    let saat;
+    const sure = new Promise((res) => {
+      const kur = (ms) => (saat = setTimeout(() => (izinBekleniyor ? kur(1000) : res(ZAMAN_ASIMI)), ms));
+      kur(zamanAsimiSn * 1000);
+    });
+    sonuc = await Promise.race([promptIstegi, sure]);
+    clearTimeout(saat);
+    if (sonuc === ZAMAN_ASIMI) {
+      satir(renk.sari(`\n[çekirdek] ${etiket()} ${zamanAsimiSn} sn içinde bitmedi; session/cancel gönderiliyor…`));
+      kaydet("zaman_asimi", { zaman_asimi_sn: zamanAsimiSn });
+      gonder({ method: "session/cancel", params: { sessionId: oturum.sessionId } });
+      // Ajanın turu "cancelled" ile kapatmasını kısa bir süre bekle; gelmezse yine de devam et.
+      await Promise.race([promptIstegi.catch(() => {}), new Promise((r) => setTimeout(r, 10000).unref())]);
+      baglam.acp_oturum = null;
+      return { durum: "zaman_asimi", zaman_asimi_sn: zamanAsimiSn, sure_sn: Number(((Date.now() - baslangicMs) / 1000).toFixed(1)) };
+    }
+  } else sonuc = await promptIstegi;
   baglam.acp_oturum = null;
   const sureSn = Number(((Date.now() - baslangicMs) / 1000).toFixed(1));
   satir(renk.gri(`\n${etiket()} ajan bitti (stopReason: ${sonuc.stopReason}, ${sureSn} sn)`));
@@ -594,6 +652,9 @@ async function zinciriCalistir() {
     const sonuc = await ajanCalistir(ajan, i, ajanlar[i - 1], bekleyenRed.get(ajan.anahtar));
     adimlar.push({ ajan: ajan.ad, red_turu: baglam.red_turu, durum: sonuc.durum, sure_sn: sonuc.sure_sn });
     if (sonuc.durum === "iptal") return { durum: "iptal", adimlar, toplam_sure_sn: Number(((Date.now() - kosuBaslangicMs) / 1000).toFixed(1)) };
+    if (sonuc.durum === "zaman_asimi") {
+      return { durum: "durdu", neden: `${ajan.ad} ${sonuc.zaman_asimi_sn} sn zaman aşımını aştı; session/cancel ile durduruldu.`, adimlar, toplam_sure_sn: Number(((Date.now() - kosuBaslangicMs) / 1000).toFixed(1)) };
+    }
     if (sonuc.durum === "onay") {
       bekleyenRed.delete(ajan.anahtar);
       i++;
@@ -646,7 +707,7 @@ function sonucEkrani(s) {
     }
   } else if (s.durum === "durdu") {
     satir(renk.sari(`\n■ Kontrollü duruş: ${s.neden}`));
-    satir(renk.sari(`  Son red: ${s.zarf.kaynak_ajan} → ${s.zarf.hedef_ajan}: ${s.zarf.gerekce}`));
+    if (s.zarf) satir(renk.sari(`  Son red: ${s.zarf.kaynak_ajan} → ${s.zarf.hedef_ajan}: ${s.zarf.gerekce}`));
   } else if (s.durum === "iptal") satir(renk.sari("\n■ Kullanıcı tarafından iptal edildi."));
   const dosyalar = readdirSync(kosuDizini).sort();
   satir(renk.mavi(`\nKoşu klasörü: ${goreli(kosuDizini)}\nOturum kaydı: ${goreli(logYolu)}`));

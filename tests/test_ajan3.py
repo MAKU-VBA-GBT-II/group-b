@@ -301,5 +301,151 @@ class TestAjan3Denetim(unittest.TestCase):
         self.assertEqual(araclar["vibe"]["komut"], "vibe-acp")
 
 
+# --- Issue #120: bağımsız yeniden hesap, dinamik rapor yolu, mesaj_id tutarlılığı ---
+
+AJAN1_GERCEK_DOSYALAR = ("ajan1_gercek_ciktisi_2aralik.json", "ajan1_gercek_ciktisi_7aralik.json")
+
+
+def _csv_oku(yol=KOK_DIZIN / "data" / "lojistik_sevkiyat_g3_ornek.csv"):
+    import csv
+
+    with open(yol, encoding="utf-8-sig", newline="") as f:
+        return list(csv.DictReader(f))
+
+
+def _ajan1_oku(ad):
+    return json.loads((KOK_DIZIN / "data" / ad).read_text(encoding="utf-8-sig"))
+
+
+def _ajan2_ile_paket(ajan1):
+    """Gerçek Ajan 2 motoruyla (yalnız testte import edilir) Ajan 3'ün aldığı paketi kurar."""
+    import ajan2_risk
+
+    analiz = ajan2_risk.isle_risk_analizi(ajan1, _csv_oku())
+    return {
+        "mesaj_id": "MSG-G3-TEST-A2-120",
+        "referans_mesaj_id": ajan1["mesaj_id"],
+        "ozet": analiz["ozet"],
+        "yuksek_riskli_sevkiyatlar": analiz["yuksek_riskli_sevkiyatlar"],
+    }
+
+
+class TestAjan3BagimsizDenetim(unittest.TestCase):
+    def test_17_ajan3_modulu_ajan2_import_etmez(self):
+        """Bağımsızlık: ajan3_denetim.py, ajan2_risk modülünü import etmemelidir."""
+        kaynak = (KOK_DIZIN / "src" / "ajan3_denetim.py").read_text(encoding="utf-8")
+        self.assertNotRegex(kaynak, r"^\s*(import|from)\s+ajan2_risk", )
+        self.assertNotIn("import ajan2_risk", kaynak)
+
+    def test_18_gercek_veride_ajan2_ile_bire_bir_uyum(self):
+        """Gerçek Ajan 1 çıktılarında bağımsız hesap Ajan 2'nin tüm puanlarıyla uyuşmalıdır."""
+        for ad in AJAN1_GERCEK_DOSYALAR:
+            with self.subTest(ajan1=ad):
+                ajan1 = _ajan1_oku(ad)
+                paket = _ajan2_ile_paket(ajan1)
+                sonuc = ajan3_denetim.bagimsiz_yeniden_denetle(paket, ajan1, _csv_oku())
+                self.assertTrue(sonuc["yapildi"])
+                self.assertEqual(sonuc["yeniden_hesaplanan_sevkiyat"], paket["ozet"]["toplam_sevkiyat"])
+                self.assertEqual(sonuc["dogrulanan_yuksek_riskli"], len(paket["yuksek_riskli_sevkiyatlar"]))
+                self.assertEqual(sonuc["bagimsiz_ortalama_risk_puani"], paket["ozet"]["ortalama_risk_puani"])
+
+    def test_19_hatali_risk_puani_red(self):
+        """Ajan 2 bir sevkiyata yanlış puan verirse ERR_RECOMPUTE_MISMATCH ile Ajan 2'ye dönülmelidir."""
+        ajan1 = _ajan1_oku(AJAN1_GERCEK_DOSYALAR[1])
+        paket = _ajan2_ile_paket(ajan1)
+        paket["yuksek_riskli_sevkiyatlar"][0]["risk_puani"] -= 7
+        with self.assertRaises(ajan3_denetim.GeriGonderimHatasi) as ctx:
+            ajan3_denetim.bagimsiz_yeniden_denetle(paket, ajan1, _csv_oku())
+        self.assertEqual(ctx.exception.hata_kodu, "ERR_RECOMPUTE_MISMATCH")
+        self.assertEqual(ctx.exception.hedef_ajan, "Ajan_2_RiskAnaliz")
+        self.assertIn("yuksek_riskli_sevkiyatlar[0].risk_puani", ctx.exception.sorunlu_alanlar)
+
+    def test_20_hatali_ek_gecikme_red(self):
+        """Ek gecikme saati ham veriden hesaplanandan farklıysa reddedilmelidir."""
+        ajan1 = _ajan1_oku(AJAN1_GERCEK_DOSYALAR[1])
+        paket = _ajan2_ile_paket(ajan1)
+        idx = next(
+            i for i, s in enumerate(paket["yuksek_riskli_sevkiyatlar"]) if s["ek_gecikme_saat"]
+        )
+        paket["yuksek_riskli_sevkiyatlar"][idx]["ek_gecikme_saat"] += 6.0
+        with self.assertRaises(ajan3_denetim.GeriGonderimHatasi) as ctx:
+            ajan3_denetim.bagimsiz_yeniden_denetle(paket, ajan1, _csv_oku())
+        self.assertIn(f"yuksek_riskli_sevkiyatlar[{idx}].ek_gecikme_saat", ctx.exception.sorunlu_alanlar)
+
+    def test_21_eksik_yuksek_riskli_ve_ortalama_red(self):
+        """Listeden düşürülen yüksek riskli sevkiyat ve oynanmış ortalama yakalanmalıdır."""
+        ajan1 = _ajan1_oku(AJAN1_GERCEK_DOSYALAR[1])
+        paket = _ajan2_ile_paket(ajan1)
+        dusen = paket["yuksek_riskli_sevkiyatlar"].pop()
+        paket["ozet"]["ortalama_risk_puani"] = round(paket["ozet"]["ortalama_risk_puani"] - 5, 2)
+        with self.assertRaises(ajan3_denetim.GeriGonderimHatasi) as ctx:
+            ajan3_denetim.bagimsiz_yeniden_denetle(paket, ajan1, _csv_oku())
+        self.assertIn("yuksek_riskli_sevkiyatlar", ctx.exception.sorunlu_alanlar)
+        self.assertIn("ozet.ortalama_risk_puani", ctx.exception.sorunlu_alanlar)
+        self.assertIn(dusen["sevkiyat_id"], ctx.exception.gerekce)
+
+    def test_22_farkli_ajan1_referansi_red(self):
+        """Ajan 2 paketi başka bir Ajan 1 mesajına dayanıyorsa ERR_REFERENCE_MISMATCH verilmelidir."""
+        ajan1 = _ajan1_oku(AJAN1_GERCEK_DOSYALAR[1])
+        paket = _ajan2_ile_paket(ajan1)
+        paket["referans_mesaj_id"] = "MSG-G3-20261202-A1-001"
+        with self.assertRaises(ajan3_denetim.GeriGonderimHatasi) as ctx:
+            ajan3_denetim.bagimsiz_yeniden_denetle(paket, ajan1, _csv_oku())
+        self.assertEqual(ctx.exception.hata_kodu, "ERR_REFERENCE_MISMATCH")
+
+    def test_23_mesaj_id_zaman_damgasindan_turetilir(self):
+        """teslim_paketi_olustur: mesaj_id tarihi verilen zaman_damgasi ile aynı olmalıdır."""
+        paket = _ornek_gecerli_ajan2_paketi()
+        denetim = ajan3_denetim.denetle_ve_suz(paket)
+        sonuc = ajan3_denetim.teslim_paketi_olustur(paket, denetim, [], zaman_damgasi="2026-11-28T10:00:00Z")
+        self.assertEqual(sonuc["mesaj_id"], "MSG-G3-20261128-A3-001")
+        self.assertEqual(sonuc["uretim_zamani"], "2026-11-28T10:00:00Z")
+        self.assertFalse(sonuc["bagimsiz_dogrulama"]["yapildi"])
+
+    def test_24_rapor_gercek_cikti_yolunu_yazar(self):
+        """Rapor 3. bölümü sabit data/ajan3_mesaj.json yerine gerçek --cikti yolunu yazmalıdır."""
+        paket = _ornek_gecerli_ajan2_paketi()
+        denetim = ajan3_denetim.denetle_ve_suz(paket)
+        teslim = ajan3_denetim.teslim_paketi_olustur(paket, denetim, [], zaman_damgasi="2026-11-28T10:00:00Z")
+        md = ajan3_denetim.denetim_raporu_markdown_olustur(
+            teslim, cikti_json_yolu=KOK_DIZIN / "runs" / "oturum-x" / "ajan3.json"
+        )
+        self.assertIn("`runs/oturum-x/ajan3.json` oluşturuldu", md)
+        self.assertNotIn("data/ajan3_mesaj.json", md)
+
+    def test_25_cli_ajan1_json_ile_uctan_uca(self):
+        """CLI --ajan1-json ile gerçek zincir: çıkış 0, paket ve raporda bağımsız doğrulama kaydı."""
+        ajan1_yol = KOK_DIZIN / "data" / AJAN1_GERCEK_DOSYALAR[1]
+        with tempfile.TemporaryDirectory() as tmpdir:
+            kosu = Path(tmpdir)
+            a2 = subprocess.run(
+                [sys.executable, str(KOK_DIZIN / "src" / "ajan2_risk.py"), "--ajan1-json", str(ajan1_yol),
+                 "--cikti", str(kosu / "ajan2.json"), "--referans-tarih", "2026-12-08"],
+                capture_output=True, text=True,
+            )
+            self.assertEqual(a2.returncode, 0, msg=a2.stderr)
+            a3 = subprocess.run(
+                [sys.executable, str(KOK_DIZIN / "src" / "ajan3_denetim.py"),
+                 "--ajan2-json", str(kosu / "ajan2.json"), "--ajan1-json", str(ajan1_yol),
+                 "--cikti", str(kosu / "ajan3.json")],
+                capture_output=True, text=True,
+            )
+            self.assertEqual(a3.returncode, 0, msg=a3.stderr)
+            cikti = json.loads((kosu / "ajan3.json").read_text(encoding="utf-8"))
+            self.assertTrue(cikti["bagimsiz_dogrulama"]["yapildi"])
+            self.assertEqual(cikti["bagimsiz_dogrulama"]["uyusmazlik_sayisi"], 0)
+            self.assertEqual(cikti["mesaj_id"][7:15], cikti["uretim_zamani"][:10].replace("-", ""))
+            rapor = (kosu / "ajan3_rapor.md").read_text(encoding="utf-8")
+            self.assertIn("Bağımsız Yeniden Hesap | **UYUMLU**", rapor)
+
+    def test_26_config_ajan1_json_gecirir(self):
+        """Çekirdek config'leri Ajan 3 komutuna Ajan 1 ham çıktısını geçirmelidir."""
+        for yol in (KOK_DIZIN / "config.example.json", KOK_DIZIN / "cekirdek" / "config.json"):
+            with self.subTest(config=yol.name):
+                ayar = json.loads(yol.read_text(encoding="utf-8"))
+                ajan3 = next(a for a in ayar["ajanlar"] if a["anahtar"] == "ajan3")
+                self.assertIn("--ajan1-json {kosu}/ajan1.json", ajan3["komut"])
+
+
 if __name__ == "__main__":
     unittest.main()

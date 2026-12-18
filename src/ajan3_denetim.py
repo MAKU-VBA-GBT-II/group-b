@@ -388,6 +388,219 @@ def al_ve_denetle(
     return True
 
 
+# --- Bağımsız yeniden hesap (Issue #120) -------------------------------------------
+# Ajan 3, Ajan 2'nin puanlarını yalnız şemasıyla değil, ham Ajan 1 verisi + şirket
+# CSV'sinden kendi hesabıyla da doğrular. Bu yüzden `ajan2_risk.py` import EDİLMEZ:
+# puanlama kuralları (skills/ajan2-isleme/SKILL.md) burada ayrıca yazılmıştır. İki
+# uygulama birbirinden saparsa tests/test_ajan3.py'deki gerçek veri testi kırılır.
+DENETIM_MGM_PUANI = {"sari": 25, "turuncu": 50, "kirmizi": 75}
+DENETIM_MGM_VARSAYILAN = 15
+DENETIM_KGM_ETKI = {"kapali": (35, 12.0), "tek_serit": (15, 4.0)}
+DENETIM_KGM_VARSAYILAN = (10, 2.0)
+DENETIM_BAZ_MOTORIN_TL = 85.0
+DENETIM_YUKSEK_RISK_ESIGI = 60
+DENETIM_MERKEZLER = ("Istanbul", "Ankara", "Izmir", "Bursa", "Antalya", "Adana", "Trabzon", "Gaziantep")
+DENETIM_KORIDORLAR = {
+    "pozanti": {"ankara", "adana", "gaziantep"},
+    "ankara-nigde": {"ankara", "adana", "gaziantep"},
+    "ilgar": {"trabzon"},
+    "soganli": {"trabzon"},
+    "of-caykara": {"trabzon"},
+    "ovit": {"trabzon"},
+    "sahara": {"trabzon"},
+    "bornova": {"izmir"},
+    "izmir": {"izmir"},
+    "edirne": {"istanbul"},
+    "balikesir": {"bursa", "izmir"},
+    "alacabel": {"ankara", "antalya"},
+    "seydisehir-akseki": {"ankara", "antalya"},
+    "hadim-alanya": {"antalya"},
+    "inegol-domanic": {"bursa"},
+    "salmankas": {"trabzon"},
+}
+PUAN_TOLERANSI = 0.01
+GECIKME_TOLERANSI = 0.05
+
+
+def _koridor_sehirleri(guzergah):
+    norm = metin_normallestir(guzergah)
+    sehirler = set()
+    for anahtar, iller in DENETIM_KORIDORLAR.items():
+        if anahtar in norm:
+            sehirler |= iller
+    sehirler |= {metin_normallestir(m) for m in DENETIM_MERKEZLER if metin_normallestir(m) in norm}
+    return sehirler
+
+
+def bagimsiz_risk_hesapla(ajan1_paketi, sevkiyat_kayitlari):
+    """
+    Ham Ajan 1 verisi + şirket sevkiyat CSV satırlarından her sevkiyatın risk puanını ve
+    ek gecikmesini Ajan 2'den bağımsız hesaplar. Dönüş: (sevkiyat_id -> sonuç, özet).
+    """
+    if not isinstance(ajan1_paketi, dict) or not isinstance(ajan1_paketi.get("veri"), dict):
+        raise GeriGonderimHatasi(
+            "Bağımsız denetim için Ajan 1 paketinde 'veri' nesnesi bulunamadı.",
+            sorunlu_alanlar=["veri"],
+            hata_kodu="ERR_SCHEMA_MISSING",
+            hedef_ajan="Ajan_1_WebToplayici",
+            referans_mesaj_id=ajan1_paketi.get("mesaj_id") if isinstance(ajan1_paketi, dict) else None,
+        )
+    veri = ajan1_paketi["veri"]
+    yakitlar = veri.get("akaryakit_fiyatlari") or []
+    yakit_il = {metin_normallestir(y.get("il")): float(y["fiyat_tl"]) for y in yakitlar}
+    genel_carpan = (
+        round(sum(float(y["fiyat_tl"]) for y in yakitlar) / len(yakitlar) / DENETIM_BAZ_MOTORIN_TL, 4)
+        if yakitlar
+        else 1.0
+    )
+
+    mgm_il = {}
+    for u in veri.get("mgm_uyarilari") or []:
+        puan = DENETIM_MGM_PUANI.get(metin_normallestir(u.get("seviye")), DENETIM_MGM_VARSAYILAN)
+        il = metin_normallestir(u.get("il"))
+        mgm_il[il] = max(mgm_il.get(il, 0), puan)
+
+    kgm = []
+    for sira, k in enumerate(veri.get("kgm_yol_durumu") or []):
+        risk, gecikme = DENETIM_KGM_ETKI.get(metin_normallestir(k.get("durum")), DENETIM_KGM_VARSAYILAN)
+        kgm.append((sira, risk, gecikme, _koridor_sehirleri(k.get("guzergah", ""))))
+
+    sonuclar = {}
+    for s in sevkiyat_kayitlari:
+        sid = s.get("sevkiyat_id")
+        if s.get("durum") == "iptal":
+            sonuclar[sid] = {"durum": "iptal", "risk_puani": 0, "ek_gecikme_saat": None}
+            continue
+        cikis = metin_normallestir(s.get("cikis_sehri"))
+        varis = metin_normallestir(s.get("varis_sehri"))
+        puan = 20 if s.get("durum") == "gecikmeli" else 0
+
+        fiyat = yakit_il.get(cikis, yakit_il.get(varis))
+        carpan = round(fiyat / DENETIM_BAZ_MOTORIN_TL, 4) if fiyat is not None else genel_carpan
+        if carpan >= 1.02:
+            puan += 5
+
+        uclar = list(dict.fromkeys((cikis, varis)))
+        puan += sum(mgm_il.get(il, 0) for il in uclar)
+
+        gecikme = 0.0
+        if s.get("tasima_modu") == "kara":
+            sayilan = {}
+            for il in uclar:
+                adaylar = [k for k in kgm if il in k[3]]
+                if adaylar:
+                    en_agir = max(adaylar, key=lambda k: k[1])
+                    sayilan[en_agir[0]] = en_agir
+            for _, risk, gec, _ in sayilan.values():
+                puan += risk
+                gecikme += gec
+
+        sonuclar[sid] = {
+            "durum": s.get("durum"),
+            "risk_puani": min(100, puan),
+            "ek_gecikme_saat": round(gecikme, 1),
+        }
+
+    aktifler = [r for r in sonuclar.values() if r["durum"] != "iptal"]
+    ozet = {
+        "toplam_sevkiyat": len(sonuclar),
+        "aktif_sevkiyat": len(aktifler),
+        "iptal_sevkiyat": len(sonuclar) - len(aktifler),
+        "yuksek_ve_kritik_risk_sayisi": sum(
+            1 for r in aktifler if r["risk_puani"] >= DENETIM_YUKSEK_RISK_ESIGI
+        ),
+        "ortalama_risk_puani": (
+            round(sum(r["risk_puani"] for r in aktifler) / len(aktifler), 2) if aktifler else 0.0
+        ),
+    }
+    return sonuclar, ozet
+
+
+def bagimsiz_yeniden_denetle(ajan2_paketi, ajan1_paketi, sevkiyat_kayitlari):
+    """
+    Ajan 2'nin özet metriklerini ve yüksek riskli sevkiyat listesini (puan + ek gecikme)
+    bağımsız hesapla karşılaştırır. Tutarsızlıkta Ajan 2'ye red zarfı için
+    GeriGonderimHatasi (ERR_RECOMPUTE_MISMATCH) fırlatır; uyumluysa özet döndürür.
+    """
+    ref_id = ajan2_paketi.get("mesaj_id")
+    ajan1_id = ajan1_paketi.get("mesaj_id") if isinstance(ajan1_paketi, dict) else None
+    ajan2_ref = ajan2_paketi.get("referans_mesaj_id")
+    if ajan1_id and ajan2_ref and ajan1_id != ajan2_ref:
+        raise GeriGonderimHatasi(
+            f"Ajan 2 paketi başka bir Ajan 1 mesajına dayanıyor: referans '{ajan2_ref}', "
+            f"denetimde kullanılan Ajan 1 paketi '{ajan1_id}'.",
+            sorunlu_alanlar=["referans_mesaj_id"],
+            hata_kodu="ERR_REFERENCE_MISMATCH",
+            hedef_ajan="Ajan_2_RiskAnaliz",
+            referans_mesaj_id=ref_id,
+        )
+
+    hesap, hesap_ozet = bagimsiz_risk_hesapla(ajan1_paketi, sevkiyat_kayitlari)
+    sorunlar = []
+    alanlar = []
+
+    ozet = ajan2_paketi.get("ozet", {})
+    for alan in ("toplam_sevkiyat", "aktif_sevkiyat", "iptal_sevkiyat",
+                 "yuksek_ve_kritik_risk_sayisi", "ortalama_risk_puani"):
+        if alan not in ozet:
+            continue
+        if abs(float(ozet[alan]) - float(hesap_ozet[alan])) > PUAN_TOLERANSI:
+            sorunlar.append(f"ozet.{alan}: Ajan 2 {ozet[alan]}, bağımsız hesap {hesap_ozet[alan]}")
+            alanlar.append(f"ozet.{alan}")
+
+    listelenen = set()
+    for idx, sev in enumerate(ajan2_paketi.get("yuksek_riskli_sevkiyatlar", [])):
+        sid = sev.get("sevkiyat_id")
+        listelenen.add(sid)
+        beklenen = hesap.get(sid)
+        if beklenen is None:
+            continue  # şirket verisinde olmayan kimlik al_ve_denetle'de yakalanır
+        if abs(float(sev.get("risk_puani", 0)) - beklenen["risk_puani"]) > PUAN_TOLERANSI:
+            sorunlar.append(
+                f"{sid} risk_puani: Ajan 2 {sev.get('risk_puani')}, bağımsız hesap {beklenen['risk_puani']}"
+            )
+            alanlar.append(f"yuksek_riskli_sevkiyatlar[{idx}].risk_puani")
+        gecikme = sev.get("ek_gecikme_saat")
+        if gecikme is not None and beklenen["ek_gecikme_saat"] is not None and (
+            abs(float(gecikme) - beklenen["ek_gecikme_saat"]) > GECIKME_TOLERANSI
+        ):
+            sorunlar.append(
+                f"{sid} ek_gecikme_saat: Ajan 2 {gecikme}, bağımsız hesap {beklenen['ek_gecikme_saat']}"
+            )
+            alanlar.append(f"yuksek_riskli_sevkiyatlar[{idx}].ek_gecikme_saat")
+
+    eksikler = sorted(
+        sid for sid, r in hesap.items()
+        if r["durum"] != "iptal" and r["risk_puani"] >= DENETIM_YUKSEK_RISK_ESIGI and sid not in listelenen
+    )
+    if eksikler:
+        sorunlar.append(
+            "Bağımsız hesapta yüksek riskli olup Ajan 2 listesinde olmayan sevkiyatlar: "
+            + ", ".join(eksikler[:10])
+        )
+        alanlar.append("yuksek_riskli_sevkiyatlar")
+
+    if sorunlar:
+        ek = f" (+{len(sorunlar) - 5} uyuşmazlık daha)" if len(sorunlar) > 5 else ""
+        raise GeriGonderimHatasi(
+            "Ajan 2 sonuçları ham veriden bağımsız yeniden hesapla uyuşmuyor: "
+            + "; ".join(sorunlar[:5]) + ek,
+            sorunlu_alanlar=list(dict.fromkeys(alanlar)),
+            hata_kodu="ERR_RECOMPUTE_MISMATCH",
+            hedef_ajan="Ajan_2_RiskAnaliz",
+            referans_mesaj_id=ref_id,
+        )
+
+    return {
+        "yapildi": True,
+        "ajan1_mesaj_id": ajan1_id,
+        "yeniden_hesaplanan_sevkiyat": len(hesap),
+        "dogrulanan_yuksek_riskli": len(listelenen),
+        "bagimsiz_ortalama_risk_puani": hesap_ozet["ortalama_risk_puani"],
+        "uyusmazlik_sayisi": 0,
+    }
+
+
 def denetle_ve_suz(ajan2_paketi, kritik_esik=65):
     """
     Duyuru 10 Kural 2 (İşleme Skill'i):
@@ -500,7 +713,13 @@ def musteri_mesaji_hazirla(riskli_sevkiyat):
     }
 
 
-def teslim_paketi_olustur(ajan2_paketi, denetim_sonucu, musteri_bildirimleri, zaman_damgasi=None):
+def teslim_paketi_olustur(
+    ajan2_paketi,
+    denetim_sonucu,
+    musteri_bildirimleri,
+    zaman_damgasi=None,
+    bagimsiz_dogrulama=None,
+):
     """
     Duyuru 10 Kural 3 (Teslim Skill'i):
     Ajan 3 çıktısını Çekirdek ve Arayüz modülünün beklediği ortak JSON mesaj formatına getirir.
@@ -510,7 +729,8 @@ def teslim_paketi_olustur(ajan2_paketi, denetim_sonucu, musteri_bildirimleri, za
         if zaman_damgasi
         else datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     )
-    mesaj_id = f"MSG-G3-{datetime.now(timezone.utc).strftime('%Y%m%d')}-A3-001"
+    # mesaj_id tarihi uretim_zamani ile aynı kaynaktan gelir (tekrarlanabilir çıktı, #120).
+    mesaj_id = f"MSG-G3-{zaman_str[:10].replace('-', '')}-A3-001"
 
     ozet_ajan2 = ajan2_paketi.get("ozet", {})
 
@@ -533,15 +753,40 @@ def teslim_paketi_olustur(ajan2_paketi, denetim_sonucu, musteri_bildirimleri, za
         "denetlenen_yuksek_riskli_sevkiyatlar": denetim_sonucu["onaylanan_sevkiyatlar"],
         "musteri_bildirim_mesajlari": musteri_bildirimleri,
         "dayanak_kaynaklar": ajan2_paketi.get("kaynaklar", []),
+        "bagimsiz_dogrulama": bagimsiz_dogrulama or {
+            "yapildi": False,
+            "neden": "Ajan 1 ham verisi (--ajan1-json) verilmedi; yalnız şema/tutarlılık denetimi yapıldı.",
+        },
     }
 
     return mesaj_paketi
 
 
-def denetim_raporu_markdown_olustur(mesaj_paketi):
+def _goreli_yol_metni(yol):
+    """Rapor metni için yolu repo köküne göre göreli, '/' ayraçlı yazar."""
+    if yol is None:
+        return None
+    yol = Path(yol)
+    try:
+        return yol.resolve().relative_to(KOK_DIZIN).as_posix()
+    except ValueError:
+        return yol.as_posix()
+
+
+def denetim_raporu_markdown_olustur(mesaj_paketi, cikti_json_yolu=None):
     """Yönetim ve PM incelemesi için ayrıntılı Markdown denetim ve teslim raporu üretir."""
     ozet = mesaj_paketi["denetim_ozeti"]
     bildirimler = mesaj_paketi["musteri_bildirim_mesajlari"]
+    bagimsiz = mesaj_paketi.get("bagimsiz_dogrulama") or {"yapildi": False}
+    cikti_metni = _goreli_yol_metni(cikti_json_yolu) or "Ajan 3 çıktı JSON dosyası"
+    if bagimsiz.get("yapildi"):
+        bagimsiz_satiri = (
+            f"| Bağımsız Yeniden Hesap | **UYUMLU** | Ajan 1 `{bagimsiz.get('ajan1_mesaj_id')}` ham verisinden "
+            f"{bagimsiz.get('yeniden_hesaplanan_sevkiyat')} sevkiyat yeniden puanlandı; "
+            f"{bagimsiz.get('dogrulanan_yuksek_riskli')} yüksek riskli kayıt birebir eşleşti |"
+        )
+    else:
+        bagimsiz_satiri = "| Bağımsız Yeniden Hesap | Yapılmadı | Ajan 1 ham verisi verilmedi |"
 
     satirlar = [
         "# Ajan 3 Denetim, Kalite Kontrol ve Müşteri Teslim Raporu",
@@ -565,6 +810,7 @@ def denetim_raporu_markdown_olustur(mesaj_paketi):
         f"| Ortalama Risk Puanı | {ozet['ortalama_risk_puani']} / 100 | Şirket genel ortalama gecikme riski |",
         f"| Kritik Eşik Değeri | **{ozet['kritik_esik_puani']} Puan** | Eşik üstü sevkiyatlar için müşteri bildirimi zorunludur |",
         f"| Kritik Riskli Sevkiyat Sayısı | **{ozet['onaylanan_yuksek_riskli_adet']} Adet** | KGM kapalı yol bülteniyle eşleşen rota |",
+        bagimsiz_satiri,
         "",
         "---",
         "",
@@ -600,8 +846,14 @@ def denetim_raporu_markdown_olustur(mesaj_paketi):
     satirlar.extend([
         "## 3. Ajan 3 Skill Doğrulama ve ACP Zincir Uyumu",
         "- **Alma Skill'i (`skills/ajan3-alma`):** Ajan 2 JSON paketi eksik alan, aralık aşımı ve mantıksal tutarsızlık filtrelerinden geçirildi.",
-        "- **İşleme Skill'i (`skills/ajan3-isleme`):** Risk puanı eşiği (65) filtresi çalıştı; KGM kapalı yol bülteniyle rota tutarlılığı teyit edildi.",
-        "- **Teslim Skill'i (`skills/ajan3-teslim`):** Resmi duyuru linki içeren müşteri mesajı üretilerek `data/ajan3_mesaj.json` oluşturuldu.",
+        (
+            "- **Bağımsız Yeniden Hesap:** Ajan 2 modülü kullanılmadan ham Ajan 1 verisi + şirket CSV'sinden "
+            "risk puanları, ek gecikmeler ve özet metrikler yeniden hesaplandı; Ajan 2 ile uyumlu."
+            if bagimsiz.get("yapildi")
+            else "- **Bağımsız Yeniden Hesap:** Ajan 1 ham verisi verilmediği için yapılmadı."
+        ),
+        f"- **İşleme Skill'i (`skills/ajan3-isleme`):** Risk puanı eşiği ({ozet['kritik_esik_puani']}) filtresi çalıştı; KGM kapalı yol bülteniyle rota tutarlılığı teyit edildi.",
+        f"- **Teslim Skill'i (`skills/ajan3-teslim`):** Resmi duyuru linki içeren müşteri mesajı üretilerek `{cikti_metni}` oluşturuldu.",
         "",
         "*Bu rapor Logistics Intelligence Network (LIN) Ajan 3 denetim motoru tarafından üretilmiştir.*",
     ])
@@ -657,8 +909,13 @@ def calistir(
     max_yas_gun=7,
     zorunlu_kaynaklar=None,
     max_ort_risk=None,
+    ajan1_json_yolu=None,
 ):
-    """Ajan 3 uçtan uca alma, denetleme ve teslim akışını çalıştırır."""
+    """Ajan 3 uçtan uca alma, denetleme ve teslim akışını çalıştırır.
+
+    `ajan1_json_yolu` verilirse Ajan 2 sonuçları ham Ajan 1 verisinden bağımsız
+    yeniden hesaplanarak doğrulanır (Issue #120).
+    """
     if ajan2_json_yolu:
         ajan2_yol = repo_yolu_coz(ajan2_json_yolu)
     elif (KOK_DIZIN / "data" / "ajan2_mesaj.json").exists():
@@ -707,6 +964,18 @@ def calistir(
         max_ort_risk=max_ort_risk,
     )
 
+    # 1b. Bağımsız yeniden hesap (ham Ajan 1 verisi + şirket CSV)
+    bagimsiz_dogrulama = None
+    if ajan1_json_yolu:
+        ajan1_yol = repo_yolu_coz(ajan1_json_yolu)
+        if not ajan1_yol.exists():
+            raise FileNotFoundError(f"Ajan 1 ham veri dosyası bulunamadı: {ajan1_yol}")
+        with ajan1_yol.open("r", encoding="utf-8-sig") as f:
+            ajan1_paketi = json.load(f)
+        if not sevkiyat_kayitlari:
+            raise FileNotFoundError(f"Bağımsız denetim için sevkiyat CSV gerekli: {sevkiyat_yol}")
+        bagimsiz_dogrulama = bagimsiz_yeniden_denetle(ajan2_paketi, ajan1_paketi, sevkiyat_kayitlari)
+
     # 2. İşleme Skill'i
     denetim_sonucu = denetle_ve_suz(ajan2_paketi, kritik_esik=kritik_esik)
 
@@ -717,7 +986,9 @@ def calistir(
         musteri_bildirimleri.append(bildirim)
 
     # Nihai ACP JSON paketi (UTF-8 BOM'suz)
-    nihai_paket = teslim_paketi_olustur(ajan2_paketi, denetim_sonucu, musteri_bildirimleri)
+    nihai_paket = teslim_paketi_olustur(
+        ajan2_paketi, denetim_sonucu, musteri_bildirimleri, bagimsiz_dogrulama=bagimsiz_dogrulama
+    )
 
     cikti_json_yol.parent.mkdir(parents=True, exist_ok=True)
     with cikti_json_yol.open("w", encoding="utf-8") as f:
@@ -725,7 +996,7 @@ def calistir(
 
     # Markdown denetim raporu (UTF-8 BOM'suz)
     cikti_md_yol.parent.mkdir(parents=True, exist_ok=True)
-    md_metni = denetim_raporu_markdown_olustur(nihai_paket)
+    md_metni = denetim_raporu_markdown_olustur(nihai_paket, cikti_json_yolu=cikti_json_yol)
     with cikti_md_yol.open("w", encoding="utf-8") as f:
         f.write(md_metni)
 
@@ -744,6 +1015,13 @@ def main():
         type=str,
         default=None,
         help="Ajan 2 girdi JSON yolu (Çekirdek: runs/<oturum-id>/ajan2.json; varsayılan: data/ajan2_mesaj.json)",
+    )
+    parser.add_argument(
+        "--ajan1-json",
+        type=str,
+        default=None,
+        help="Ajan 1 ham JSON yolu (Çekirdek: runs/<oturum-id>/ajan1.json); verilirse Ajan 2 "
+        "puanları bağımsız yeniden hesaplanır",
     )
     parser.add_argument("--sevkiyat-csv", type=str, default=None, help="Şirket sevkiyat CSV yolu")
     parser.add_argument(
@@ -834,6 +1112,7 @@ def main():
             max_yas_gun=args.max_yas_gun,
             zorunlu_kaynaklar=zorunlu_kaynaklar,
             max_ort_risk=args.max_ort_risk,
+            ajan1_json_yolu=args.ajan1_json,
         )
     except GeriGonderimHatasi as hata:
         ref_paket = {"mesaj_id": hata.referans_mesaj_id} if hata.referans_mesaj_id else {}

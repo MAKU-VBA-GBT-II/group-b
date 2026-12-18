@@ -81,6 +81,37 @@ jobs:
           echo "çıkış kodu: $kod"
           test "$kod" -eq 3
 
+      - name: Çekirdek güvenlik birim testleri (#119)
+        run: node --test tests/test_cekirdek_guvenlik.mjs
+
+      - name: "Güvenlik: repo dışı dosya erişimi ve API anahtarı sızıntısı yok (#119)"
+        env:
+          SAHTE_KACIS: "1"
+          ANTHROPIC_API_KEY: ci-sahte-deger
+          OPENAI_API_KEY: ci-sahte-deger
+        run: |
+          python baslat.py --arac sahte --izin evet --ek ajan2="$REFERANS"
+          L="$(ls -td runs/*-sahte*/ | head -1)oturum.jsonl"
+          grep -q "KACIS_TESTI repo_disi_okuma: REDDEDILDI" "$L"
+          grep -q "KACIS_TESTI repo_disi_yazma: REDDEDILDI" "$L"
+          if grep -q "IZIN_VERILDI" "$L"; then echo "Ajan repo dışına / .git'e / izinsiz dizine erişebildi"; exit 1; fi
+          if grep -q "ORTAM_SIZINTISI" "$L"; then echo "API anahtarı ACP aracına sızdı"; exit 1; fi
+          if grep -rq "ci-sahte-deger" runs/; then echo "API anahtarı değeri kayda düştü"; exit 1; fi
+          test ! -e ../lin-kacis-testi.txt
+          git diff --exit-code -- README.md
+
+      - name: "Zaman aşımı: takılan ajan session/cancel ile durur (beklenen çıkış 3, #119)"
+        env:
+          SAHTE_BEKLE: "60"
+        run: |
+          set +e
+          python baslat.py --arac sahte --izin evet --zaman-asimi 3 --ek ajan2="$REFERANS"
+          kod=$?
+          set -e
+          echo "çıkış kodu: $kod"
+          test "$kod" -eq 3
+          grep -q '"olay":"zaman_asimi"' "$(ls -td runs/*-sahte*/ | head -1)oturum.jsonl"
+
       - name: Oturum kayıtlarında makine yolu yok
         run: |
           if grep -rlE '/home/runner|/Users/runner|[A-Za-z]:\\\\Users' runs/*-sahte*/oturum.jsonl; then
