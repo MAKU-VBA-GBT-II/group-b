@@ -28,6 +28,13 @@ chat_id = os.environ.get("TELEGRAM_CHAT_ID")
 if not bot_token or not chat_id:
     raise ValueError(f"HATA: Secret'lar okunamadı! TOKEN: {bool(bot_token)}, CHAT_ID: {bool(chat_id)}")
 
+# Telegram tek mesajda en fazla 4096 karakter kabul eder (#121: #115'in uzun gövdesi
+# "message is too long" hatasıyla iş akışını kırmızıya düşürmüştü). Sınırı aşan gövde kısaltılır.
+TELEGRAM_SINIR = 4096
+if len(message) > TELEGRAM_SINIR:
+    ek = f"\n\n… (kısaltıldı, tamamı: {html_url})"
+    message = message[: TELEGRAM_SINIR - len(ek)] + ek
+
 url = f"https://api.telegram.org/bot{bot_token}/sendMessage"
 response = requests.post(url, json={"chat_id": chat_id, "text": message})
 
