@@ -63,6 +63,10 @@ MAX_SEVKIYAT = 2000
 DEMO_ID = "demo"
 OTURUM_SURESI_SN = 12 * 3600
 ARSIV_REFERANS_TARIHI = "2026-12-03"  # sahte Ajan 1'in kopyaladığı 2 Aralık verisi için
+# Demo sevkiyatları (20–26 Kasım) arşiv verisinin (2 Aralık) etrafına kaydırılır: 1 Aralık
+# geçmiş, 2–4 Aralık tahmin penceresi içinde, 5–7 Aralık ufuk dışında kalır.
+DEMO_TARIH_KAYMASI_GUN = 11
+VARSAYILAN_UFUK_GUN = 3
 
 KILIT = threading.RLock()
 OTURUMLAR = {}  # token -> (sirket_id, bitis)
@@ -113,6 +117,7 @@ def varsayilan_ayarlar(ad, sektor=""):
         "analiz": {
             "arac": "sahte", "izin_modu": "sor", "kritik_esik": 65, "max_ort_risk": None,
             "zorunlu_kaynaklar": [], "max_red_turu": 2, "max_yas_gun": 7,
+            "tarih_ufku_gun": VARSAYILAN_UFUK_GUN,
         },
     }
 
@@ -337,7 +342,10 @@ def demo_hazirla():
         _json_yaz(sirket_dizini(DEMO_ID) / "ayarlar.json", ayar)
         kaynak = KOK / "data" / "lojistik_sevkiyat_g3_ornek.csv"
         with kaynak.open(encoding="utf-8-sig", newline="") as f:
-            sevkiyatlar_yaz(DEMO_ID, list(csv.DictReader(f)))
+            satirlar = list(csv.DictReader(f))
+        for satir in satirlar:
+            satir["tarih"] = (date.fromisoformat(satir["tarih"]) + timedelta(days=DEMO_TARIH_KAYMASI_GUN)).isoformat()
+        sevkiyatlar_yaz(DEMO_ID, satirlar)
 
 
 # ---------------------------------------------------------------- dış koşullar (Ajan 1)
@@ -478,6 +486,10 @@ class Kosu:
         if a["arac"] == "sahte":
             ek2 += f" --referans-tarih {ARSIV_REFERANS_TARIHI}"
         ek3 = f"--sevkiyat-csv {csv_goreli} --esik {int(a['kritik_esik'])} --max-yas-gun {int(a['max_yas_gun'])}"
+        ufuk = int(a.get("tarih_ufku_gun", VARSAYILAN_UFUK_GUN) or 0)
+        if ufuk > 0:  # tarih penceresi: Ajan 2 ve Ajan 3 aynı kuralla hesaplar
+            ek2 += f" --ufuk-gun {ufuk}"
+            ek3 += f" --ufuk-gun {ufuk}"
         if a.get("max_ort_risk") not in (None, ""):
             ek3 += f" --max-ort-risk {float(a['max_ort_risk'])}"
         if a.get("zorunlu_kaynaklar"):
@@ -964,7 +976,7 @@ class Isleyici(BaseHTTPRequestHandler):
             if an.get("izin_modu") in ("sor", "evet"):
                 a["analiz"]["izin_modu"] = an["izin_modu"]
             try:
-                for alan, alt, ust in (("kritik_esik", 1, 100), ("max_red_turu", 0, 5), ("max_yas_gun", 1, 30)):
+                for alan, alt, ust in (("kritik_esik", 1, 100), ("max_red_turu", 0, 5), ("max_yas_gun", 1, 30), ("tarih_ufku_gun", 0, 14)):
                     if alan in an:
                         v = int(an[alan])
                         if not alt <= v <= ust:

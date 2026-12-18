@@ -10,7 +10,7 @@ import json
 import re
 import sys
 from collections import defaultdict
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 KOK_DIZIN = Path(__file__).resolve().parent.parent
@@ -278,13 +278,36 @@ def _kgm_etkisi(kayit):
     return KGM_ETKI.get(metin_normallestir(kayit.get("durum", "")), {"risk": 10, "gecikme_saat": 2.0})
 
 
-def isle_risk_analizi(ajan1_veri, sevkiyatlar, baz_motorin_tl=85.0):
+def tahmin_penceresi(sevkiyat_tarihi, referans, ufuk_gun):
+    """
+    Tarih penceresi (#117): MGM/KGM uyarıları Ajan 1 verisinin toplandığı gün ve sonraki
+    `ufuk_gun - 1` gün için geçerlidir. Dönüş: 'ufuk_ici', 'ufuk_disi' veya 'gecmis'.
+    """
+    fark = (_tarih_cozumle(sevkiyat_tarihi) - referans).days
+    if fark < 0:
+        return "gecmis"
+    return "ufuk_ici" if fark < ufuk_gun else "ufuk_disi"
+
+
+PENCERE_NEDENI = {"gecmis": "gecmis_tarihli_sevkiyat", "ufuk_disi": "tahmin_ufku_disinda"}
+
+
+def isle_risk_analizi(ajan1_veri, sevkiyatlar, baz_motorin_tl=85.0, ufuk_gun=None):
     """
     İşleme Skill'i: Ajan 1 dış verilerini şirket içi sentetik sevkiyatlarla birleştirir,
     0-100 arası rota risk puanı, tahmini gecikme ve yakıt etkili maliyet hesaplar.
+
+    `ufuk_gun` verilirse (ör. 3) sevkiyat tarihi puana girer: yalnız Ajan 1 veri günü ile
+    sonraki ufuk_gun-1 gün içindeki sevkiyatlara MGM/KGM etkisi uygulanır; daha ileri
+    tarihliler 'tahmin_ufku_disinda', veri gününden önceki tarihliler 'gecmis_tarihli_sevkiyat'
+    olarak işaretlenir (akaryakıt ve operasyonel gecikme puanı kalır).
     """
     veri = ajan1_veri["veri"]
     genel_erisim = ajan1_veri["uretim_zamani"][:10]
+    if ufuk_gun is not None and int(ufuk_gun) < 1:
+        raise GeriGonderimHatasi(f"Tahmin ufku en az 1 gün olmalıdır: {ufuk_gun}")
+    referans_gunu = _tarih_cozumle(genel_erisim)
+    pencere_sayaci = {"ufuk_ici": 0, "ufuk_disi": 0, "gecmis": 0}
 
     # 1. Yakıt fiyatları haritası
     yakit_haritasi = {}
@@ -363,10 +386,20 @@ def isle_risk_analizi(ajan1_veri, sevkiyatlar, baz_motorin_tl=85.0):
             risk_puani += 5
             nedenler.append("yuksek_akaryakit_maliyeti")
 
+        # Tarih penceresi: veri gününün dışındaki sevkiyatlara hava/yol uyarısı uygulanmaz.
+        pencere = None
+        uyari_uygula = True
+        if ufuk_gun is not None:
+            pencere = tahmin_penceresi(s["tarih"], referans_gunu, int(ufuk_gun))
+            pencere_sayaci[pencere] += 1
+            uyari_uygula = pencere == "ufuk_ici"
+            if not uyari_uygula:
+                nedenler.append(PENCERE_NEDENI[pencere])
+
         # MGM uyarısı kontrolü (çıkış veya varış ili).
         # Bir ilin bugün/yarın uyarıları tek olaydır: il başına yalnızca en yüksek seviye
         # puanlanır; tüm uyarılar dayanak olarak kalır.
-        for sehir_norm in dict.fromkeys((cikis_norm, varis_norm)):
+        for sehir_norm in dict.fromkeys((cikis_norm, varis_norm)) if uyari_uygula else ():
             uyarilar = mgm_il_uyarilari.get(sehir_norm, [])
             if not uyarilar:
                 continue
@@ -387,7 +420,7 @@ def isle_risk_analizi(ajan1_veri, sevkiyatlar, baz_motorin_tl=85.0):
         # Aynı şehre bağlanan kapanışlar alternatif güzergahlardır, gecikmeleri üst üste
         # binmez: rotanın her ucu için yalnızca en ağır kayıt puanlanır; iki ucu birden
         # etkileyen tek kayıt bir kez sayılır. Eşleşen tüm kayıtlar dayanak olarak kalır.
-        if mod == "kara":
+        if mod == "kara" and uyari_uygula:
             eslesenler = [
                 k for k, etkilenen_normlar in kgm_kayitlari
                 if cikis_norm in etkilenen_normlar or varis_norm in etkilenen_normlar
@@ -428,7 +461,7 @@ def isle_risk_analizi(ajan1_veri, sevkiyatlar, baz_motorin_tl=85.0):
         if risk_puani >= 60:
             rota_istatistik[rota_adi]["yuksek_risk_adet"] += 1
 
-        sevkiyat_sonuclari.append({
+        sonuc = {
             "sevkiyat_id": s["sevkiyat_id"],
             "tarih": s["tarih"],
             "rota": rota_adi,
@@ -442,7 +475,10 @@ def isle_risk_analizi(ajan1_veri, sevkiyatlar, baz_motorin_tl=85.0):
             "tahmini_teslim_suresi_saat": f"{yeni_sure:.1f}",
             "risk_nedenleri": nedenler if nedenler else ["normal_akıs"],
             "dayanak_kaynaklar": dayanaklar,
-        })
+        }
+        if pencere:
+            sonuc["tahmin_penceresi"] = pencere
+        sevkiyat_sonuclari.append(sonuc)
 
     aktifler = [r for r in sevkiyat_sonuclari if r["durum"] != "iptal"]
     yuksek_riskliler = [r for r in aktifler if r["risk_puani"] >= 60]
@@ -471,6 +507,13 @@ def isle_risk_analizi(ajan1_veri, sevkiyatlar, baz_motorin_tl=85.0):
         "genel_yakit_carpani": genel_yakit_carpani,
         "en_riskli_rotalar": top_rotalar,
     }
+    if ufuk_gun is not None:
+        ozet["tarih_penceresi"] = {
+            "ufuk_gun": int(ufuk_gun),
+            "referans_tarih": referans_gunu.isoformat(),
+            "son_gecerli_tarih": (referans_gunu + timedelta(days=int(ufuk_gun) - 1)).isoformat(),
+            **pencere_sayaci,
+        }
 
     return {
         "ozet": ozet,
@@ -641,6 +684,7 @@ def calistir(
     red_json=None,
     referans_tarih=None,
     max_yas_gun=3,
+    ufuk_gun=None,
 ):
     """
     Ajan 2'nin Çekirdek akışı: alma → işleme → teslim.
@@ -671,7 +715,7 @@ def calistir(
             )
             hata.referans_mesaj_id = ajan1_veri["mesaj_id"]
             raise hata
-        analiz = isle_risk_analizi(ajan1_veri, sevkiyatlar)
+        analiz = isle_risk_analizi(ajan1_veri, sevkiyatlar, ufuk_gun=ufuk_gun)
         geri_gonderme = None
         if gelen_red:
             geri_gonderme = {
@@ -768,6 +812,13 @@ def main():
         help="Dış veri tazelik eşiği (gün, varsayılan: 3)",
     )
     parser.add_argument(
+        "--ufuk-gun",
+        type=int,
+        default=None,
+        help="Tarih penceresi: yalnız Ajan 1 veri günü ve sonraki N-1 gündeki sevkiyatlara MGM/KGM "
+        "etkisi uygulanır (ör. 3; verilmezse tarih puana girmez)",
+    )
+    parser.add_argument(
         "--referans-tarih",
         type=str,
         default=None,
@@ -795,6 +846,7 @@ def main():
             red_json=args.red_json,
             referans_tarih=ref_tarih,
             max_yas_gun=args.max_yas_gun,
+            ufuk_gun=args.ufuk_gun,
         )
     except (OSError, ValueError) as hata:
         print(f"[HATA - AJAN 2] {hata}", file=sys.stderr)

@@ -178,6 +178,19 @@ class TestPanelHTTP(unittest.TestCase):
         durum, liste, _ = self.istek("GET", "/api/sevkiyatlar", cerez=cerez.split(";")[0])
         self.assertEqual(durum, 200)
         self.assertEqual(len(liste), 140)
+        # Demo tarihleri arşiv Ajan 1 verisinin (2 Aralık) etrafına kaydırılır: pencere görünür olsun.
+        tarihler = sorted({s["tarih"] for s in liste})
+        self.assertEqual((tarihler[0], tarihler[-1]), ("2026-12-01", "2026-12-07"))
+
+    def test_tahmin_penceresi_ayari(self):
+        _, _, cerez = self.istek("POST", "/api/kayit", {"sirket_adi": "Pencere AS", "eposta": "pencere@ornek.test", "sifre": "deneme1234"})
+        oturum = cerez.split(";")[0]
+        _, a, _ = self.istek("GET", "/api/ayarlar", cerez=oturum)
+        self.assertEqual(a["analiz"]["tarih_ufku_gun"], 3)
+        durum, a, _ = self.istek("PUT", "/api/ayarlar", {"analiz": {"tarih_ufku_gun": 0}}, cerez=oturum)
+        self.assertEqual((durum, a["analiz"]["tarih_ufku_gun"]), (200, 0))
+        durum, _, _ = self.istek("PUT", "/api/ayarlar", {"analiz": {"tarih_ufku_gun": 30}}, cerez=oturum)
+        self.assertEqual(durum, 400)
 
 
 if __name__ == "__main__":

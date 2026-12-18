@@ -4,6 +4,8 @@
 
 Kullanıcı programa tek bir iş verir; **Çekirdek** (`cekirdek/cekirdek.mjs`), **Zed ACP** (Agent Client Protocol, stdin/stdout JSON-RPC 2.0) üzerinden **Ajan 1 → Ajan 2 → Ajan 3** zincirini sırayla çalıştırır, her bilgisayar aracında kullanıcıdan izin alır, kural ihlali veya denetim reddi durumunda en fazla 2 tur geri gönderir ve tüm izleri `runs/<oturum-id>/oturum.jsonl` içinde toplar.
 
+> **Hızlı başlangıç:** `python baslat.py` (terminal arayüzü) · **`python baslat.py --web`** (şirket web paneli → http://127.0.0.1:8765, ayrıntı §3.3)
+
 ---
 
 ## 1. Şirket Senaryosu ve 3 Ajan Özeti

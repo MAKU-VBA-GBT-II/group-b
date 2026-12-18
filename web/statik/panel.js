@@ -21,6 +21,8 @@ function nedenMetni(n) {
   if (n === "operasyonel_gecikme") return ["Sevkiyat zaten gecikmeli", "turuncu"];
   if (n === "yuksek_akaryakit_maliyeti") return ["Yüksek motorin fiyatı", "sari"];
   if (n === "sevkiyat_iptal") return ["İptal", ""];
+  if (n === "gecmis_tarihli_sevkiyat") return ["Geçmiş tarihli · hava/yol uyarısı uygulanmadı", ""];
+  if (n === "tahmin_ufku_disinda") return ["Tahmin ufku dışında · uyarı uygulanmadı", ""];
   if (n.startsWith("normal")) return ["Olağan akış", "yesil"];
   let m = n.match(/^mgm_([a-z]+)_(.+)$/);
   if (m) return [`MGM ${({ sari: "sarı", kirmizi: "kırmızı" })[m[1]] || m[1]} uyarı · ${sehirAd(m[2])}`, m[1] === "kirmizi" ? "kirmizi" : "turuncu"];
@@ -344,7 +346,7 @@ function sevkiyatFormu(s) {
         <label class="alan"><span>Ağırlık (kg)</span><input class="girdi" type="number" name="agirlik_kg" min="1" max="60000" value="${esc(s.agirlik_kg)}" required></label>
         <label class="alan"><span>Durum</span><select class="girdi" name="durum">${D.sabit.durumlar.map((d) => `<option value="${d}" ${d === s.durum ? "selected" : ""}>${DURUM_AD[d][0]}</option>`).join("")}</select></label>
       </div>
-      <div class="ipucu"><span>ℹ️</span><span>Mesafe, ücret ve teslim süresi rota, mod ve ağırlığa göre önerilir; kendi değerlerinizi yazabilirsiniz.</span></div>
+      <div class="ipucu"><span>ℹ️</span><span>Mesafe, ücret ve teslim süresi rota, mod ve ağırlığa göre önerilir; kendi değerlerinizi yazabilirsiniz. Tarih önemlidir: hava/yol uyarıları yalnız Ajan 1 veri gününden itibaren ${D.ayar.analiz.tarih_ufku_gun ?? 3} gün içindeki sevkiyatlara uygulanır.</span></div>
       <div class="izgara-3">
         <label class="alan"><span>Mesafe (km)</span><input class="girdi" type="number" name="mesafe_km" min="1" value="${esc(s.mesafe_km || "")}"></label>
         <label class="alan"><span>Ücret (₺)</span><input class="girdi" type="number" step="0.01" min="0.01" name="ucret_tl" value="${esc(s.ucret_tl || "")}"></label>
@@ -499,9 +501,10 @@ function hazirlikEkrani() {
           <div class="cubuk-satir" style="grid-template-columns:200px 1fr"><span class="soluk">Ajan aracı</span><b>${esc(ARAC_AD[a.arac] || a.arac)}</b></div>
           <div class="cubuk-satir" style="grid-template-columns:200px 1fr"><span class="soluk">İzinler</span><b>${a.izin_modu === "sor" ? "Her komutta size sorulur" : "Otomatik onaylanır"}</b></div>
           <div class="cubuk-satir" style="grid-template-columns:200px 1fr"><span class="soluk">Kritik risk eşiği</span><b>${a.kritik_esik} puan</b></div>
+          <div class="cubuk-satir" style="grid-template-columns:200px 1fr"><span class="soluk">Tarih penceresi</span><b>${(a.tarih_ufku_gun ?? 3) > 0 ? `Ajan 1 veri günü + ${(a.tarih_ufku_gun ?? 3) - 1} gün (${a.tarih_ufku_gun ?? 3} gün)` : "Kapalı — tarih puana girmez"}</b></div>
           <div class="cubuk-satir" style="grid-template-columns:200px 1fr"><span class="soluk">Denetim kuralları</span><b>${[a.max_ort_risk != null ? `ort. risk ≤ ${a.max_ort_risk}` : null, a.zorunlu_kaynaklar.length ? `zorunlu: ${a.zorunlu_kaynaklar.join(", ")}` : null].filter(Boolean).join(" · ") || "varsayılan"}</b></div>
           <div class="cubuk-satir" style="grid-template-columns:200px 1fr"><span class="soluk">Geri gönderme sınırı</span><b>${a.max_red_turu} tur</b></div>
-          ${sahte ? `<div class="ipucu sari"><span>⚡</span><span><b>Hızlı deneme modu:</b> yapay zekâ çağrılmaz; Ajan 1 yerine arşivlenmiş gerçek 2 Aralık verisi kullanılır. Ajan 2 ve Ajan 3 sizin sevkiyatlarınızla gerçekten çalışır. Canlı veri için Ayarlar'dan Claude/Codex seçin.</span></div>`
+          ${sahte ? `<div class="ipucu sari"><span>⚡</span><span><b>Hızlı deneme modu:</b> yapay zekâ çağrılmaz; Ajan 1 yerine arşivlenmiş gerçek 2 Aralık verisi kullanılır. Ajan 2 ve Ajan 3 sizin sevkiyatlarınızla gerçekten çalışır. Hava/yol uyarıları bu yüzden 2 Aralık'tan itibaren pencere içindeki sevkiyatlara uygulanır. Canlı veri için Ayarlar'dan Claude/Codex seçin.</span></div>`
             : `<div class="ipucu"><span>🌐</span><span>Ajan 1 MGM, KGM ve akaryakıt sayfalarını şimdi tarayıcıyla toplayacak; bu birkaç dakika sürebilir.</span></div>`}
           <div style="display:flex;gap:10px;flex-wrap:wrap">
             <button class="btn btn-ana btn-buyuk" id="baslatBtn" ${aktif ? "" : "disabled"}>▶ Analizi başlat</button>
@@ -658,6 +661,8 @@ async function gSonuclar(kosu) {
       <div class="kart metrik"><div class="etiket">Yüksek / kritik</div><div class="deger" style="color:var(--kirmizi)">${o.yuksek_ve_kritik_risk_sayisi ?? "—"}</div><div class="alt">puan ≥ 60</div></div>
       <div class="kart metrik"><div class="etiket">Bağımsız denetim</div><div class="deger" style="font-size:20px;color:${bd?.yapildi ? "var(--yesil)" : "var(--yazi-3)"}">${bd?.yapildi ? "✓ Uyumlu" : a3 ? "Yapılmadı" : "—"}</div><div class="alt">${bd?.yapildi ? `${bd.yeniden_hesaplanan_sevkiyat} sevkiyat yeniden hesaplandı` : "Ajan 3 kontrolü"}</div></div>
     </div>
+    ${o.tarih_penceresi ? `<div class="ipucu" style="margin-bottom:18px"><span>📅</span><span><b>Tarih penceresi:</b> hava/yol uyarıları ${LIN.tarih(o.tarih_penceresi.referans_tarih)} – ${LIN.tarih(o.tarih_penceresi.son_gecerli_tarih)} arasındaki sevkiyatlara uygulandı (${o.tarih_penceresi.ufuk_gun} gün).
+      <b>${o.tarih_penceresi.ufuk_ici}</b> sevkiyat pencere içinde · <b>${o.tarih_penceresi.ufuk_disi}</b> ufuk dışında · <b>${o.tarih_penceresi.gecmis}</b> geçmiş tarihli${bd?.tarih_penceresi ? " · Ajan 3 aynı kuralla doğruladı" : ""}.</span></div>` : ""}
     <div class="iki-sutun">
       <div class="kart">
         <div class="arac-cubugu">
@@ -819,6 +824,7 @@ async function gAyarlar(bolum) {
             <label class="alan"><span>Geri gönderme sınırı</span><input class="girdi" type="number" name="max_red_turu" min="0" max="5" value="${an.max_red_turu}"><small>Red turu sayısı.</small></label>
           </div>
           <div class="izgara-2">
+            <label class="alan"><span>Tahmin penceresi (gün)</span><input class="girdi" type="number" name="tarih_ufku_gun" min="0" max="14" value="${an.tarih_ufku_gun ?? 3}"><small>Hava/yol uyarıları Ajan 1 veri gününden itibaren bu kadar gün içindeki sevkiyatlara uygulanır. 0 = kapalı.</small></label>
             <label class="alan"><span>Ajan 2 paketi en fazla kaç günlük olabilir?</span><input class="girdi" type="number" name="max_yas_gun" min="1" max="30" value="${an.max_yas_gun}"></label>
             <div class="alan"><span>Zorunlu veri kaynakları</span><div class="cip-grup">${["MGM", "KGM", "AKARYAKIT"].map((k) => `<label class="cip"><input type="checkbox" name="zorunlu_kaynaklar" value="${k}" ${an.zorunlu_kaynaklar.includes(k) ? "checked" : ""}>${k}</label>`).join("")}</div><small>Eksikse iş Ajan 1'e geri gönderilir.</small></div>
           </div>
@@ -859,7 +865,7 @@ async function gAyarlar(bolum) {
   formu("#sehirForm", (fd) => kaydet({ sehirler: fd.getAll("sehirler") }, "Hizmet bölgesi kaydedildi"));
   formu("#analizForm", (fd) => kaydet({ analiz: {
     arac: fd.get("arac"), izin_modu: fd.get("izin_modu"), kritik_esik: fd.get("kritik_esik"), max_ort_risk: fd.get("max_ort_risk"),
-    max_red_turu: fd.get("max_red_turu"), max_yas_gun: fd.get("max_yas_gun"), zorunlu_kaynaklar: fd.getAll("zorunlu_kaynaklar"),
+    max_red_turu: fd.get("max_red_turu"), max_yas_gun: fd.get("max_yas_gun"), tarih_ufku_gun: fd.get("tarih_ufku_gun"), zorunlu_kaynaklar: fd.getAll("zorunlu_kaynaklar"),
   } }, "Analiz ayarları kaydedildi"));
   if ($("#sifreForm")) formu("#sifreForm", async (fd) => {
     await LIN.api("sifre", { yontem: "POST", govde: Object.fromEntries(fd) });
