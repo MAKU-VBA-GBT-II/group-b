@@ -4,6 +4,8 @@
 
 Kullanıcı programa tek bir iş verir; **Çekirdek** (`cekirdek/cekirdek.mjs`), **Zed ACP** (Agent Client Protocol, stdin/stdout JSON-RPC 2.0) üzerinden **Ajan 1 → Ajan 2 → Ajan 3** zincirini sırayla çalıştırır, her bilgisayar aracında kullanıcıdan izin alır, kural ihlali veya denetim reddi durumunda en fazla 2 tur geri gönderir ve tüm izleri `runs/<oturum-id>/oturum.jsonl` içinde toplar.
 
+> **Hızlı başlangıç:** `python baslat.py` (terminal arayüzü) · **`python baslat.py --web`** (şirket web paneli → http://127.0.0.1:8765, ayrıntı §3.3)
+
 ---
 
 ## 1. Şirket Senaryosu ve 3 Ajan Özeti
@@ -77,8 +79,29 @@ python baslat.py --arac claude --izin sor           # Claude Code ile canlı 3 a
 python baslat.py --arac codex --izin sor            # Codex ile canlı 3 ajanlık zincir
 python baslat.py --arac vibe --izin sor             # Mistral Vibe ile canlı 3 ajanlık zincir
 python baslat.py --arac sahte --izin evet           # Yapay zekâsız çevrimdışı protokol testi
+python baslat.py --web                              # Şirket web paneli (http://127.0.0.1:8765)
 ```
 *(İsteğe bağlı çift tıklanabilir kısayollar: Windows `baslat.bat`, macOS `baslat.command`, Linux `baslat.sh`.)*
+
+### 3.3. Şirket Web Paneli (#117)
+`python baslat.py --web` (veya doğrudan `python web/sunucu.py`) tarayıcıda yerel bir web paneli açar. Yalnızca bu bilgisayardan (`127.0.0.1`) erişilir ve ek bağımlılık istemez.
+
+- **Tanıtım sayfası:** 8 merkezli rota haritası ve son Ajan 1 verisinden “bugünün koşulları”.
+- **Şirket hesabı:** Her şirket kendi hesabını açar (şifreler PBKDF2 ile tuzlanıp saklanır); kayıt gerektirmeyen 140 sevkiyatlık demo şirketi de vardır.
+- **Sevkiyatlar:** Kalkış/varış şehri, tarih, mod, ağırlık ve durumla tek tek ekleme/düzenleme/silme; tarih aralığı + şehir/rota + adetle toplu oluşturma; CSV içe/dışa aktarma.
+- **Analiz:** “Analizi başlat” gerçek Çekirdek'i çalıştırır; şirketin sevkiyat CSV'si `--sevkiyat-csv` ile Ajan 2 ve Ajan 3'e geçer. Adımlar canlı izlenir, ajanın her komut isteği panelde **onaylanır/reddedilir**.
+- **Sonuçlar:** Riskli sevkiyatlar (puan, neden, ek gecikme, resmi kaynak linkleri), şirket imzalı müşteri mesajları, analiz geçmişi ve rapor/CSV indirme.
+- **Ayarlar:** Şirket profili, hizmet şehirleri, ACP aracı, izin modu, kritik eşik, ortalama risk sınırı, zorunlu kaynaklar, red turu sınırı, şifre ve hesap silme.
+
+Şirket verileri `panel_veri/` klasöründe tutulur ve `.gitignore` ile repoya girmez.
+
+**Tarih penceresi:** Hava/yol uyarıları yalnızca Ajan 1 verisinin toplandığı gün ve sonraki 2 gün içindeki sevkiyatlara uygulanır (Ayarlar → *Tahmin penceresi*, varsayılan 3 gün). Daha ileri ya da geçmiş tarihli sevkiyatlar işaretlenir ve uyarı puanı almaz; böylece paneldeki tarih aralığı sonucu gerçekten değiştirir.
+
+**Gerçek koşudan ekran görüntüleri** — Claude Code ile panelden başlatılan, 4 izni elle onaylanmış canlı koşu: [`runs/2026-12-18T20-53-24Z-claude`](runs/2026-12-18T20-53-24Z-claude) (350 sevkiyat, 70'i pencere içinde, 8 yüksek riskli, 5 müşteri mesajı, Ajan 3 bağımsız denetim uyumlu):
+
+![Web paneli — riskli sevkiyatlar](visuals/web-panel-riskli-sevkiyatlar.jpg)
+
+![Web paneli — müşteri mesajları](visuals/web-panel-musteri-mesajlari.jpg)
 
 ---
 

@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LIN · Şirket paneli</title>
+  <link rel="stylesheet" href="/stil.css">
+  <link rel="stylesheet" href="/panel.css">
+  <link rel="stylesheet" href="/cam.css">
+</head>
+<body>
+  <div class="yerlesim">
+    <aside class="kenar" aria-label="Panel menüsü">
+      <a class="logo" href="/"><span class="logo-isaret" data-logo></span><span>LIN<small>Şirket paneli</small></span></a>
+      <div class="sirket-kart" id="sirketKart">
+        <div class="avatar" id="avatar">—</div>
+        <div style="min-width:0"><b id="sirketAd">…</b><small id="sirketAlt"></small></div>
+      </div>
+      <nav class="menu">
+        <a href="#genel" data-gorunum="genel"><i>◎</i>Genel bakış</a>
+        <a href="#sevkiyatlar" data-gorunum="sevkiyatlar"><i>▤</i>Sevkiyatlar <span class="sayac" id="sayacSevkiyat"></span></a>
+        <a href="#analiz" data-gorunum="analiz"><i>▶</i>Analiz <span class="canli gizli" id="canliNokta" title="Analiz çalışıyor"></span></a>
+        <a href="#sonuclar" data-gorunum="sonuclar"><i>⚑</i>Riskli sevkiyatlar</a>
+        <a href="#mesajlar" data-gorunum="mesajlar"><i>✉</i>Müşteri mesajları</a>
+        <a href="#gecmis" data-gorunum="gecmis"><i>↺</i>Analiz geçmişi</a>
+        <div class="menu-ayrac"></div>
+        <a href="#ayarlar" data-gorunum="ayarlar"><i>⚙</i>Ayarlar</a>
+      </nav>
+      <div class="kenar-alt">
+        <button class="btn btn-hayalet tema-dugme" data-tema-ikon aria-label="Açık/koyu tema"></button>
+        <button class="btn btn-hayalet btn-kucuk" id="cikisBtn">Çıkış yap</button>
+      </div>
+    </aside>
+
+    <div class="ana">
+      <div class="demo-serit gizli" id="demoSerit">
+        Demo şirketi inceliyorsunuz — yaptığınız değişiklikler bu bilgisayarda saklanır, Ayarlar'dan demoyu sıfırlayabilirsiniz.
+        <a href="/giris#kayit">Kendi şirketinizi ekleyin →</a>
+      </div>
+      <main id="icerik" tabindex="-1"></main>
+    </div>
+  </div>
+
+  <script src="/ortak.js"></script>
+  <script src="/panel.js"></script>
+</body>
+</html>

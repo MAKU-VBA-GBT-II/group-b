@@ -20,3 +20,6 @@ node_modules/
 # Gizli bilgiler
 .env
 .env.*
+
+# Web paneli şirket hesapları ve sevkiyatları (yerel, kişisel veri içerebilir)
+panel_veri/
