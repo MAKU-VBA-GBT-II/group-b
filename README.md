@@ -77,8 +77,21 @@ python baslat.py --arac claude --izin sor           # Claude Code ile canlı 3 a
 python baslat.py --arac codex --izin sor            # Codex ile canlı 3 ajanlık zincir
 python baslat.py --arac vibe --izin sor             # Mistral Vibe ile canlı 3 ajanlık zincir
 python baslat.py --arac sahte --izin evet           # Yapay zekâsız çevrimdışı protokol testi
+python baslat.py --web                              # Şirket web paneli (http://127.0.0.1:8765)
 ```
 *(İsteğe bağlı çift tıklanabilir kısayollar: Windows `baslat.bat`, macOS `baslat.command`, Linux `baslat.sh`.)*
+
+### 3.3. Şirket Web Paneli (#117)
+`python baslat.py --web` (veya doğrudan `python web/sunucu.py`) tarayıcıda yerel bir web paneli açar. Yalnızca bu bilgisayardan (`127.0.0.1`) erişilir ve ek bağımlılık istemez.
+
+- **Tanıtım sayfası:** 8 merkezli rota haritası ve son Ajan 1 verisinden “bugünün koşulları”.
+- **Şirket hesabı:** Her şirket kendi hesabını açar (şifreler PBKDF2 ile tuzlanıp saklanır); kayıt gerektirmeyen 140 sevkiyatlık demo şirketi de vardır.
+- **Sevkiyatlar:** Kalkış/varış şehri, tarih, mod, ağırlık ve durumla tek tek ekleme/düzenleme/silme; tarih aralığı + şehir/rota + adetle toplu oluşturma; CSV içe/dışa aktarma.
+- **Analiz:** “Analizi başlat” gerçek Çekirdek'i çalıştırır; şirketin sevkiyat CSV'si `--sevkiyat-csv` ile Ajan 2 ve Ajan 3'e geçer. Adımlar canlı izlenir, ajanın her komut isteği panelde **onaylanır/reddedilir**.
+- **Sonuçlar:** Riskli sevkiyatlar (puan, neden, ek gecikme, resmi kaynak linkleri), şirket imzalı müşteri mesajları, analiz geçmişi ve rapor/CSV indirme.
+- **Ayarlar:** Şirket profili, hizmet şehirleri, ACP aracı, izin modu, kritik eşik, ortalama risk sınırı, zorunlu kaynaklar, red turu sınırı, şifre ve hesap silme.
+
+Şirket verileri `panel_veri/` klasöründe tutulur ve `.gitignore` ile repoya girmez.
 
 ---
 

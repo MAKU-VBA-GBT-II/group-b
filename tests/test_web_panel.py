@@ -1,0 +1,184 @@
+"""
+Issue #117: web/sunucu.py (şirket web paneli) birim ve HTTP testleri.
+Panel verisi geçici klasöre yönlendirilir; gerçek panel_veri/ klasörüne dokunulmaz.
+"""
+
+import csv
+import http.client
+import json
+import sys
+import tempfile
+import threading
+import unittest
+from datetime import date
+from http.server import ThreadingHTTPServer
+from pathlib import Path
+
+KOK_DIZIN = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(KOK_DIZIN / "web"))
+sys.path.insert(0, str(KOK_DIZIN / "src"))
+
+import ajan2_risk  # noqa: E402
+import sunucu  # noqa: E402
+
+
+class TestSevkiyatKurallari(unittest.TestCase):
+    def test_gecerli_sevkiyat_tahminle_tamamlanir(self):
+        s = sunucu.sevkiyat_dogrula(
+            {"tarih": "2026-12-19", "cikis_sehri": "Ankara", "varis_sehri": "Adana", "tasima_modu": "kara", "agirlik_kg": "2500"},
+            "KUZEY", set(),
+        )
+        self.assertEqual(s["sevkiyat_id"], "SVK-KUZEY-0001")
+        self.assertEqual(s["mesafe_km"], "490")
+        self.assertRegex(s["ucret_tl"], r"^\d+\.\d{2}$")
+        self.assertEqual(s["durum"], "zamaninda")
+
+    def test_iptal_sevkiyatta_teslim_suresi_bos(self):
+        s = sunucu.sevkiyat_dogrula(
+            {"tarih": "2026-12-19", "cikis_sehri": "Izmir", "varis_sehri": "Bursa", "tasima_modu": "kara",
+             "agirlik_kg": "800", "durum": "iptal", "teslim_suresi_saat": "9"},
+            "KUZEY", set(),
+        )
+        self.assertEqual(s["teslim_suresi_saat"], "")
+
+    def test_hatali_sevkiyat_reddedilir(self):
+        with self.assertRaises(sunucu.IstekHatasi) as ctx:
+            sunucu.sevkiyat_dogrula(
+                {"tarih": "19.12.2026", "cikis_sehri": "Ankara", "varis_sehri": "Ankara", "tasima_modu": "uzay", "agirlik_kg": "0"},
+                "KUZEY", set(),
+            )
+        mesaj = str(ctx.exception)
+        for parca in ("tarih", "aynı olamaz", "taşıma modu", "ağırlık"):
+            self.assertIn(parca, mesaj)
+
+    def test_toplu_olusturulan_sevkiyatlar_ajan2_semasindan_gecer(self):
+        """Panelin ürettiği CSV, Ajan 2'nin alma doğrulamasını (v3.0 şema) geçmelidir."""
+        yeni = sunucu.toplu_olustur(
+            {"adet": 60, "baslangic": "2026-12-08", "bitis": "2026-12-20", "sehirler": ["Ankara", "Adana", "Trabzon", "Izmir"],
+             "modlar": ["kara", "demiryolu", "hava"], "gecikme_orani": 0.2, "iptal_orani": 0.05},
+            "TEST", set(),
+        )
+        self.assertEqual(len(yeni), 60)
+        self.assertEqual(len({s["sevkiyat_id"] for s in yeni}), 60)
+        with tempfile.TemporaryDirectory() as tmp:
+            yol = Path(tmp) / "sevkiyatlar.csv"
+            with yol.open("w", encoding="utf-8", newline="") as f:
+                w = csv.DictWriter(f, fieldnames=sunucu.SUTUNLAR, lineterminator="\n")
+                w.writeheader()
+                w.writerows(yeni)
+            _, satirlar = ajan2_risk.al_ve_dogrula(
+                str(KOK_DIZIN / "data" / "ajan1_gercek_ciktisi_7aralik.json"), str(yol), referans_tarih=date(2026, 12, 8)
+            )
+            self.assertEqual(len(satirlar), 60)
+
+    def test_belirli_rota_ile_toplu_olusturma(self):
+        yeni = sunucu.toplu_olustur(
+            {"adet": 10, "baslangic": "2026-12-20", "bitis": "2026-12-21", "rotalar": [{"cikis": "Istanbul", "varis": "Trabzon"}],
+             "modlar": ["kara"], "gecikme_orani": 0, "iptal_orani": 0},
+            "TEST", set(),
+        )
+        self.assertTrue(all(s["cikis_sehri"] == "Istanbul" and s["varis_sehri"] == "Trabzon" for s in yeni))
+
+    def test_sifre_ozeti_dogrulama(self):
+        ozet, tuz = sunucu.sifre_ozeti("gizli-sifre-123")
+        kayit = {"sifre_ozeti": ozet, "tuz": tuz}
+        self.assertNotIn("gizli-sifre-123", ozet)
+        self.assertTrue(sunucu.sifre_dogru("gizli-sifre-123", kayit))
+        self.assertFalse(sunucu.sifre_dogru("yanlis", kayit))
+
+
+class TestPanelHTTP(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls._tmp = tempfile.TemporaryDirectory()
+        cls._eski_veri = sunucu.VERI
+        sunucu.VERI = Path(cls._tmp.name) / "panel_veri"
+        cls.sunucu = ThreadingHTTPServer(("127.0.0.1", 0), sunucu.Isleyici)
+        cls.port = cls.sunucu.server_address[1]
+        threading.Thread(target=cls.sunucu.serve_forever, daemon=True).start()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.sunucu.shutdown()
+        cls.sunucu.server_close()
+        sunucu.VERI = cls._eski_veri
+        cls._tmp.cleanup()
+
+    def istek(self, yontem, yol, govde=None, cerez=None, lin=True):
+        b = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
+        basliklar = {"Content-Type": "application/json"}
+        if lin:
+            basliklar["X-LIN"] = "1"
+        if cerez:
+            basliklar["Cookie"] = cerez
+        b.request(yontem, yol, body=json.dumps(govde) if govde is not None else None, headers=basliklar)
+        y = b.getresponse()
+        ham = y.read()
+        cerez_basligi = y.getheader("Set-Cookie")
+        b.close()
+        try:
+            veri = json.loads(ham)
+        except ValueError:
+            veri = ham.decode("utf-8", errors="replace")
+        return y.status, veri, cerez_basligi
+
+    def test_sayfalar_ve_herkese_acik_uclar(self):
+        for yol in ("/", "/giris", "/panel", "/cam.css"):
+            durum, _, _ = self.istek("GET", yol)
+            self.assertEqual(durum, 200, yol)
+        durum, sabit, _ = self.istek("GET", "/api/sabitler")
+        self.assertEqual(durum, 200)
+        self.assertEqual(len(sabit["sehirler"]), 8)
+        durum, _, _ = self.istek("GET", "/../config.example.json")
+        self.assertEqual(durum, 404)
+
+    def test_oturumsuz_ve_csrf_korumasi(self):
+        durum, _, _ = self.istek("GET", "/api/sevkiyatlar")
+        self.assertEqual(durum, 401)
+        durum, _, _ = self.istek("POST", "/api/giris", {"eposta": "x@y.z", "sifre": "x"}, lin=False)
+        self.assertEqual(durum, 403)
+
+    def test_kayit_sevkiyat_ve_ayar_akisi(self):
+        durum, _, cerez = self.istek("POST", "/api/kayit", {"sirket_adi": "Test Lojistik", "eposta": "test@ornek.test", "sifre": "deneme1234"})
+        self.assertEqual(durum, 201)
+        self.assertIn("HttpOnly", cerez)
+        oturum = cerez.split(";")[0]
+
+        durum, _, _ = self.istek("POST", "/api/kayit", {"sirket_adi": "Kopya", "eposta": "test@ornek.test", "sifre": "deneme1234"})
+        self.assertEqual(durum, 409)
+
+        durum, s, _ = self.istek("POST", "/api/sevkiyatlar", {"tarih": "2026-12-19", "cikis_sehri": "Ankara", "varis_sehri": "Trabzon",
+                                                              "tasima_modu": "kara", "agirlik_kg": 1200}, cerez=oturum)
+        self.assertEqual(durum, 201)
+        self.assertTrue(s["sevkiyat_id"].startswith("SVK-TESTL-"))
+
+        durum, liste, _ = self.istek("GET", "/api/sevkiyatlar", cerez=oturum)
+        self.assertEqual([x["sevkiyat_id"] for x in liste], [s["sevkiyat_id"]])
+
+        durum, a, _ = self.istek("PUT", "/api/ayarlar", {"analiz": {"kritik_esik": 70, "zorunlu_kaynaklar": ["KGM", "XYZ"]}}, cerez=oturum)
+        self.assertEqual(durum, 200)
+        self.assertEqual(a["analiz"]["kritik_esik"], 70)
+        self.assertEqual(a["analiz"]["zorunlu_kaynaklar"], ["KGM"])
+
+        durum, _, _ = self.istek("PUT", "/api/ayarlar", {"analiz": {"kritik_esik": 500}}, cerez=oturum)
+        self.assertEqual(durum, 400)
+
+        durum, _, _ = self.istek("POST", "/api/giris", {"eposta": "test@ornek.test", "sifre": "yanlis-sifre"})
+        self.assertEqual(durum, 401)
+        durum, _, _ = self.istek("POST", "/api/giris", {"eposta": "test@ornek.test", "sifre": "deneme1234"})
+        self.assertEqual(durum, 200)
+
+    def test_baska_sirketin_analizine_erisilemez(self):
+        _, _, cerez = self.istek("POST", "/api/demo")
+        durum, _, _ = self.istek("GET", "/api/sonuc/2026-12-09T07-42-17Z-claude", cerez=cerez.split(";")[0])
+        self.assertEqual(durum, 404)
+
+    def test_demo_sirket_140_sevkiyatla_acilir(self):
+        _, _, cerez = self.istek("POST", "/api/demo")
+        durum, liste, _ = self.istek("GET", "/api/sevkiyatlar", cerez=cerez.split(";")[0])
+        self.assertEqual(durum, 200)
+        self.assertEqual(len(liste), 140)
+
+
+if __name__ == "__main__":
+    unittest.main()
