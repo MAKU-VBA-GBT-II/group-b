@@ -28,6 +28,8 @@
   "izin_modu": "sor",
   "oturum_modu": "default",
   "max_red_turu": 2,
+  "zaman_asimi_sn": 900,
+  "yazilabilir_dizinler": [],
   "varsayilan_is": "Bugünkü MGM hava uyarıları, KGM yol durumu ve akaryakıt fiyatlarına göre şirketin riskli sevkiyatlarını belirle, denetle ve müşterilere gönderilecek bilgilendirme mesajlarını hazırla.",
   "ajanlar": [
     {

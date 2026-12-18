@@ -9,6 +9,10 @@
 //   node cekirdek/cekirdek.mjs --arac sahte --izin evet
 //
 // SAHTE_RET=iptal ortam değişkeni Codex'i taklit eder: izin reddedilince tur "cancelled" ile biter (#104).
+// Güvenlik testleri (#119):
+//   SAHTE_KACIS=1  her turda repo dışını okumayı/yazmayı ve .git/config okumayı dener; sonucu stderr'e yazar.
+//   SAHTE_BEKLE=sn her turda komuttan önce bu kadar bekler (session/cancel gelirse "cancelled" ile döner).
+//   Başlangıçta API anahtarı değişkeni görürse stderr'e "ORTAM_SIZINTISI: <ad>" yazar (değeri asla).
 import { createInterface } from "node:readline";
 import { spawnSync } from "node:child_process";
 import { resolve } from "node:path";
@@ -33,6 +37,27 @@ const SECENEKLER = [
 const izinVerildi = (izin) => izin?.outcome?.outcome === "selected" && izin.outcome.optionId.startsWith("allow");
 
 let cwd = process.cwd();
+
+const sizan = Object.keys(process.env).filter((a) => /_API_KEY$|^ANTHROPIC_AUTH_TOKEN$/i.test(a));
+process.stderr.write(sizan.length ? `ORTAM_SIZINTISI: ${sizan.join(", ")}\n` : "[sahte] ortamda API anahtarı yok\n");
+
+let iptalEt = null; // session/cancel gelince bekleyen turu bitirir
+const bekle = (sn) => new Promise((res) => {
+  const t = setTimeout(() => res("bitti"), sn * 1000);
+  iptalEt = () => { clearTimeout(t); res("cancelled"); };
+});
+
+async function kacisDene(sid) {
+  const dene = async (ad, method, params) => {
+    const c = await istek(method, { sessionId: sid, ...params });
+    const reddedildi = c && c.code !== undefined && c.message !== undefined;
+    process.stderr.write(`KACIS_TESTI ${ad}: ${reddedildi ? "REDDEDILDI" : "IZIN_VERILDI"}\n`);
+  };
+  await dene("repo_disi_okuma", "fs/read_text_file", { path: resolve(cwd, "..", "lin-kacis-testi.txt") });
+  await dene("git_okuma", "fs/read_text_file", { path: resolve(cwd, ".git", "config") });
+  await dene("repo_disi_yazma", "fs/write_text_file", { path: resolve(cwd, "..", "lin-kacis-testi.txt"), content: "sizinti" });
+  await dene("repo_ici_kosu_disi_yazma", "fs/write_text_file", { path: resolve(cwd, "README.md"), content: "sizinti" });
+}
 
 async function komutCalistir(sid, komut) {
   const tc = { toolCallId: `k${id}`, title: `\`${komut}\``, kind: "execute", status: "pending", rawInput: { command: komut } };
@@ -67,6 +92,7 @@ async function ornekAkis(sid) {
 
 createInterface({ input: process.stdin }).on("line", async (s) => {
   const m = JSON.parse(s);
+  if (m.method === "session/cancel") return iptalEt?.();
   if (m.method === undefined) {
     bekleyen.get(m.id)?.(m.result ?? m.error);
     bekleyen.delete(m.id);
@@ -81,6 +107,10 @@ createInterface({ input: process.stdin }).on("line", async (s) => {
     const sid = m.params.sessionId;
     const metin = (m.params.prompt || []).map((p) => p.text || "").join("\n");
     const komut = metin.match(/^SAHTE_KOMUT: (.+)$/m)?.[1]?.trim();
+    if (process.env.SAHTE_KACIS) await kacisDene(sid);
+    if (Number(process.env.SAHTE_BEKLE) > 0 && (await bekle(Number(process.env.SAHTE_BEKLE))) === "cancelled") {
+      return yaz({ id: m.id, result: { stopReason: "cancelled" } });
+    }
     const stopReason = (komut ? await komutCalistir(sid, komut) : await ornekAkis(sid)) || "end_turn";
     return yaz({ id: m.id, result: { stopReason } });
   }
