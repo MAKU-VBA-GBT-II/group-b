@@ -15,6 +15,17 @@ const ARAC_AD = { sahte: "Hızlı deneme (yapay zekâ yok)", claude: "Claude Cod
 const rozet = ([metin, renk]) => `<span class="rozet ${renk}">${esc(metin)}</span>`;
 const riskRenk = (p) => (p >= 80 ? "var(--kirmizi)" : p >= 60 ? "var(--turuncu)" : p >= 30 ? "var(--sari, #f59e0b)" : "var(--yesil)");
 const riskSinif = (p) => (p >= 80 ? "kirmizi" : p >= 60 ? "turuncu" : p >= 30 ? "sari" : "yesil");
+// Çekirdek olay zamanlarını UTC yazar; ekranda yerel saat (ör. Türkiye UTC+3) gösterilir.
+function yerelSaat(z) {
+  if (!z) return "";
+  let d;
+  if (/^\d{2}:\d{2}:\d{2}$/.test(z)) {
+    const [h, m, s] = z.split(":").map(Number);
+    const n = new Date();
+    d = new Date(Date.UTC(n.getUTCFullYear(), n.getUTCMonth(), n.getUTCDate(), h, m, s));
+  } else d = new Date(z);
+  return Number.isNaN(d.getTime()) ? z : d.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+}
 const rotaMetin = (r) => String(r || "").split(" -> ").map(sehirAd).join(" → ");
 
 function nedenMetni(n) {
@@ -393,16 +404,19 @@ function sevkiyatFormu(s) {
 function topluOlusturFormu() {
   const bugun = new Date();
   const iso = (d) => d.toISOString().slice(0, 10);
-  const bitis = new Date(bugun.getTime() + 13 * 864e5);
+  const arsivde = D.ayar.analiz.arac === "sahte" && Number(D.ayar.analiz.tarih_ufku_gun ?? 3) > 0;
+  const baslangic = arsivde ? new Date(ARSIV_VERI_GUNU + "T12:00:00") : bugun;
+  const bitis = new Date(baslangic.getTime() + (arsivde ? Number(D.ayar.analiz.tarih_ufku_gun ?? 3) + 2 : 13) * 864e5);
   return LIN.modal({
     baslik: "Toplu sevkiyat oluştur",
     genis: true,
     govde: `<form id="tpForm" class="yigin" style="gap:16px">
       <div class="izgara-3">
         <label class="alan"><span>Sevkiyat sayısı</span><input class="girdi" type="number" name="adet" min="1" max="500" value="50"></label>
-        <label class="alan"><span>Başlangıç tarihi</span><input class="girdi" type="date" name="baslangic" value="${iso(bugun)}"></label>
-        <label class="alan"><span>Bitiş tarihi</span><input class="girdi" type="date" name="bitis" value="${iso(bitis)}"></label>
+        <label class="alan"><span>Başlangıç tarihi</span><input class="girdi" type="date" name="baslangic" value="${isoGun(baslangic)}"></label>
+        <label class="alan"><span>Bitiş tarihi</span><input class="girdi" type="date" name="bitis" value="${isoGun(bitis)}"></label>
       </div>
+      ${arsivde ? `<div class="ipucu sari"><span>📅</span><span>Hızlı deneme arşivdeki 2 Aralık verisini kullanır; hava/yol riskini görmek için tarihler bu veri gününün etrafında önerildi (ilk ${D.ayar.analiz.tarih_ufku_gun ?? 3} gün pencere içinde).</span></div>` : ""}
       <div class="alan"><span>Rotalar</span>
         <div class="cip-grup"><label class="cip"><input type="radio" name="rotaTuru" value="sehir" checked>Seçili şehirler arasında</label><label class="cip"><input type="radio" name="rotaTuru" value="rota">Belirli rotalar</label></div></div>
       <div id="sehirSecimi" class="alan"><span>Şehirler</span><div class="cip-grup">${D.sabit.sehirler.map((x) => `<label class="cip"><input type="checkbox" name="sehirler" value="${x.kod}" ${D.ayar.sehirler.includes(x.kod) ? "checked" : ""}>${x.ad}</label>`).join("")}</div></div>
@@ -487,10 +501,41 @@ async function gAnaliz() {
   else hazirlikEkrani();
 }
 
+// Hızlı denemede (sahte) Ajan 1 arşivlenmiş 2 Aralık verisini kopyalar; tarih penceresi bu güne göre işler.
+const ARSIV_VERI_GUNU = "2026-12-02";
+const isoGun = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+function pencereOnizleme() {
+  const a = D.ayar.analiz;
+  const ufuk = Number(a.tarih_ufku_gun ?? 3);
+  if (!ufuk) return null;
+  const ref = a.arac === "sahte" ? ARSIV_VERI_GUNU : isoGun(new Date());
+  const son = isoGun(new Date(new Date(ref + "T12:00:00").getTime() + (ufuk - 1) * 864e5));
+  const sayi = { ici: 0, disi: 0, gecmis: 0 };
+  for (const s of D.sevkiyat || []) {
+    if (s.durum === "iptal") continue;
+    if (s.tarih < ref) sayi.gecmis++;
+    else if (s.tarih <= son) sayi.ici++;
+    else sayi.disi++;
+  }
+  return { ref, son, ufuk, ...sayi };
+}
+
 function hazirlikEkrani() {
   const a = D.ayar.analiz;
   const aktif = D.sevkiyat.filter((s) => s.durum !== "iptal").length;
   const sahte = a.arac === "sahte";
+  const pn = pencereOnizleme();
+  const pencereSatiri = pn
+    ? `${LIN.tarih(pn.ref)} – ${LIN.tarih(pn.son)} · <span style="color:var(--ana)">${pn.ici} içinde</span> · ${pn.disi} ufuk dışında · ${pn.gecmis} geçmiş`
+    : "Kapalı — tarih puana girmez";
+  const pencereUyarisi = pn && aktif && pn.ici === 0 ? `<div class="sonuc-serit hata" style="display:block;font-weight:500">
+      <b>Bu analizde hava/yol riski oluşmayacak:</b> aktif sevkiyatlarınızın hiçbiri ${LIN.tarih(pn.ref)} – ${LIN.tarih(pn.son)} tahmin penceresinde değil
+      ${sahte ? `(hızlı deneme arşivdeki <b>2 Aralık</b> verisini kullanır)` : ""}. Yalnız yakıt ve operasyonel gecikme puanlanır. Şunlardan birini yapın:
+      <ul style="margin:8px 0 0;padding-left:20px">
+        ${sahte ? `<li>Ayarlar'dan aracı <b>Claude Code</b> ya da <b>Codex</b> yapın; Ajan 1 bugünün verisini toplar.</li>` : ""}
+        <li>Sevkiyat tarihlerini ${LIN.tarih(pn.ref)} – ${LIN.tarih(pn.son)} arasına alın (Toplu oluştur bu aralığı önerir).</li>
+        <li>Ayarlar'dan tahmin penceresini <b>0</b> yapın (tarih puana girmez).</li>
+      </ul></div>` : "";
   icerik.innerHTML = `
     <div class="sayfa-baslik"><div><h1>Risk analizi</h1><p>Ajan 1 → Ajan 2 → Ajan 3 zincirini kendi sevkiyatlarınızla çalıştırın.</p></div></div>
     <div class="iki-sutun">
@@ -501,11 +546,12 @@ function hazirlikEkrani() {
           <div class="cubuk-satir" style="grid-template-columns:200px 1fr"><span class="soluk">Ajan aracı</span><b>${esc(ARAC_AD[a.arac] || a.arac)}</b></div>
           <div class="cubuk-satir" style="grid-template-columns:200px 1fr"><span class="soluk">İzinler</span><b>${a.izin_modu === "sor" ? "Her komutta size sorulur" : "Otomatik onaylanır"}</b></div>
           <div class="cubuk-satir" style="grid-template-columns:200px 1fr"><span class="soluk">Kritik risk eşiği</span><b>${a.kritik_esik} puan</b></div>
-          <div class="cubuk-satir" style="grid-template-columns:200px 1fr"><span class="soluk">Tarih penceresi</span><b>${(a.tarih_ufku_gun ?? 3) > 0 ? `Ajan 1 veri günü + ${(a.tarih_ufku_gun ?? 3) - 1} gün (${a.tarih_ufku_gun ?? 3} gün)` : "Kapalı — tarih puana girmez"}</b></div>
+          <div class="cubuk-satir" style="grid-template-columns:200px 1fr"><span class="soluk">Tarih penceresi</span><b>${pencereSatiri}</b></div>
           <div class="cubuk-satir" style="grid-template-columns:200px 1fr"><span class="soluk">Denetim kuralları</span><b>${[a.max_ort_risk != null ? `ort. risk ≤ ${a.max_ort_risk}` : null, a.zorunlu_kaynaklar.length ? `zorunlu: ${a.zorunlu_kaynaklar.join(", ")}` : null].filter(Boolean).join(" · ") || "varsayılan"}</b></div>
           <div class="cubuk-satir" style="grid-template-columns:200px 1fr"><span class="soluk">Geri gönderme sınırı</span><b>${a.max_red_turu} tur</b></div>
           ${sahte ? `<div class="ipucu sari"><span>⚡</span><span><b>Hızlı deneme modu:</b> yapay zekâ çağrılmaz; Ajan 1 yerine arşivlenmiş gerçek 2 Aralık verisi kullanılır. Ajan 2 ve Ajan 3 sizin sevkiyatlarınızla gerçekten çalışır. Hava/yol uyarıları bu yüzden 2 Aralık'tan itibaren pencere içindeki sevkiyatlara uygulanır. Canlı veri için Ayarlar'dan Claude/Codex seçin.</span></div>`
             : `<div class="ipucu"><span>🌐</span><span>Ajan 1 MGM, KGM ve akaryakıt sayfalarını şimdi tarayıcıyla toplayacak; bu birkaç dakika sürebilir.</span></div>`}
+          ${pencereUyarisi}
           <div style="display:flex;gap:10px;flex-wrap:wrap">
             <button class="btn btn-ana btn-buyuk" id="baslatBtn" ${aktif ? "" : "disabled"}>▶ Analizi başlat</button>
             <a class="btn btn-buyuk" href="#ayarlar/analiz">Ayarları değiştir</a>
@@ -593,7 +639,7 @@ function analizEkrani(d) {
       }
     }
     $("#olaySayi").textContent = `${d.olaylar.length} olay`;
-    $("#olaylar").innerHTML = d.olaylar.map((o) => `<li data-t="${o.tur}"><span class="saat">${esc(o.zaman)}</span><span class="im"></span><span class="metin">${esc(o.metin)}</span></li>`).join("") || '<li><span></span><span></span><span class="cok-soluk">Zincir başlatılıyor…</span></li>';
+    $("#olaylar").innerHTML = d.olaylar.map((o) => `<li data-t="${o.tur}"><span class="saat">${esc(yerelSaat(o.zaman))}</span><span class="im"></span><span class="metin">${esc(o.metin)}</span></li>`).join("") || '<li><span></span><span></span><span class="cok-soluk">Zincir başlatılıyor…</span></li>';
     const ol = $("#olaylar"); ol.scrollTop = ol.scrollHeight;
     const t = $("#terminal"); const altta = t.scrollTop + t.clientHeight >= t.scrollHeight - 30;
     t.textContent = d.terminal.join("\n");
@@ -661,6 +707,7 @@ async function gSonuclar(kosu) {
       <div class="kart metrik"><div class="etiket">Yüksek / kritik</div><div class="deger" style="color:var(--kirmizi)">${o.yuksek_ve_kritik_risk_sayisi ?? "—"}</div><div class="alt">puan ≥ 60</div></div>
       <div class="kart metrik"><div class="etiket">Bağımsız denetim</div><div class="deger" style="font-size:20px;color:${bd?.yapildi ? "var(--yesil)" : "var(--yazi-3)"}">${bd?.yapildi ? "✓ Uyumlu" : a3 ? "Yapılmadı" : "—"}</div><div class="alt">${bd?.yapildi ? `${bd.yeniden_hesaplanan_sevkiyat} sevkiyat yeniden hesaplandı` : "Ajan 3 kontrolü"}</div></div>
     </div>
+    ${o.tarih_penceresi && o.tarih_penceresi.ufuk_ici === 0 ? `<div class="sonuc-serit hata" style="display:block;font-weight:500;margin-bottom:18px"><b>Hava/yol riski uygulanmadı:</b> hiçbir sevkiyat ${LIN.tarih(o.tarih_penceresi.referans_tarih)} – ${LIN.tarih(o.tarih_penceresi.son_gecerli_tarih)} tahmin penceresinde değildi (${o.tarih_penceresi.ufuk_disi} ufuk dışında, ${o.tarih_penceresi.gecmis} geçmiş). Puanlar yalnız yakıt ve operasyonel gecikmeden geliyor. Canlı veriyle (Claude/Codex) çalıştırın ya da sevkiyat tarihlerini pencereye alın.</div>` : ""}
     ${o.tarih_penceresi ? `<div class="ipucu" style="margin-bottom:18px"><span>📅</span><span><b>Tarih penceresi:</b> hava/yol uyarıları ${LIN.tarih(o.tarih_penceresi.referans_tarih)} – ${LIN.tarih(o.tarih_penceresi.son_gecerli_tarih)} arasındaki sevkiyatlara uygulandı (${o.tarih_penceresi.ufuk_gun} gün).
       <b>${o.tarih_penceresi.ufuk_ici}</b> sevkiyat pencere içinde · <b>${o.tarih_penceresi.ufuk_disi}</b> ufuk dışında · <b>${o.tarih_penceresi.gecmis}</b> geçmiş tarihli${bd?.tarih_penceresi ? " · Ajan 3 aynı kuralla doğruladı" : ""}.</span></div>` : ""}
     <div class="iki-sutun">

@@ -412,7 +412,7 @@ AJAN_AD = {"ajan1": "Ajan 1 · Veri toplama", "ajan2": "Ajan 2 · Risk analizi",
 def olay_ozeti(o):
     tur = o.get("olay")
     ajan = o.get("ajan")
-    zaman = str(o.get("zaman", ""))[11:19]
+    zaman = str(o.get("zaman", ""))  # ISO (UTC); panel yerel saate çevirir
     if tur == "arac_izi" and o.get("islem") == "arac_cagrisi":
         return {"zaman": zaman, "tur": "komut", "ajan": ajan, "metin": f"Komut: {str(o.get('baslik', ''))[:160]}"}
     metinler = {
@@ -500,8 +500,12 @@ class Kosu:
             f"fiyatlarına göre şirketin kendi sevkiyatlarını ({sehirler}) risk açısından analiz et, "
             f"denetle ve müşterilere gönderilecek bilgilendirme mesajlarını hazırla."
         )
+        # İsteğe bağlı yerel Çekirdek ayarı (ör. npx'in takıldığı makinede ACP aracını doğrudan
+        # node ile başlatmak için): LIN_CEKIRDEK_AYAR=<yol>. Verilmezse cekirdek/config.json kullanılır.
+        yerel_ayar = os.environ.get("LIN_CEKIRDEK_AYAR")
+        ayar_arg = ["--ayar", str(Path(yerel_ayar).resolve())] if yerel_ayar else []
         self.komut = [
-            node, str(CEKIRDEK), "--arac", a["arac"], "--izin", a["izin_modu"],
+            node, str(CEKIRDEK), *ayar_arg, "--arac", a["arac"], "--izin", a["izin_modu"],
             "--max-red", str(int(a["max_red_turu"])),
             "--ek", f"ajan2={ek2}", "--ek", f"ajan3={ek3}", is_metni,
         ]

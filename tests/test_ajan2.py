@@ -526,6 +526,16 @@ class Ajan2TarihPenceresiTestleri(unittest.TestCase):
         self.assertNotIn("tarih_penceresi", sonuc["ozet"])
         self.assertTrue(all(x["risk_puani"] == 85 and "tahmin_penceresi" not in x for x in sonuc["sevkiyat_riskleri"]))
 
+    def test_bos_mgm_bolumu_kontrol_edilmis_kaynak_olarak_listelenir(self):
+        """MGM haritası yemyeşilse (0 uyarı) kaynak 'eksik' değil 'kontrol edildi' olarak geçmeli."""
+        ajan1 = _ornek_ajan1_paketi(uretim_zamani="2026-12-02T09:00:00Z", mgm=[])
+        kaynaklar = ajan2_risk._benzersiz_kaynaklar_cikar(ajan1)
+        mgm = [k for k in kaynaklar if k["kaynak"] == "MGM"]
+        self.assertEqual(len(mgm), 1)
+        self.assertEqual(mgm[0]["kayit_sayisi"], 0)
+        self.assertTrue(mgm[0]["kaynak_url"].startswith("https://www.mgm.gov.tr/"))
+        self.assertEqual(mgm[0]["erisim_tarihi"], "2026-12-02")
+
     def test_gecersiz_ufuk_reddedilir(self):
         with self.assertRaises(ajan2_risk.GeriGonderimHatasi):
             self._analiz(["2026-12-02"], ufuk_gun=0)

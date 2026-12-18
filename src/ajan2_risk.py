@@ -534,13 +534,33 @@ def _benzersiz_kaynaklar_cikar(ajan1_veri):
         ("kgm_yol_durumu", "KGM"),
         ("akaryakit_fiyatlari", "AKARYAKIT"),
     ):
-        for oge in ajan1_veri["veri"].get(bolum, []):
+        ogeler = ajan1_veri["veri"].get(bolum, [])
+        for oge in ogeler:
             url = oge.get("kaynak_url", "")
             tarih = oge.get("erisim_tarihi", genel_tarih)
             if url and (ad, url, tarih) not in gorulen:
                 gorulen.add((ad, url, tarih))
                 kaynaklar.append({"kaynak": ad, "kaynak_url": url, "erisim_tarihi": tarih})
+        # Ajan 1 bölümü kontrol edip boş bulduysa (ör. MGM haritası yemyeşil) kaynak yine
+        # "kontrol edildi" olarak listelenir: "uyarı yok" ile "kaynak eksik" karışmasın.
+        # al_ve_dogrula bu üç bölümün liste olarak var olduğunu zaten doğrulamıştır.
+        if not ogeler:
+            kaynaklar.append({
+                "kaynak": ad,
+                "kaynak_url": BOS_BOLUM_KAYNAK_URL[ad],
+                "erisim_tarihi": genel_tarih,
+                "kayit_sayisi": 0,
+                "not": "Ajan 1 kaynağı kontrol etti; güncel uyarı/kayıt yok.",
+            })
     return kaynaklar
+
+
+# Ajan 1'in kontrol ettiği resmî sayfalar (src/ajan1_alma.py ile aynı adresler).
+BOS_BOLUM_KAYNAK_URL = {
+    "MGM": "https://www.mgm.gov.tr/Meteouyari/turkiye.aspx?Gun=1",
+    "KGM": "https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx",
+    "AKARYAKIT": "https://www.petrolofisi.com.tr/akaryakit-fiyatlari",
+}
 
 
 def teslim_paketi_hazirla(
