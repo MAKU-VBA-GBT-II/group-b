@@ -346,5 +346,38 @@ class Ajan1TarayiciYokTestleri(unittest.TestCase):
         self.assertEqual(baglam.exception.hata_kodu, "ERR_SCRAPE_FAILED")
 
 
+class Ajan1KarSinifiTestleri(unittest.TestCase):
+    """#118: "kar" alt dizesi (An-kar-a, Kar-aman, Kar-abük...) kış uyarısı sayılmamalı."""
+
+    def test_sehir_ve_karayolu_adlari_kar_degildir(self):
+        metinler = {
+            "Ankara-Kırıkkale-Delice Otoyolu yapım çalışmaları nedeniyle tek şerit": "yol_yapim_calismasi",
+            "Karayolu bakım onarım çalışması": "bakim_onarim",
+            "Karabük Safranbolu yapım çalışması": "yol_yapim_calismasi",
+            "Karaman-Ereğli yolu asfalt çalışması": "asfalt_yenileme",
+            "Kars-Sarıkamış yolunda yapım çalışması": "yol_yapim_calismasi",
+        }
+        for metin, beklenen in metinler.items():
+            with self.subTest(metin=metin):
+                self.assertEqual(ajan1_alma._neden_slug_yap(metin), beklenen)
+                self.assertNotIn("kar_ve_tipi", ajan1_alma._neden_slug_yap(metin))
+
+    def test_gercek_kar_ve_tipi_maddeleri_yakalanir(self):
+        self.assertEqual(ajan1_alma._neden_slug_yap("Kar ve Tipi"), "kar_ve_tipi")
+        self.assertEqual(ajan1_alma._neden_slug_yap("Kars-Sarıkamış kar ve tipi nedeniyle kapalı"), "kar_ve_tipi")
+        self.assertEqual(ajan1_alma._neden_slug_yap("Kar yağışı nedeniyle ulaşım aksıyor"), "kar_ve_tipi")
+        self.assertEqual(ajan1_alma._neden_slug_yap("Karlı yol, buzlanma var"), "kar_ve_tipi")
+        self.assertEqual(
+            ajan1_alma._neden_slug_yap("Bolu Dağı kar ve tipi nedeniyle tır ve çekicilere kapalı"),
+            "kar_ve_tipi_tir_ve_cekici",
+        )
+
+    def test_ankara_otoyol_maddesi_kgm_siniflandirmasinda_kar_olmaz(self):
+        sonuc = ajan1_alma.kgm_bulten_siniflandir(
+            "Ankara-Kırıkkale-Delice Otoyolu yapım çalışmaları nedeniyle sol şeritten trafiğe kapatılmıştır."
+        )
+        self.assertEqual(sonuc, ("tek_serit", "yol_yapim_calismasi"))
+
+
 if __name__ == "__main__":
     unittest.main()
