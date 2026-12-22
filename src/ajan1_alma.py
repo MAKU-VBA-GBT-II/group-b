@@ -162,9 +162,11 @@ def _neden_slug_yap(metin):
         return "asfalt_yenileme"
     if "levha" in norm:
         return "levha_montaj_calismasi"
-    if "kar ve tipi" in norm and ("tir" in norm or "cekici" in norm):
+    # "kar" yalnız bağımsız kelime olarak aranır: An-kar-a, Kar-aman, Kar-s, Kar-abük, kar-ayolu kış uyarısı sayılmaz (#118).
+    kar_var = re.search(r"\bkar(?:li|la)?\b|\btipi\b|\bbuzlanma\b", norm) is not None
+    if kar_var and re.search(r"\b(?:tir|cekici)", norm):
         return "kar_ve_tipi_tir_ve_cekici"
-    if "kar ve tipi" in norm or "kar" in norm:
+    if kar_var:
         return "kar_ve_tipi"
     if "yol yapim" in norm or "yapim" in norm:
         return "yol_yapim_calismasi"
