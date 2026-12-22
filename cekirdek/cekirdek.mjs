@@ -28,7 +28,7 @@ import { readFileSync, writeFileSync, mkdirSync, appendFileSync, existsSync, ren
 import { resolve, dirname, isAbsolute, join, relative, delimiter, extname } from "node:path";
 import { homedir } from "node:os";
 import { fileURLToPath } from "node:url";
-import { yolDenetle, ortamTemizle } from "./guvenlik.mjs";
+import { yolDenetle, ortamTemizle, kayitMaskeleyici } from "./guvenlik.mjs";
 
 const PROTOKOL_SURUMU = 1;
 const BURASI = dirname(fileURLToPath(import.meta.url));
@@ -168,21 +168,19 @@ const kosuDizini = join(kosuKoku, oturumKimligi);
 mkdirSync(kosuDizini, { recursive: true });
 const logYolu = join(kosuDizini, "oturum.jsonl");
 
-// Oturum kayıtları repoya kanıt olarak girdiği için makineye özel yollar (repo kökü, kullanıcı klasörü)
-// kayda yazılırken <repo> ve ~ ile maskelenir; ekranda gösterilen metin değişmez.
-const maskeler = [
+// Oturum kayıtları repoya kanıt olarak girdiği için makineye özel yollar (repo kökü, kullanıcı klasörü;
+// Windows, Git Bash "/c/..." ve WSL biçimleri) <repo> ve ~ ile, hesap kimliği (e-posta, organizasyon)
+// <gizli> / <e-posta> ile maskelenir; ekranda gösterilen metin değişmez.
+const kayitMetni = kayitMaskeleyici([
   [calismaDizini, "<repo>"],
   [homedir(), "~"],
-]
-  .filter(([yol]) => yol && yol.length > 3)
-  .flatMap(([yol, yerine]) => [...new Set([yol, yol.split("\\").join("/")])].map((y) => [JSON.stringify(y).slice(1, -1), yerine]));
-const maskele = (metin) => maskeler.reduce((m, [aranan, yerine]) => m.split(aranan).join(yerine), metin);
+]);
 
 // Her satır: zaman, olay, arac, ajan, red_turu + olaya özgü alanlar.
 const baglam = { ajan: null, red_turu: 0, acp_oturum: null };
 function kaydet(olay, veri = {}) {
   const kayit = { zaman: new Date().toISOString(), olay, arac: aracAdi, ajan: baglam.ajan, red_turu: baglam.red_turu, ...veri };
-  appendFileSync(logYolu, maskele(JSON.stringify(kayit)) + "\n");
+  appendFileSync(logYolu, kayitMetni(kayit) + "\n");
 }
 const etiket = () => `[${baglam.ajan ? ajanlar.find((a) => a.anahtar === baglam.ajan).ad : "Çekirdek"}${baglam.red_turu ? ` | red turu ${baglam.red_turu}/${maxRed}` : ""}]`;
 
