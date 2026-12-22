@@ -317,11 +317,11 @@ def _ajan1_oku(ad):
     return json.loads((KOK_DIZIN / "data" / ad).read_text(encoding="utf-8-sig"))
 
 
-def _ajan2_ile_paket(ajan1):
+def _ajan2_ile_paket(ajan1, sevkiyatlar=None, ufuk_gun=None):
     """Gerçek Ajan 2 motoruyla (yalnız testte import edilir) Ajan 3'ün aldığı paketi kurar."""
     import ajan2_risk
 
-    analiz = ajan2_risk.isle_risk_analizi(ajan1, _csv_oku())
+    analiz = ajan2_risk.isle_risk_analizi(ajan1, sevkiyatlar or _csv_oku(), ufuk_gun=ufuk_gun)
     return {
         "mesaj_id": "MSG-G3-TEST-A2-120",
         "referans_mesaj_id": ajan1["mesaj_id"],
@@ -445,6 +445,56 @@ class TestAjan3BagimsizDenetim(unittest.TestCase):
                 ayar = json.loads(yol.read_text(encoding="utf-8"))
                 ajan3 = next(a for a in ayar["ajanlar"] if a["anahtar"] == "ajan3")
                 self.assertIn("--ajan1-json {kosu}/ajan1.json", ajan3["komut"])
+
+
+def _karisik_tarihli_sevkiyatlar(ajan1):
+    """Örnek CSV'yi Ajan 1 veri gününün öncesine, penceresine ve sonrasına dağıtır."""
+    from datetime import timedelta
+
+    gun = date.fromisoformat(ajan1["uretim_zamani"][:10])
+    kaymalar = (-1, 0, 1, 2, 3, 6)
+    satirlar = _csv_oku()
+    for i, s in enumerate(satirlar):
+        s["tarih"] = (gun + timedelta(days=kaymalar[i % len(kaymalar)])).isoformat()
+    return satirlar
+
+
+class TestAjan3TarihPenceresi(unittest.TestCase):
+    """#117 / PR #126: Ajan 2'nin tarih penceresi bağımsız hesapta da aynen uygulanır."""
+
+    def setUp(self):
+        self.ajan1 = _ajan1_oku(AJAN1_GERCEK_DOSYALAR[1])
+        self.sevkiyatlar = _karisik_tarihli_sevkiyatlar(self.ajan1)
+
+    def test_27_ayni_pencereyle_ajan2_ile_uyumlu(self):
+        paket = _ajan2_ile_paket(self.ajan1, self.sevkiyatlar, ufuk_gun=3)
+        sonuc = ajan3_denetim.bagimsiz_yeniden_denetle(paket, self.ajan1, self.sevkiyatlar, ufuk_gun=3)
+        pencere = sonuc["tarih_penceresi"]
+        self.assertEqual(pencere["ufuk_gun"], 3)
+        self.assertGreater(pencere["ufuk_ici"], 0)
+        self.assertGreater(pencere["ufuk_disi"], 0)
+        self.assertGreater(pencere["gecmis"], 0)
+        self.assertEqual(pencere["ufuk_ici"], paket["ozet"]["tarih_penceresi"]["ufuk_ici"])
+
+    def test_28_pencere_yalniz_bir_tarafta_acikse_red(self):
+        paket = _ajan2_ile_paket(self.ajan1, self.sevkiyatlar, ufuk_gun=3)
+        with self.assertRaises(ajan3_denetim.GeriGonderimHatasi) as ctx:
+            ajan3_denetim.bagimsiz_yeniden_denetle(paket, self.ajan1, self.sevkiyatlar)
+        self.assertEqual(ctx.exception.hata_kodu, "ERR_RECOMPUTE_MISMATCH")
+        self.assertIn("ozet.tarih_penceresi", ctx.exception.sorunlu_alanlar)
+
+    def test_29_rapor_pencere_satirini_yazar(self):
+        paket = {**_ornek_gecerli_ajan2_paketi()}
+        denetim = ajan3_denetim.denetle_ve_suz(paket)
+        teslim = ajan3_denetim.teslim_paketi_olustur(
+            paket, denetim, [], zaman_damgasi="2026-11-28T10:00:00Z",
+            bagimsiz_dogrulama={"yapildi": True, "ajan1_mesaj_id": "MSG-X", "yeniden_hesaplanan_sevkiyat": 10,
+                                "dogrulanan_yuksek_riskli": 1,
+                                "tarih_penceresi": {"ufuk_gun": 3, "referans_tarih": "2026-12-06",
+                                                    "ufuk_ici": 5, "ufuk_disi": 3, "gecmis": 2}},
+        )
+        md = ajan3_denetim.denetim_raporu_markdown_olustur(teslim)
+        self.assertIn("| Tarih Penceresi | 3 gün (2026-12-06'den itibaren) | 5 sevkiyat pencere içinde", md)
 
 
 if __name__ == "__main__":

@@ -474,5 +474,72 @@ class Ajan2KoridorHaritasiTestleri(unittest.TestCase):
         self.assertEqual(r["ek_gecikme_saat"], 12.0)
 
 
+class Ajan2TarihPenceresiTestleri(unittest.TestCase):
+    """#117 / PR #126: sevkiyat tarihi risk puanına girer (Ajan 1 veri günü + ufuk)."""
+
+    def _analiz(self, tarihler, ufuk_gun=3):
+        ajan1 = _ornek_ajan1_paketi(
+            uretim_zamani="2026-12-02T09:00:00Z",
+            mgm=[_mgm("Trabzon", "turuncu", "bugun")],
+            kgm=[_kgm("Ilgar Geçidi")],
+        )
+        sevkiyatlar = []
+        for i, t in enumerate(tarihler, start=1):
+            s = _sevkiyat("Ankara", "Trabzon")
+            s["sevkiyat_id"] = f"SVK-G3-{9100 + i}"
+            s["tarih"] = t
+            sevkiyatlar.append(s)
+        return ajan2_risk.isle_risk_analizi(ajan1, sevkiyatlar, ufuk_gun=ufuk_gun)
+
+    def test_pencere_icinde_uyarilar_tam_etki_eder(self):
+        r = self._analiz(["2026-12-02", "2026-12-04"])["sevkiyat_riskleri"]
+        for x in r:
+            self.assertEqual(x["tahmin_penceresi"], "ufuk_ici")
+            self.assertEqual(x["risk_puani"], 85)  # MGM turuncu 50 + KGM kapalı 35
+            self.assertEqual(x["ek_gecikme_saat"], 12.0)
+
+    def test_ufuk_disi_ve_gecmis_tarihliler_uyari_almaz(self):
+        sonuc = self._analiz(["2026-12-01", "2026-12-05", "2027-02-01"])
+        pencere = {x["tarih"]: x for x in sonuc["sevkiyat_riskleri"]}
+        self.assertEqual(pencere["2026-12-01"]["tahmin_penceresi"], "gecmis")
+        self.assertIn("gecmis_tarihli_sevkiyat", pencere["2026-12-01"]["risk_nedenleri"])
+        for t in ("2026-12-05", "2027-02-01"):
+            self.assertEqual(pencere[t]["tahmin_penceresi"], "ufuk_disi")
+            self.assertIn("tahmin_ufku_disinda", pencere[t]["risk_nedenleri"])
+        for x in sonuc["sevkiyat_riskleri"]:
+            self.assertEqual(x["risk_puani"], 0)
+            self.assertEqual(x["ek_gecikme_saat"], 0.0)
+            self.assertFalse([d for d in x["dayanak_kaynaklar"] if d["kaynak"] in ("MGM", "KGM")])
+        self.assertEqual(
+            sonuc["ozet"]["tarih_penceresi"],
+            {"ufuk_gun": 3, "referans_tarih": "2026-12-02", "son_gecerli_tarih": "2026-12-04",
+             "ufuk_ici": 0, "ufuk_disi": 2, "gecmis": 1},
+        )
+
+    def test_tarih_degisince_sonuc_degisir(self):
+        bugun = self._analiz(["2026-12-03"])["ozet"]["ortalama_risk_puani"]
+        iki_ay_sonra = self._analiz(["2027-02-03"])["ozet"]["ortalama_risk_puani"]
+        self.assertGreater(bugun, iki_ay_sonra)
+
+    def test_pencere_verilmezse_eski_davranis_korunur(self):
+        sonuc = self._analiz(["2026-12-01", "2027-02-01"], ufuk_gun=None)
+        self.assertNotIn("tarih_penceresi", sonuc["ozet"])
+        self.assertTrue(all(x["risk_puani"] == 85 and "tahmin_penceresi" not in x for x in sonuc["sevkiyat_riskleri"]))
+
+    def test_bos_mgm_bolumu_kontrol_edilmis_kaynak_olarak_listelenir(self):
+        """MGM haritası yemyeşilse (0 uyarı) kaynak 'eksik' değil 'kontrol edildi' olarak geçmeli."""
+        ajan1 = _ornek_ajan1_paketi(uretim_zamani="2026-12-02T09:00:00Z", mgm=[])
+        kaynaklar = ajan2_risk._benzersiz_kaynaklar_cikar(ajan1)
+        mgm = [k for k in kaynaklar if k["kaynak"] == "MGM"]
+        self.assertEqual(len(mgm), 1)
+        self.assertEqual(mgm[0]["kayit_sayisi"], 0)
+        self.assertTrue(mgm[0]["kaynak_url"].startswith("https://www.mgm.gov.tr/"))
+        self.assertEqual(mgm[0]["erisim_tarihi"], "2026-12-02")
+
+    def test_gecersiz_ufuk_reddedilir(self):
+        with self.assertRaises(ajan2_risk.GeriGonderimHatasi):
+            self._analiz(["2026-12-02"], ufuk_gun=0)
+
+
 if __name__ == "__main__":
     unittest.main()

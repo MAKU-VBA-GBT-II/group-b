@@ -7,6 +7,7 @@ Windows, macOS ve Linux'ta yalnızca Python standart kütüphanesiyle çalışı
     python baslat.py --sadece-kur        # yalnızca kurulum + ortam doğrulaması (CI, temiz klasör testi)
     python baslat.py --yeniden-kur       # kurulum adımlarını baştan yapar
     python baslat.py --arac sahte --izin evet    # kalan tüm argümanlar Çekirdek'e aynen geçer
+    python baslat.py --web               # şirket web paneli (http://127.0.0.1:8765)
 
 İlk çalıştırmada repo içinde izole bir `.venv` oluşturur (sistem Python'una dokunmaz, PEP 668),
 `requirements.txt`'i kurar, `npm install` ve `python -m playwright install chromium` çalıştırır.
@@ -207,7 +208,8 @@ def main(argv):
         return 0
     sadece_kur = "--sadece-kur" in argv or "--setup-only" in argv
     yeniden = "--yeniden-kur" in argv
-    cekirdek_argumanlari = [a for a in argv if a not in ("--sadece-kur", "--setup-only", "--yeniden-kur")]
+    web = "--web" in argv
+    cekirdek_argumanlari = [a for a in argv if a not in ("--sadece-kur", "--setup-only", "--yeniden-kur", "--web")]
 
     try:
         python_surumu_denetle()
@@ -221,7 +223,20 @@ def main(argv):
     if sadece_kur:
         bilgi("--sadece-kur: kurulum ve ortam doğrulaması başarılı.")
         return 0
+    if web:
+        return web_panelini_ac(cekirdek_argumanlari)
     return cekirdegi_ac(node, cekirdek_argumanlari)
+
+
+def web_panelini_ac(argumanlar):
+    """Şirket web panelini (web/sunucu.py) .venv Python'uyla açar; tarayıcı otomatik açılır."""
+    bilgi("LIN web paneli açılıyor… (durdurmak için Ctrl+C)")
+    surec = subprocess.Popen([str(VENV_PY), str(KOK / "web" / "sunucu.py"), *argumanlar], cwd=KOK, env=ortam_degiskenleri())
+    while True:
+        try:
+            return surec.wait()
+        except KeyboardInterrupt:
+            continue
 
 
 if __name__ == "__main__":

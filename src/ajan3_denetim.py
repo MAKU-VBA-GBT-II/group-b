@@ -432,10 +432,13 @@ def _koridor_sehirleri(guzergah):
     return sehirler
 
 
-def bagimsiz_risk_hesapla(ajan1_paketi, sevkiyat_kayitlari):
+def bagimsiz_risk_hesapla(ajan1_paketi, sevkiyat_kayitlari, ufuk_gun=None):
     """
     Ham Ajan 1 verisi + şirket sevkiyat CSV satırlarından her sevkiyatın risk puanını ve
     ek gecikmesini Ajan 2'den bağımsız hesaplar. Dönüş: (sevkiyat_id -> sonuç, özet).
+
+    `ufuk_gun` verilirse tarih penceresi uygulanır: MGM/KGM etkisi yalnız Ajan 1 veri günü ile
+    sonraki ufuk_gun-1 gündeki sevkiyatlara eklenir (geçmiş ve ufuk dışı tarihliler uyarı almaz).
     """
     if not isinstance(ajan1_paketi, dict) or not isinstance(ajan1_paketi.get("veri"), dict):
         raise GeriGonderimHatasi(
@@ -465,12 +468,21 @@ def bagimsiz_risk_hesapla(ajan1_paketi, sevkiyat_kayitlari):
         risk, gecikme = DENETIM_KGM_ETKI.get(metin_normallestir(k.get("durum")), DENETIM_KGM_VARSAYILAN)
         kgm.append((sira, risk, gecikme, _koridor_sehirleri(k.get("guzergah", ""))))
 
+    referans_gunu = _tarih_cozumle(ajan1_paketi.get("uretim_zamani")) if ufuk_gun is not None else None
+    pencere_sayaci = {"ufuk_ici": 0, "ufuk_disi": 0, "gecmis": 0}
+
     sonuclar = {}
     for s in sevkiyat_kayitlari:
         sid = s.get("sevkiyat_id")
         if s.get("durum") == "iptal":
             sonuclar[sid] = {"durum": "iptal", "risk_puani": 0, "ek_gecikme_saat": None}
             continue
+        uyari_uygula = True
+        if referans_gunu is not None:
+            fark = (_tarih_cozumle(s.get("tarih")) - referans_gunu).days
+            pencere = "gecmis" if fark < 0 else ("ufuk_ici" if fark < int(ufuk_gun) else "ufuk_disi")
+            pencere_sayaci[pencere] += 1
+            uyari_uygula = pencere == "ufuk_ici"
         cikis = metin_normallestir(s.get("cikis_sehri"))
         varis = metin_normallestir(s.get("varis_sehri"))
         puan = 20 if s.get("durum") == "gecikmeli" else 0
@@ -480,7 +492,7 @@ def bagimsiz_risk_hesapla(ajan1_paketi, sevkiyat_kayitlari):
         if carpan >= 1.02:
             puan += 5
 
-        uclar = list(dict.fromkeys((cikis, varis)))
+        uclar = list(dict.fromkeys((cikis, varis))) if uyari_uygula else []
         puan += sum(mgm_il.get(il, 0) for il in uclar)
 
         gecikme = 0.0
@@ -513,10 +525,12 @@ def bagimsiz_risk_hesapla(ajan1_paketi, sevkiyat_kayitlari):
             round(sum(r["risk_puani"] for r in aktifler) / len(aktifler), 2) if aktifler else 0.0
         ),
     }
+    if referans_gunu is not None:
+        ozet["tarih_penceresi"] = {"ufuk_gun": int(ufuk_gun), "referans_tarih": referans_gunu.isoformat(), **pencere_sayaci}
     return sonuclar, ozet
 
 
-def bagimsiz_yeniden_denetle(ajan2_paketi, ajan1_paketi, sevkiyat_kayitlari):
+def bagimsiz_yeniden_denetle(ajan2_paketi, ajan1_paketi, sevkiyat_kayitlari, ufuk_gun=None):
     """
     Ajan 2'nin özet metriklerini ve yüksek riskli sevkiyat listesini (puan + ek gecikme)
     bağımsız hesapla karşılaştırır. Tutarsızlıkta Ajan 2'ye red zarfı için
@@ -535,7 +549,7 @@ def bagimsiz_yeniden_denetle(ajan2_paketi, ajan1_paketi, sevkiyat_kayitlari):
             referans_mesaj_id=ref_id,
         )
 
-    hesap, hesap_ozet = bagimsiz_risk_hesapla(ajan1_paketi, sevkiyat_kayitlari)
+    hesap, hesap_ozet = bagimsiz_risk_hesapla(ajan1_paketi, sevkiyat_kayitlari, ufuk_gun=ufuk_gun)
     sorunlar = []
     alanlar = []
 
@@ -547,6 +561,16 @@ def bagimsiz_yeniden_denetle(ajan2_paketi, ajan1_paketi, sevkiyat_kayitlari):
         if abs(float(ozet[alan]) - float(hesap_ozet[alan])) > PUAN_TOLERANSI:
             sorunlar.append(f"ozet.{alan}: Ajan 2 {ozet[alan]}, bağımsız hesap {hesap_ozet[alan]}")
             alanlar.append(f"ozet.{alan}")
+
+    # Tarih penceresi iki tarafta aynı kuralla mı uygulandı? (biri açık biri kapalıysa puanlar da sapar)
+    a2_pencere = ozet.get("tarih_penceresi")
+    a3_pencere = hesap_ozet.get("tarih_penceresi")
+    pencere_alanlari = ("ufuk_gun", "referans_tarih", "ufuk_ici", "ufuk_disi", "gecmis")
+    if (a2_pencere is None) != (a3_pencere is None) or (
+        a2_pencere and any(a2_pencere.get(k) != a3_pencere.get(k) for k in pencere_alanlari)
+    ):
+        sorunlar.append(f"ozet.tarih_penceresi: Ajan 2 {a2_pencere}, bağımsız hesap {a3_pencere}")
+        alanlar.append("ozet.tarih_penceresi")
 
     listelenen = set()
     for idx, sev in enumerate(ajan2_paketi.get("yuksek_riskli_sevkiyatlar", [])):
@@ -598,6 +622,7 @@ def bagimsiz_yeniden_denetle(ajan2_paketi, ajan1_paketi, sevkiyat_kayitlari):
         "dogrulanan_yuksek_riskli": len(listelenen),
         "bagimsiz_ortalama_risk_puani": hesap_ozet["ortalama_risk_puani"],
         "uyusmazlik_sayisi": 0,
+        "tarih_penceresi": a3_pencere,
     }
 
 
@@ -787,6 +812,13 @@ def denetim_raporu_markdown_olustur(mesaj_paketi, cikti_json_yolu=None):
         )
     else:
         bagimsiz_satiri = "| Bağımsız Yeniden Hesap | Yapılmadı | Ajan 1 ham verisi verilmedi |"
+    pencere = bagimsiz.get("tarih_penceresi")
+    if pencere:
+        bagimsiz_satiri += (
+            f"\n| Tarih Penceresi | {pencere['ufuk_gun']} gün ({pencere['referans_tarih']}'den itibaren) | "
+            f"{pencere['ufuk_ici']} sevkiyat pencere içinde (hava/yol uyarısı uygulandı), "
+            f"{pencere['ufuk_disi']} ufuk dışında, {pencere['gecmis']} geçmiş tarihli |"
+        )
 
     satirlar = [
         "# Ajan 3 Denetim, Kalite Kontrol ve Müşteri Teslim Raporu",
@@ -910,6 +942,7 @@ def calistir(
     zorunlu_kaynaklar=None,
     max_ort_risk=None,
     ajan1_json_yolu=None,
+    ufuk_gun=None,
 ):
     """Ajan 3 uçtan uca alma, denetleme ve teslim akışını çalıştırır.
 
@@ -974,7 +1007,9 @@ def calistir(
             ajan1_paketi = json.load(f)
         if not sevkiyat_kayitlari:
             raise FileNotFoundError(f"Bağımsız denetim için sevkiyat CSV gerekli: {sevkiyat_yol}")
-        bagimsiz_dogrulama = bagimsiz_yeniden_denetle(ajan2_paketi, ajan1_paketi, sevkiyat_kayitlari)
+        bagimsiz_dogrulama = bagimsiz_yeniden_denetle(
+            ajan2_paketi, ajan1_paketi, sevkiyat_kayitlari, ufuk_gun=ufuk_gun
+        )
 
     # 2. İşleme Skill'i
     denetim_sonucu = denetle_ve_suz(ajan2_paketi, kritik_esik=kritik_esik)
@@ -1053,6 +1088,12 @@ def main():
         help="Kritik risk puanı eşiği (varsayılan: 65)",
     )
     parser.add_argument(
+        "--ufuk-gun",
+        type=int,
+        default=None,
+        help="Bağımsız hesapta tarih penceresi (Ajan 2'nin --ufuk-gun değeriyle aynı olmalı)",
+    )
+    parser.add_argument(
         "--max-yas-gun",
         type=int,
         default=7,
@@ -1113,6 +1154,7 @@ def main():
             zorunlu_kaynaklar=zorunlu_kaynaklar,
             max_ort_risk=args.max_ort_risk,
             ajan1_json_yolu=args.ajan1_json,
+            ufuk_gun=args.ufuk_gun,
         )
     except GeriGonderimHatasi as hata:
         ref_paket = {"mesaj_id": hata.referans_mesaj_id} if hata.referans_mesaj_id else {}

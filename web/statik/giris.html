@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LIN · Giriş</title>
+  <link rel="stylesheet" href="/stil.css">
+  <style>
+    body { min-height: 100vh; display: grid; grid-template-columns: 1fr 1fr; }
+    @media (max-width: 900px) { body { grid-template-columns: 1fr; } .yan { display: none; } }
+    .yan { background: var(--lacivert); color: #fff; padding: 40px 56px; display: flex; flex-direction: column; justify-content: space-between; position: relative; overflow: hidden; }
+    [data-tema="koyu"] .yan { background: #0f1a33; border-right: 1px solid var(--cizgi); }
+    .yan .logo small { color: #9aa6c4; }
+    .yan h2 { font-size: 34px; letter-spacing: -.03em; line-height: 1.12; margin: 0 0 16px; max-width: 440px; }
+    .yan p { color: #c9d2e8; max-width: 420px; margin: 0; }
+    .yan .adimlar { display: grid; gap: 14px; margin-top: 30px; }
+    .yan .adim { display: flex; gap: 14px; align-items: flex-start; }
+    .yan .adim b { width: 28px; height: 28px; border-radius: 8px; background: rgba(251, 191, 36, .16); color: #fbbf24; display: grid; place-items: center; flex: none; font-size: 14px; }
+    .yan .yol { position: absolute; right: -60px; top: -40px; width: 300px; opacity: .14; pointer-events: none; }
+    .yan > * { position: relative; z-index: 1; }
+    .form-taraf { display: grid; place-items: center; padding: 40px 24px; position: relative; }
+    .form-kutu { width: min(420px, 100%); }
+    .sekmeler { display: grid; grid-template-columns: 1fr 1fr; background: var(--yuzey-2); border: 1px solid var(--cizgi); border-radius: 12px; padding: 4px; margin-bottom: 26px; }
+    .sekmeler button { height: 38px; border: 0; background: transparent; border-radius: 9px; font-weight: 700; cursor: pointer; color: var(--yazi-2); }
+    .sekmeler button[aria-selected="true"] { background: var(--yuzey); color: var(--yazi); box-shadow: var(--golge); }
+    h1 { font-size: 26px; letter-spacing: -.02em; margin: 0 0 6px; }
+    .form-kutu > p { color: var(--yazi-2); margin: 0 0 22px; }
+    form { display: grid; gap: 14px; }
+    .hata-kutu { background: var(--kirmizi-zemin); color: var(--kirmizi); padding: 10px 12px; border-radius: 10px; font-size: 14px; font-weight: 600; }
+    .ayrac { display: flex; align-items: center; gap: 12px; color: var(--yazi-3); font-size: 13px; margin: 20px 0; }
+    .ayrac::before, .ayrac::after { content: ""; flex: 1; border-top: 1px solid var(--cizgi); }
+    .ust-sag { position: absolute; top: 18px; right: 18px; display: flex; gap: 8px; }
+  </style>
+  <link rel="stylesheet" href="/cam.css">
+</head>
+<body>
+  <aside class="yan">
+    <a class="logo" href="/" style="color:#fff"><span class="logo-isaret" data-logo></span><span>LIN<small>Logistics Intelligence Network</small></span></a>
+    <div>
+      <h2>Şirketinizin sevkiyatları, bugünün yol koşullarıyla.</h2>
+      <p>Hesabınızı açın, sevkiyat listenizi yükleyin; risk analizini ve müşteri mesajlarını kendi panelinizden yönetin.</p>
+      <div class="adimlar">
+        <div class="adim"><b>1</b><span>Şirket hesabı açın ve hizmet verdiğiniz şehirleri seçin.</span></div>
+        <div class="adim"><b>2</b><span>Sevkiyatlarınızı tek tek, CSV ile ya da toplu oluşturarak ekleyin.</span></div>
+        <div class="adim"><b>3</b><span>Analizi başlatın; riskli yükleri ve hazır müşteri mesajlarını görün.</span></div>
+      </div>
+    </div>
+    <span style="color:#9aa6c4;font-size:13px">Veriler bu bilgisayarda kalır · şifreler tuzlanmış özetle saklanır</span>
+    <svg class="yol" viewBox="0 0 200 200" fill="none" stroke="#fbbf24" stroke-width="6" stroke-dasharray="14 12"><path d="M10 190 C 60 120, 140 150, 190 10"/></svg>
+  </aside>
+
+  <main class="form-taraf">
+    <div class="ust-sag">
+      <a class="btn btn-hayalet btn-kucuk" href="/">← Ana sayfa</a>
+      <button class="btn btn-hayalet tema-dugme" data-tema-ikon aria-label="Açık/koyu tema"></button>
+    </div>
+    <div class="form-kutu">
+      <div class="sekmeler" role="tablist">
+        <button role="tab" id="sekmeGiris" aria-selected="true">Giriş yap</button>
+        <button role="tab" id="sekmeKayit" aria-selected="false">Şirket hesabı aç</button>
+      </div>
+
+      <section id="girisBolum">
+        <h1>Tekrar hoş geldiniz</h1>
+        <p>Şirket hesabınızın e-postası ve şifresiyle giriş yapın.</p>
+        <form id="girisForm" novalidate>
+          <label class="alan"><span>E-posta</span><input class="girdi" type="email" name="eposta" autocomplete="username" required></label>
+          <label class="alan"><span>Şifre</span><input class="girdi" type="password" name="sifre" autocomplete="current-password" required></label>
+          <div class="hata-kutu gizli" role="alert"></div>
+          <button class="btn btn-ana btn-buyuk" type="submit">Giriş yap</button>
+        </form>
+      </section>
+
+      <section id="kayitBolum" class="gizli">
+        <h1>Şirketinizi ekleyin</h1>
+        <p>Birkaç saniyede paneliniz açılır. Bilgileri sonra Ayarlar'dan değiştirebilirsiniz.</p>
+        <form id="kayitForm" novalidate>
+          <label class="alan"><span>Şirket adı</span><input class="girdi" name="sirket_adi" required maxlength="80" placeholder="Örn. Kuzey Nakliyat"></label>
+          <div class="izgara-2">
+            <label class="alan"><span>Faaliyet alanı</span><input class="girdi" name="sektor" maxlength="80" placeholder="Parsiyel taşıma"></label>
+            <label class="alan"><span>Merkez şehir</span><select class="girdi" name="merkez_sehir" id="merkezSehir"></select></label>
+          </div>
+          <label class="alan"><span>E-posta</span><input class="girdi" type="email" name="eposta" autocomplete="username" required></label>
+          <label class="alan"><span>Şifre</span><input class="girdi" type="password" name="sifre" autocomplete="new-password" minlength="8" required><small>En az 8 karakter.</small></label>
+          <div class="hata-kutu gizli" role="alert"></div>
+          <button class="btn btn-ana btn-buyuk" type="submit">Hesabı aç ve panele geç</button>
+        </form>
+      </section>
+
+      <div class="ayrac">ya da</div>
+      <button class="btn btn-buyuk" style="width:100%" id="demoBtn">Kayıt olmadan demo şirketi incele</button>
+    </div>
+  </main>
+
+  <script src="/ortak.js"></script>
+  <script>
+    function sekme(kayit) {
+      document.getElementById("sekmeGiris").setAttribute("aria-selected", String(!kayit));
+      document.getElementById("sekmeKayit").setAttribute("aria-selected", String(kayit));
+      document.getElementById("girisBolum").classList.toggle("gizli", kayit);
+      document.getElementById("kayitBolum").classList.toggle("gizli", !kayit);
+      history.replaceState(null, "", kayit ? "#kayit" : "#");
+      (kayit ? document.querySelector("#kayitForm input") : document.querySelector("#girisForm input")).focus();
+    }
+    document.getElementById("sekmeGiris").onclick = () => sekme(false);
+    document.getElementById("sekmeKayit").onclick = () => sekme(true);
+    sekme(location.hash === "#kayit");
+
+    LIN.api("sabitler").then((s) => {
+      document.getElementById("merkezSehir").innerHTML = s.sehirler.map((x) => `<option value="${x.kod}" ${x.kod === "Ankara" ? "selected" : ""}>${x.ad}</option>`).join("");
+    });
+    LIN.api("oturum").then((o) => { if (o.giris) location.href = "/panel"; });
+
+    function gonder(formId, yol) {
+      const form = document.getElementById(formId);
+      form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const kutu = form.querySelector(".hata-kutu");
+        const btn = form.querySelector("button[type=submit]");
+        kutu.classList.add("gizli");
+        btn.disabled = true;
+        try {
+          await LIN.api(yol, { yontem: "POST", govde: Object.fromEntries(new FormData(form)) });
+          location.href = "/panel";
+        } catch (h) {
+          kutu.textContent = h.message;
+          kutu.classList.remove("gizli");
+          btn.disabled = false;
+        }
+      });
+    }
+    gonder("girisForm", "giris");
+    gonder("kayitForm", "kayit");
+    document.getElementById("demoBtn").onclick = async () => {
+      try { await LIN.api("demo", { yontem: "POST" }); location.href = "/panel"; }
+      catch (h) { LIN.bildir(h.message, "hata"); }
+    };
+  </script>
+</body>
+</html>
