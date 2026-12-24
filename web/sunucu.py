@@ -53,12 +53,28 @@ SEHIR_ETIKET = {
     "Istanbul": "İstanbul", "Ankara": "Ankara", "Izmir": "İzmir", "Bursa": "Bursa",
     "Antalya": "Antalya", "Adana": "Adana", "Trabzon": "Trabzon", "Gaziantep": "Gaziantep",
 }
-MODLAR = ["kara", "demiryolu", "deniz", "hava"]
+# Program yalnız karayolu sevkiyatlarıyla çalışır (#130): yol kapanması riski yalnız karayoluna uygulanır.
+# Ajan 2'nin v3.0 şeması tasima_modu sütununu beklediği için saklanan CSV'de bu sütun "kara" olarak kalır.
+KARAYOLU = "kara"
+MODLAR = [KARAYOLU]
+ESKI_MOD_ADLARI = {"kara": "karayolu", "demiryolu": "demiryolu", "deniz": "denizyolu", "hava": "havayolu"}
 DURUMLAR = ["zamaninda", "gecikmeli", "iptal"]
 SUTUNLAR = [
     "sevkiyat_id", "tarih", "cikis_sehri", "varis_sehri", "tasima_modu",
     "agirlik_kg", "mesafe_km", "ucret_tl", "teslim_suresi_saat", "durum",
 ]
+# İçe aktarmanın kabul ettiği sütunlar (#134). Boş CSV şablonu, zorunlu sütun denetimi ve paneldeki
+# açıklama tablosu bu tek listeden üretilir; yeni bir sütun yalnız buraya eklenir.
+ICE_AKTARMA_SUTUNLARI = [
+    {"ad": "tarih", "zorunlu": True, "aciklama": "Planlanan sevkiyat tarihi (YYYY-AA-GG)", "ornek": "2026-12-28"},
+    {"ad": "cikis_sehri", "zorunlu": True, "aciklama": "Çıkış şehri; kabul edilen 8 merkezden biri", "ornek": "Istanbul"},
+    {"ad": "varis_sehri", "zorunlu": True, "aciklama": "Varış şehri; 8 merkezden biri, çıkıştan farklı", "ornek": "Ankara"},
+    {"ad": "agirlik_kg", "zorunlu": True, "aciklama": "Yük ağırlığı, kg (1–60000 arası tam sayı)", "ornek": "4500"},
+    {"ad": "ucret_tl", "zorunlu": False, "aciklama": "Planlanan ücret, TL. Boş bırakılırsa rota ve ağırlığa göre önerilir", "ornek": "3250.00"},
+    {"ad": "durum", "zorunlu": False, "aciklama": "zamaninda, gecikmeli ya da iptal. Boş bırakılırsa zamaninda", "ornek": "zamaninda"},
+]
+ZORUNLU_SUTUNLAR = [s["ad"] for s in ICE_AKTARMA_SUTUNLARI if s["zorunlu"]]
+SABLON_DOSYA_ADI = "sevkiyat-sablonu.csv"
 MAX_SEVKIYAT = 2000
 DEMO_ID = "demo"
 OTURUM_SURESI_SN = 12 * 3600
@@ -137,6 +153,38 @@ def sevkiyatlar_oku(sid):
         return list(csv.DictReader(f))
 
 
+def karayolu_disi(s):
+    """Karayolu dışı eski kayıt mı? (#130 öncesi panelde havayolu/demiryolu/denizyolu seçilebiliyordu.)"""
+    return (s.get("tasima_modu") or KARAYOLU) != KARAYOLU
+
+
+def analiz_girdisi_yaz(sid):
+    """Analize yalnız karayolu kayıtları girer; karayolu dışı eski kayıtlar sessizce çevrilmez, dışarıda kalır."""
+    liste = sevkiyatlar_oku(sid)
+    dahil = [s for s in liste if not karayolu_disi(s)]
+    yol = sirket_dizini(sid) / "analiz_girdisi.csv"
+    with yol.open("w", encoding="utf-8", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=SUTUNLAR, lineterminator="\n")
+        w.writeheader()
+        for s in dahil:
+            w.writerow({**{k: s.get(k, "") for k in SUTUNLAR}, "tasima_modu": KARAYOLU})
+    return yol, dahil, len(liste) - len(dahil)
+
+
+def sablon_csv():
+    """Boş sevkiyat şablonu: yalnız başlık satırı. Türkçe Excel'in açıp aynı biçimde kaydedebilmesi için
+    noktalı virgül ayraçlı ve UTF-8 BOM'lu yazılır."""
+    return "﻿" + ";".join(s["ad"] for s in ICE_AKTARMA_SUTUNLARI) + "\r\n"
+
+
+def csv_okuyucu(metin):
+    """Virgüllü ya da noktalı virgüllü CSV'yi okur; ayraç başlık satırından seçilir."""
+    metin = metin.lstrip("﻿")
+    baslik = metin.split("\n", 1)[0]
+    ayrac = ";" if baslik.count(";") > baslik.count(",") else ","
+    return csv.DictReader(io.StringIO(metin), delimiter=ayrac)
+
+
 def sevkiyatlar_yaz(sid, satirlar):
     yol = sirket_dizini(sid) / "sevkiyatlar.csv"
     yol.parent.mkdir(parents=True, exist_ok=True)
@@ -190,12 +238,10 @@ def sirket_kodu(ad, mevcut):
 
 
 # ---------------------------------------------------------------- sevkiyat kuralları
-def tahmin(cikis, varis, mod, agirlik):
+def tahmin(cikis, varis, agirlik):
     mesafe = mesafe_getir(cikis, varis)
-    if mod == "hava":
-        mesafe = round(mesafe * 0.82)
-    ucret = round(agirlik * 0.50 + mesafe * MOD_CARPANI[mod] * 1.60, 2)
-    sure = round(mesafe / MOD_HIZ_KMH[mod] + 4.0, 1)
+    ucret = round(agirlik * 0.50 + mesafe * MOD_CARPANI[KARAYOLU] * 1.60, 2)
+    sure = round(mesafe / MOD_HIZ_KMH[KARAYOLU] + 4.0, 1)
     return {"mesafe_km": mesafe, "ucret_tl": ucret, "teslim_suresi_saat": sure}
 
 
@@ -210,15 +256,18 @@ def sevkiyat_dogrula(g, kod, mevcut_idler, sevkiyat_id=None):
         date.fromisoformat(tarih)
     except ValueError:
         hatalar.append("tarih YYYY-AA-GG olmalı")
-    cikis, varis, mod, durum = al("cikis_sehri"), al("varis_sehri"), al("tasima_modu"), al("durum") or "zamaninda"
+    cikis, varis, durum = al("cikis_sehri"), al("varis_sehri"), al("durum") or "zamaninda"
+    mod = al("tasima_modu") or KARAYOLU  # sütun yoksa ya da boşsa kayıt karayolu sayılır
+    if mod != KARAYOLU:
+        hatalar.append(
+            f"taşıma modu '{mod}' ({ESKI_MOD_ADLARI.get(mod, 'tanımsız')}) desteklenmiyor; program yalnız karayolu "
+            "sevkiyatlarıyla çalışır — tasima_modu sütununu kaldırın, boş bırakın ya da 'kara' yazın")
     if cikis not in SEHIRLER:
         hatalar.append(f"çıkış şehri ağdaki 8 merkezden biri olmalı ({cikis or 'boş'})")
     if varis not in SEHIRLER:
         hatalar.append(f"varış şehri ağdaki 8 merkezden biri olmalı ({varis or 'boş'})")
     if cikis and cikis == varis:
         hatalar.append("çıkış ve varış aynı olamaz")
-    if mod not in MODLAR:
-        hatalar.append(f"taşıma modu {', '.join(MODLAR)} olmalı")
     if durum not in DURUMLAR:
         hatalar.append("durum zamaninda / gecikmeli / iptal olmalı")
     try:
@@ -231,7 +280,7 @@ def sevkiyat_dogrula(g, kod, mevcut_idler, sevkiyat_id=None):
     if hatalar:
         raise IstekHatasi("; ".join(hatalar))
 
-    t = tahmin(cikis, varis, mod, agirlik)
+    t = tahmin(cikis, varis, agirlik)
     try:
         mesafe = int(float(al("mesafe_km") or t["mesafe_km"]))
         ucret = float(al("ucret_tl").replace(",", ".") or t["ucret_tl"])
@@ -255,7 +304,7 @@ def sevkiyat_dogrula(g, kod, mevcut_idler, sevkiyat_id=None):
         sid = yeni_id(kod, mevcut_idler)
     return {
         "sevkiyat_id": sid, "tarih": tarih, "cikis_sehri": cikis, "varis_sehri": varis,
-        "tasima_modu": mod, "agirlik_kg": str(agirlik), "mesafe_km": str(mesafe),
+        "tasima_modu": KARAYOLU, "agirlik_kg": str(agirlik), "mesafe_km": str(mesafe),
         "ucret_tl": f"{ucret:.2f}", "teslim_suresi_saat": sure, "durum": durum,
     }
 
@@ -283,7 +332,6 @@ def toplu_olustur(g, kod, mevcut_idler):
     except (TypeError, ValueError) as exc:
         raise IstekHatasi("adet, tarih aralığı ve oranlar geçerli olmalı") from exc
     sehirler = [s for s in g.get("sehirler", []) if s in SEHIRLER]
-    modlar = [m for m in g.get("modlar", []) if m in MODLAR]
     rotalar = [
         r for r in g.get("rotalar", [])
         if r.get("cikis") in SEHIRLER and r.get("varis") in SEHIRLER and r["cikis"] != r["varis"]
@@ -294,8 +342,6 @@ def toplu_olustur(g, kod, mevcut_idler):
         raise IstekHatasi("tarih aralığı geçersiz (en fazla 1 yıl)")
     if not rotalar and len(sehirler) < 2:
         raise IstekHatasi("en az 2 şehir ya da 1 rota seçin")
-    if not modlar:
-        raise IstekHatasi("en az 1 taşıma modu seçin")
     if not (0 <= gecikme < 1 and 0 <= iptal < 1 and gecikme + iptal < 1) or not 1 <= min_a <= max_a <= 60000:
         raise IstekHatasi("oran veya ağırlık aralığı geçersiz")
 
@@ -309,16 +355,15 @@ def toplu_olustur(g, kod, mevcut_idler):
         else:
             cikis = rng.choice(sehirler)
             varis = rng.choice([s for s in sehirler if s != cikis])
-        mod = rng.choice(modlar)
         agirlik = rng.randint(min_a, max_a)
-        t = tahmin(cikis, varis, mod, agirlik)
+        t = tahmin(cikis, varis, agirlik)
         durum = rng.choices(DURUMLAR, weights=[1 - gecikme - iptal, gecikme, iptal])[0]
         ek = rng.uniform(-2, 2) if durum == "zamaninda" else rng.uniform(6, 24)
         sure = "" if durum == "iptal" else f"{max(1.0, t['teslim_suresi_saat'] + ek):.1f}"
         yeni.append({
             "sevkiyat_id": yeni_id(kod, mevcut_idler),
             "tarih": (bas + timedelta(days=rng.randrange(gun))).isoformat(),
-            "cikis_sehri": cikis, "varis_sehri": varis, "tasima_modu": mod,
+            "cikis_sehri": cikis, "varis_sehri": varis, "tasima_modu": KARAYOLU,
             "agirlik_kg": str(agirlik), "mesafe_km": str(t["mesafe_km"]),
             "ucret_tl": f"{t['ucret_tl']:.2f}", "teslim_suresi_saat": sure, "durum": durum,
         })
@@ -342,7 +387,9 @@ def demo_hazirla():
         _json_yaz(sirket_dizini(DEMO_ID) / "ayarlar.json", ayar)
         kaynak = KOK / "data" / "lojistik_sevkiyat_g3_ornek.csv"
         with kaynak.open(encoding="utf-8-sig", newline="") as f:
-            satirlar = list(csv.DictReader(f))
+            # Demo şirketi yalnız karayolu kayıtlarıyla açılır (#130); örnek veri yenilenene kadar
+            # dosyadaki karayolu dışı satırlar demoya alınmaz.
+            satirlar = [s for s in csv.DictReader(f) if not karayolu_disi(s)]
         for satir in satirlar:
             satir["tarih"] = (date.fromisoformat(satir["tarih"]) + timedelta(days=DEMO_TARIH_KAYMASI_GUN)).isoformat()
         sevkiyatlar_yaz(DEMO_ID, satirlar)
@@ -657,6 +704,13 @@ def kosu_dizini_guvenli(sid, kosu):
     return d
 
 
+def _sayi(deger):
+    try:
+        return float(deger)
+    except (TypeError, ValueError):
+        return None
+
+
 def sonuc_paketi(sid, kosu):
     d = kosu_dizini_guvenli(sid, kosu)
     a1 = _json_oku(d / "ajan1.json", None)
@@ -673,9 +727,13 @@ def sonuc_paketi(sid, kosu):
         with (d / "ajan2_risk.csv").open(encoding="utf-8-sig", newline="") as f:
             for r in csv.DictReader(f):
                 seviye[r["risk_seviyesi"]] = seviye.get(r["risk_seviyesi"], 0) + 1
+                tahmini = _sayi(r.get("tahmini_teslim_suresi_saat"))
+                ek = _sayi(r.get("ek_gecikme_saat")) or 0.0
                 tablo.append({
                     "sevkiyat_id": r["sevkiyat_id"], "tarih": r["tarih"], "rota": r["rota"],
-                    "tasima_modu": r["tasima_modu"], "durum": r["durum"],
+                    # Eski analizlerde karayolu dışı kayıt olabilir; geçmişten açıldığında ekran bozulmasın.
+                    "tasima_modu": r.get("tasima_modu") or KARAYOLU, "durum": r["durum"],
+                    "planlanan_teslim_suresi_saat": round(tahmini - ek, 1) if tahmini is not None else None,
                     "risk_puani": int(float(r["risk_puani"] or 0)), "risk_seviyesi": r["risk_seviyesi"],
                     "ek_gecikme_saat": r["ek_gecikme_saat"], "tahmini_teslim_suresi_saat": r["tahmini_teslim_suresi_saat"],
                     "yakit_etkili_ucret_tl": r["yakit_etkili_ucret_tl"], "baz_ucret_tl": r["baz_ucret_tl"],
@@ -815,7 +873,8 @@ class Isleyici(BaseHTTPRequestHandler):
             return self._gonder(200, kosullar_ozeti())
         if r == ("GET", "sabitler"):
             return self._gonder(200, {
-                "sehirler": [{"kod": s, "ad": SEHIR_ETIKET[s]} for s in SEHIRLER], "modlar": MODLAR,
+                "sehirler": [{"kod": s, "ad": SEHIR_ETIKET[s]} for s in SEHIRLER],
+                "ice_aktarma_sutunlari": ICE_AKTARMA_SUTUNLARI, "sablon_dosyasi": SABLON_DOSYA_ADI,
                 "durumlar": DURUMLAR, "araclar": list(_json_oku(AYAR, {}).get("araclar", {}).keys()),
             })
         if r == ("GET", "oturum"):
@@ -1008,7 +1067,10 @@ class Isleyici(BaseHTTPRequestHandler):
         kod = hesaplar()[sid]["kod"]
         alt = parca[0] if parca else ""
         if yontem == "GET" and alt == "":
-            return self._gonder(200, sevkiyatlar_oku(sid))
+            return self._gonder(200, [{**s, "karayolu_disi": karayolu_disi(s)} for s in sevkiyatlar_oku(sid)])
+        if yontem == "GET" and alt == "sablon":
+            return self._gonder(200, sablon_csv(), "text/csv; charset=utf-8",
+                                {"Content-Disposition": f'attachment; filename="{SABLON_DOSYA_ADI}"'})
         if yontem == "GET" and alt == "csv":
             tampon = io.StringIO()
             w = csv.DictWriter(tampon, fieldnames=SUTUNLAR, lineterminator="\n")
@@ -1019,11 +1081,11 @@ class Isleyici(BaseHTTPRequestHandler):
         if yontem == "POST" and alt == "tahmin":
             g = self._govde()
             try:
-                if g["cikis"] not in SEHIRLER or g["varis"] not in SEHIRLER or g["cikis"] == g["varis"] or g["mod"] not in MODLAR:
+                if g["cikis"] not in SEHIRLER or g["varis"] not in SEHIRLER or g["cikis"] == g["varis"]:
                     raise ValueError
-                return self._gonder(200, tahmin(g["cikis"], g["varis"], g["mod"], int(float(g.get("agirlik") or 1000))))
+                return self._gonder(200, tahmin(g["cikis"], g["varis"], int(float(g.get("agirlik") or 1000))))
             except (KeyError, ValueError) as exc:
-                raise IstekHatasi("Tahmin için iki farklı şehir, mod ve ağırlık gerekli.") from exc
+                raise IstekHatasi("Tahmin için iki farklı şehir ve ağırlık gerekli.") from exc
         g = self._govde()
         with KILIT:
             liste = sevkiyatlar_oku(sid)
@@ -1056,11 +1118,12 @@ class Isleyici(BaseHTTPRequestHandler):
                 sevkiyatlar_yaz(sid, liste + yeni)
                 return self._gonder(201, {"eklenen": len(yeni)})
             if yontem == "POST" and alt == "ice-aktar":
-                metin = str(g.get("csv", "")).lstrip("﻿")
-                okuyucu = csv.DictReader(io.StringIO(metin))
-                gerekli = {"tarih", "cikis_sehri", "varis_sehri", "tasima_modu", "agirlik_kg"}
-                if not okuyucu.fieldnames or not gerekli <= set(okuyucu.fieldnames):
-                    raise IstekHatasi("CSV en az şu sütunları içermeli: " + ", ".join(sorted(gerekli)))
+                okuyucu = csv_okuyucu(str(g.get("csv", "")))
+                eksik = [s for s in ZORUNLU_SUTUNLAR if s not in (okuyucu.fieldnames or [])]
+                if eksik:
+                    raise IstekHatasi(
+                        "CSV'de zorunlu sütun eksik: " + ", ".join(eksik) + ". Zorunlu sütunlar: "
+                        + ", ".join(ZORUNLU_SUTUNLAR) + ". Doğru başlıklar için 'Boş şablon indir' ile şablonu kullanın.")
                 if g.get("degistir"):
                     liste, idler = [], set()
                 eklenen, hatalar = [], []
@@ -1084,12 +1147,14 @@ class Isleyici(BaseHTTPRequestHandler):
             with KILIT:
                 if any(k.sid == sid and not k.bitti for k in KOSULAR.values()):
                     raise IstekHatasi("Bu şirket için zaten çalışan bir analiz var.", HTTPStatus.CONFLICT)
-                if not [s for s in sevkiyatlar_oku(sid) if s["durum"] != "iptal"]:
-                    raise IstekHatasi("Analiz için en az 1 aktif (iptal olmayan) sevkiyat ekleyin.")
-                csv_goreli = (sirket_dizini(sid) / "sevkiyatlar.csv").relative_to(KOK).as_posix()
+                girdi, dahil, haric = analiz_girdisi_yaz(sid)
+                if not [s for s in dahil if s["durum"] != "iptal"]:
+                    raise IstekHatasi("Analiz için en az 1 aktif (iptal olmayan) karayolu sevkiyatı ekleyin."
+                                      + (f" {haric} karayolu dışı kayıt analize alınmaz." if haric else ""))
+                csv_goreli = girdi.relative_to(KOK).as_posix()
                 no = secrets.token_hex(4)
                 KOSULAR[no] = Kosu(sid, no, ayarlar_oku(sid), csv_goreli)
-            return self._gonder(201, {"kosu_no": no})
+            return self._gonder(201, {"kosu_no": no, "analiz_disi": haric})
         if yontem == "GET" and parca == ["aktif"]:
             with KILIT:
                 aktif = sorted((k for k in KOSULAR.values() if k.sid == sid), key=lambda k: k.baslangic, reverse=True)
@@ -1121,11 +1186,11 @@ class Isleyici(BaseHTTPRequestHandler):
         return {
             "sevkiyat": {
                 "toplam": len(liste),
-                "aktif": sum(1 for s in liste if s["durum"] != "iptal"),
+                "aktif": sum(1 for s in liste if s["durum"] != "iptal" and not karayolu_disi(s)),
                 "gecikmeli": sum(1 for s in liste if s["durum"] == "gecikmeli"),
                 "iptal": sum(1 for s in liste if s["durum"] == "iptal"),
                 "yaklasan": sum(1 for s in liste if s["tarih"] >= bugun and s["durum"] != "iptal"),
-                "modlar": {m: sum(1 for s in liste if s["tasima_modu"] == m) for m in MODLAR},
+                "karayolu_disi": sum(1 for s in liste if karayolu_disi(s)),
                 "en_yogun_rotalar": sorted(rota.items(), key=lambda x: -x[1])[:5],
                 "tarih_araligi": [min((s["tarih"] for s in liste), default=None), max((s["tarih"] for s in liste), default=None)],
             },

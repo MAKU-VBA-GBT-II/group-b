@@ -55,11 +55,12 @@ class TestSevkiyatKurallari(unittest.TestCase):
         """Panelin ürettiği CSV, Ajan 2'nin alma doğrulamasını (v3.0 şema) geçmelidir."""
         yeni = sunucu.toplu_olustur(
             {"adet": 60, "baslangic": "2026-12-08", "bitis": "2026-12-20", "sehirler": ["Ankara", "Adana", "Trabzon", "Izmir"],
-             "modlar": ["kara", "demiryolu", "hava"], "gecikme_orani": 0.2, "iptal_orani": 0.05},
+             "gecikme_orani": 0.2, "iptal_orani": 0.05},
             "TEST", set(),
         )
         self.assertEqual(len(yeni), 60)
         self.assertEqual(len({s["sevkiyat_id"] for s in yeni}), 60)
+        self.assertTrue(all(s["tasima_modu"] == "kara" for s in yeni))  # #130: yalnız karayolu
         with tempfile.TemporaryDirectory() as tmp:
             yol = Path(tmp) / "sevkiyatlar.csv"
             with yol.open("w", encoding="utf-8", newline="") as f:
@@ -74,10 +75,74 @@ class TestSevkiyatKurallari(unittest.TestCase):
     def test_belirli_rota_ile_toplu_olusturma(self):
         yeni = sunucu.toplu_olustur(
             {"adet": 10, "baslangic": "2026-12-20", "bitis": "2026-12-21", "rotalar": [{"cikis": "Istanbul", "varis": "Trabzon"}],
-             "modlar": ["kara"], "gecikme_orani": 0, "iptal_orani": 0},
+             "gecikme_orani": 0, "iptal_orani": 0},
             "TEST", set(),
         )
         self.assertTrue(all(s["cikis_sehri"] == "Istanbul" and s["varis_sehri"] == "Trabzon" for s in yeni))
+
+    def test_tasima_modu_yoksa_karayolu_sayilir(self):
+        s = sunucu.sevkiyat_dogrula({"tarih": "2026-12-28", "cikis_sehri": "Bursa", "varis_sehri": "Ankara", "agirlik_kg": "900"}, "KUZEY", set())
+        self.assertEqual(s["tasima_modu"], "kara")
+        s = sunucu.sevkiyat_dogrula({"tarih": "2026-12-28", "cikis_sehri": "Bursa", "varis_sehri": "Ankara", "agirlik_kg": "900",
+                                     "tasima_modu": ""}, "KUZEY", set())
+        self.assertEqual(s["tasima_modu"], "kara")
+
+    def test_karayolu_disi_mod_nedeniyle_reddedilir(self):
+        for mod, ad in (("hava", "havayolu"), ("demiryolu", "demiryolu"), ("deniz", "denizyolu")):
+            with self.assertRaises(sunucu.IstekHatasi) as ctx:
+                sunucu.sevkiyat_dogrula({"tarih": "2026-12-28", "cikis_sehri": "Bursa", "varis_sehri": "Ankara",
+                                         "agirlik_kg": "900", "tasima_modu": mod}, "KUZEY", set())
+            mesaj = str(ctx.exception)
+            self.assertIn(ad, mesaj)
+            self.assertIn("yalnız karayolu", mesaj)
+
+    def test_paneldeki_mod_secenekleri_yalniz_karayolu(self):
+        self.assertEqual(sunucu.MODLAR, ["kara"])
+        sayfa = (KOK_DIZIN / "web" / "statik" / "panel.js").read_text(encoding="utf-8")
+        for eski in ('name="tasima_modu"', 'name="modlar"', "D.sabit.modlar", 'id="svMod"', 'id="rfMod"', '"Son risk"'):
+            self.assertNotIn(eski, sayfa)
+
+    def test_sablon_ice_aktarma_listesinden_uretilir(self):
+        """#134: şablon yalnız başlık satırı; sütunlar içe aktarmanın kullandığı listeden gelir."""
+        metin = sunucu.sablon_csv()
+        self.assertTrue(metin.startswith("\ufeff"))
+        satirlar = metin.lstrip("\ufeff").splitlines()
+        self.assertEqual(len(satirlar), 1)
+        self.assertEqual(satirlar[0].split(";"), [s["ad"] for s in sunucu.ICE_AKTARMA_SUTUNLARI])
+        self.assertEqual(sunucu.ZORUNLU_SUTUNLAR, ["tarih", "cikis_sehri", "varis_sehri", "agirlik_kg"])
+        self.assertNotIn("tasima_modu", satirlar[0])
+        self.assertEqual(sunucu.csv_okuyucu(metin).fieldnames, [s["ad"] for s in sunucu.ICE_AKTARMA_SUTUNLARI])
+
+    def test_csv_okuyucu_virgul_ve_noktali_virgul(self):
+        for metin in ("tarih,cikis_sehri,varis_sehri,agirlik_kg\n2026-12-28,Bursa,Ankara,900\n",
+                      "\ufefftarih;cikis_sehri;varis_sehri;agirlik_kg\r\n2026-12-28;Bursa;Ankara;900\r\n"):
+            satirlar = list(sunucu.csv_okuyucu(metin))
+            self.assertEqual(satirlar, [{"tarih": "2026-12-28", "cikis_sehri": "Bursa", "varis_sehri": "Ankara", "agirlik_kg": "900"}])
+
+    def test_eski_analiz_karayolu_disi_kayitla_acilir(self):
+        """#130: geçmişten açılan eski analizde karayolu dışı satır ekranı bozmamalı."""
+        with tempfile.TemporaryDirectory() as tmp:
+            eski_veri, eski_runs = sunucu.VERI, sunucu.RUNS
+            sunucu.VERI, sunucu.RUNS = Path(tmp) / "veri", Path(tmp) / "runs"
+            try:
+                kosu = "2026-12-01T00-00-00Z-sahte"
+                d = sunucu.RUNS / kosu
+                d.mkdir(parents=True)
+                sunucu.analizler_yaz("eski", [{"kosu": kosu}])
+                with (d / "ajan2_risk.csv").open("w", encoding="utf-8", newline="") as f:
+                    w = csv.writer(f)
+                    w.writerow(["sevkiyat_id", "tarih", "rota", "tasima_modu", "durum", "baz_ucret_tl", "yakit_etkili_ucret_tl",
+                                "risk_puani", "risk_seviyesi", "ek_gecikme_saat", "tahmini_teslim_suresi_saat", "risk_nedenleri"])
+                    w.writerow(["SVK-G3-0001", "2026-12-01", "Ankara -> Istanbul", "hava", "zamaninda", "100.00", "101.20",
+                                "64", "yuksek", "3.5", "9.1", "operasyonel_gecikme"])
+                    w.writerow(["SVK-G3-0002", "2026-12-01", "Ankara -> Izmir", "kara", "iptal", "50.00", "50.00",
+                                "0", "iptal", "", "", "sevkiyat_iptal"])
+                p = sunucu.sonuc_paketi("eski", kosu)
+            finally:
+                sunucu.VERI, sunucu.RUNS = eski_veri, eski_runs
+        self.assertEqual(p["risk_tablosu"][0]["tasima_modu"], "hava")
+        self.assertEqual(p["risk_tablosu"][0]["planlanan_teslim_suresi_saat"], 5.6)
+        self.assertIsNone(p["risk_tablosu"][1]["planlanan_teslim_suresi_saat"])
 
     def test_sifre_ozeti_dogrulama(self):
         ozet, tuz = sunucu.sifre_ozeti("gizli-sifre-123")
@@ -129,6 +194,8 @@ class TestPanelHTTP(unittest.TestCase):
         durum, sabit, _ = self.istek("GET", "/api/sabitler")
         self.assertEqual(durum, 200)
         self.assertEqual(len(sabit["sehirler"]), 8)
+        self.assertNotIn("modlar", sabit)
+        self.assertEqual([s["ad"] for s in sabit["ice_aktarma_sutunlari"]], [s["ad"] for s in sunucu.ICE_AKTARMA_SUTUNLARI])
         durum, _, _ = self.istek("GET", "/../config.example.json")
         self.assertEqual(durum, 404)
 
@@ -173,14 +240,85 @@ class TestPanelHTTP(unittest.TestCase):
         durum, _, _ = self.istek("GET", "/api/sonuc/2026-12-09T07-42-17Z-claude", cerez=cerez.split(";")[0])
         self.assertEqual(durum, 404)
 
-    def test_demo_sirket_140_sevkiyatla_acilir(self):
+    def test_demo_sirket_yalniz_karayolu_ile_acilir(self):
         _, _, cerez = self.istek("POST", "/api/demo")
         durum, liste, _ = self.istek("GET", "/api/sevkiyatlar", cerez=cerez.split(";")[0])
         self.assertEqual(durum, 200)
-        self.assertEqual(len(liste), 140)
+        with (KOK_DIZIN / "data" / "lojistik_sevkiyat_g3_ornek.csv").open(encoding="utf-8-sig", newline="") as f:
+            kara = [r for r in csv.DictReader(f) if r["tasima_modu"] == "kara"]
+        self.assertEqual(len(liste), len(kara))
+        self.assertTrue(liste and all(s["tasima_modu"] == "kara" and not s["karayolu_disi"] for s in liste))
         # Demo tarihleri arşiv Ajan 1 verisinin (2 Aralık) etrafına kaydırılır: pencere görünür olsun.
         tarihler = sorted({s["tarih"] for s in liste})
         self.assertEqual((tarihler[0], tarihler[-1]), ("2026-12-01", "2026-12-07"))
+
+    def _yeni_sirket(self, ad, eposta):
+        _, _, cerez = self.istek("POST", "/api/kayit", {"sirket_adi": ad, "eposta": eposta, "sifre": "deneme1234"})
+        return cerez.split(";")[0]
+
+    def test_bos_sablon_indirilir_ve_geri_yuklenir(self):
+        oturum = self._yeni_sirket("Sablon AS", "sablon@ornek.test")
+        b = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
+        b.request("GET", "/api/sevkiyatlar/sablon", headers={"Cookie": oturum})
+        y = b.getresponse()
+        ham = y.read().decode("utf-8")
+        b.close()
+        self.assertEqual(y.status, 200)
+        self.assertIn("sevkiyat-sablonu.csv", y.getheader("Content-Disposition"))
+        self.assertEqual(ham, sunucu.sablon_csv())
+        # Excel'de doldurulmuş gibi: şablon başlığı + noktalı virgüllü satırlar, taşıma modu sütunu yok.
+        dolu = ham + "2026-12-28;Istanbul;Ankara;4500;3250.00;zamaninda\r\n2026-12-29;Izmir;Bursa;800;;\r\n"
+        durum, r, _ = self.istek("POST", "/api/sevkiyatlar/ice-aktar", {"csv": dolu}, cerez=oturum)
+        self.assertEqual((durum, r["eklenen"], r["atlanan"]), (201, 2, 0))
+        _, liste, _ = self.istek("GET", "/api/sevkiyatlar", cerez=oturum)
+        self.assertEqual([(s["cikis_sehri"], s["tasima_modu"], s["durum"]) for s in liste],
+                         [("Istanbul", "kara", "zamaninda"), ("Izmir", "kara", "zamaninda")])
+        self.assertEqual(liste[0]["ucret_tl"], "3250.00")
+
+    def test_ice_aktarma_hatalari_satir_numarasiyla(self):
+        oturum = self._yeni_sirket("Hata AS", "hata@ornek.test")
+        durum, r, _ = self.istek("POST", "/api/sevkiyatlar/ice-aktar", {"csv": "tarih;cikis_sehri\n2026-12-28;Bursa\n"}, cerez=oturum)
+        self.assertEqual(durum, 400)
+        self.assertIn("varis_sehri, agirlik_kg", r["hata"])
+        self.assertIn("şablon", r["hata"])
+        metin = "tarih,cikis_sehri,varis_sehri,agirlik_kg,tasima_modu\n2026-12-28,Bursa,Ankara,900,kara\n2026-12-28,Bursa,Ankara,900,hava\n"
+        durum, r, _ = self.istek("POST", "/api/sevkiyatlar/ice-aktar", {"csv": metin}, cerez=oturum)
+        self.assertEqual(durum, 400)
+        self.assertIn("satır 3", r["hata"])
+        self.assertIn("havayolu", r["hata"])
+        durum, r, _ = self.istek("POST", "/api/sevkiyatlar/ice-aktar", {"csv": metin, "hatalilari_atla": True}, cerez=oturum)
+        self.assertEqual((durum, r["eklenen"], r["atlanan"]), (201, 1, 1))
+
+    def test_karayolu_disi_eski_kayit_bildirilir_ve_analize_alinmaz(self):
+        oturum = self._yeni_sirket("Eski Kayit AS", "eski@ornek.test")
+        _, oturum_bilgi, _ = self.istek("GET", "/api/oturum", cerez=oturum)
+        sid = oturum_bilgi["sirket"]["id"]
+        eski = [
+            {"sevkiyat_id": "SVK-ESKIK-0001", "tarih": "2026-12-28", "cikis_sehri": "Ankara", "varis_sehri": "Izmir", "tasima_modu": "kara",
+             "agirlik_kg": "900", "mesafe_km": "590", "ucret_tl": "1000.00", "teslim_suresi_saat": "12.0", "durum": "zamaninda"},
+            {"sevkiyat_id": "SVK-ESKIK-0002", "tarih": "2026-12-28", "cikis_sehri": "Ankara", "varis_sehri": "Izmir", "tasima_modu": "hava",
+             "agirlik_kg": "900", "mesafe_km": "480", "ucret_tl": "3000.00", "teslim_suresi_saat": "5.0", "durum": "zamaninda"},
+        ]
+        sunucu.sevkiyatlar_yaz(sid, eski)
+        _, liste, _ = self.istek("GET", "/api/sevkiyatlar", cerez=oturum)
+        self.assertEqual([(s["tasima_modu"], s["karayolu_disi"]) for s in liste], [("kara", False), ("hava", True)])
+        _, ozet, _ = self.istek("GET", "/api/ozet", cerez=oturum)
+        self.assertEqual((ozet["sevkiyat"]["karayolu_disi"], ozet["sevkiyat"]["aktif"]), (1, 1))
+        yol, dahil, haric = sunucu.analiz_girdisi_yaz(sid)
+        self.assertEqual(([s["sevkiyat_id"] for s in dahil], haric), (["SVK-ESKIK-0001"], 1))
+        with yol.open(encoding="utf-8", newline="") as f:
+            self.assertEqual([r["sevkiyat_id"] for r in csv.DictReader(f)], ["SVK-ESKIK-0001"])
+        # Kayıt sessizce çevrilmez: saklanan liste değişmeden kalır.
+        self.assertEqual(sunucu.sevkiyatlar_oku(sid)[1]["tasima_modu"], "hava")
+        # Yalnız karayolu dışı kayıt varsa analiz başlamaz ve nedeni söylenir.
+        sunucu.sevkiyatlar_yaz(sid, eski[1:])
+        durum, r, _ = self.istek("POST", "/api/analiz", cerez=oturum)  # panel gibi gövdesiz
+        self.assertEqual(durum, 400)
+        self.assertIn("karayolu dışı", r["hata"])
+        # Kullanıcı düzenleyip kaydederse karayolu sevkiyatı olur (formda mod alanı yok).
+        g = {k: v for k, v in eski[1].items() if k != "tasima_modu"}
+        durum, s, _ = self.istek("PUT", "/api/sevkiyatlar/SVK-ESKIK-0002", g, cerez=oturum)
+        self.assertEqual((durum, s["tasima_modu"]), (200, "kara"))
 
     def test_tahmin_penceresi_ayari(self):
         _, _, cerez = self.istek("POST", "/api/kayit", {"sirket_adi": "Pencere AS", "eposta": "pencere@ornek.test", "sifre": "deneme1234"})

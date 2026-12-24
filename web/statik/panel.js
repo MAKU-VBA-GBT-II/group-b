@@ -6,7 +6,9 @@ const esc = LIN.esc;
 const icerik = $("#icerik");
 const SEHIR_AD = { Istanbul: "İstanbul", Izmir: "İzmir" };
 const sehirAd = (s) => SEHIR_AD[s] || s;
-const MOD_AD = { kara: "Karayolu", demiryolu: "Demiryolu", deniz: "Denizyolu", hava: "Havayolu" };
+// Program yalnız karayolu sevkiyatlarıyla çalışır (#130). Bu adlar yalnız eski kayıtları açıklamak için kullanılır.
+const ESKI_MOD_AD = { kara: "Karayolu", demiryolu: "Demiryolu", deniz: "Denizyolu", hava: "Havayolu" };
+const eskiModAd = (m) => ESKI_MOD_AD[m] || m || "tanımsız mod";
 const DURUM_AD = { zamaninda: ["Zamanında", "yesil"], gecikmeli: ["Gecikmeli", "turuncu"], iptal: ["İptal", ""] };
 const SEVIYE = { kritik: ["Kritik", "kirmizi"], yuksek: ["Yüksek", "turuncu"], orta: ["Orta", "sari"], dusuk: ["Düşük", "yesil"], iptal: ["İptal", ""] };
 const SONUC = { onay: ["Tamamlandı", "yesil"], durdu: ["Durdu", "kirmizi"], hata: ["Hata", "kirmizi"], iptal: ["İptal edildi", ""], calisiyor: ["Çalışıyor", "sari"] };
@@ -96,15 +98,6 @@ async function verileriYukle({ sevkiyat = false, analiz = false } = {}) {
   if (D.sevkiyat) $("#sayacSevkiyat").textContent = D.sevkiyat.length;
 }
 
-async function sonOnayliSonuc() {
-  await verileriYukle({ analiz: true });
-  const son = D.analizler.find((a) => a.sonuc === "onay");
-  if (!son) return null;
-  if (D.sonOnay && D.sonOnay.kosu === son.kosu) return D.sonOnay;
-  try { D.sonOnay = await LIN.api("sonuc/" + son.kosu); } catch { D.sonOnay = null; }
-  return D.sonOnay;
-}
-
 // ------------------------------------------------------------ GENEL BAKIŞ
 async function gGenel() {
   const o = await LIN.api("ozet");
@@ -120,7 +113,6 @@ async function gGenel() {
     [s.toplam > 0, "İlk sevkiyatlarınızı ekleyin (tek tek, CSV ya da toplu)", "#sevkiyatlar"],
     [o.analiz_sayisi > 0, "İlk risk analizinizi çalıştırın", "#analiz"],
   ];
-  const enYuksekMod = Math.max(1, ...Object.values(s.modlar));
   const enYuksekRota = Math.max(1, ...s.en_yogun_rotalar.map((r) => r[1]));
 
   icerik.innerHTML = `
@@ -174,12 +166,10 @@ async function gGenel() {
             <p class="cok-soluk" style="margin:6px 0 0;font-size:12px">Analiz başlatıldığında Ajan 1 bu verileri yeniden toplar (hızlı denemede arşiv verisi kullanılır).</p>`
           : '<p class="cok-soluk" style="margin:0">Henüz Ajan 1 verisi yok; ilk analizle birlikte toplanır.</p>'}</div>
         </div>
-        <div class="kart">
-          <div class="kart-baslik"><h3>Taşıma modları</h3></div>
-          <div class="kart-ic">${Object.entries(s.modlar).map(([m, n]) => `
-            <div class="cubuk-satir"><span>${MOD_AD[m]}</span><div class="cubuk"><span style="width:${(n / enYuksekMod) * 100}%"></span></div><span class="sag sayi">${n}</span></div>`).join("")}
-            <p class="cok-soluk" style="margin:8px 0 0;font-size:12px">KGM yol kapanmaları yalnızca karayolu sevkiyatlarına puan ekler.</p></div>
-        </div>
+        ${s.karayolu_disi ? `<div class="kart">
+          <div class="kart-baslik"><h3>Analiz dışı kayıtlar</h3><a class="btn btn-kucuk" href="#sevkiyatlar">İncele →</a></div>
+          <div class="kart-ic"><p style="margin:0">${analizDisiMetni(s.karayolu_disi)}</p></div>
+        </div>` : ""}
       </div>
     </div>`;
 }
@@ -196,63 +186,72 @@ function sonAnalizOzeti(a) {
     </div></div>`;
 }
 
-// ------------------------------------------------------------ SEVKİYATLAR
-const SV = { ara: "", durum: "", mod: "", sehir: "", sirala: "tarih", ters: false, sayfa: 0, secili: new Set() };
+// ------------------------------------------------------------ SEVKİYAT LİSTESİ (analiz öncesi)
+// Bu sekme yalnız kullanıcının girdiği planlanan değerleri gösterir; risk puanı ve hava/yol/yakıt etkisi
+// analiz sonrası "Riskli sevkiyatlar" sekmesindedir (#130).
+const SV = { ara: "", durum: "", sehir: "", sirala: "tarih", ters: false, sayfa: 0, secili: new Set() };
 const SAYFA_BOYU = 50;
+const SABLON_URL = "/api/sevkiyatlar/sablon";
+const sablonLinki = (sinif = "btn") => `<a class="${sinif}" href="${SABLON_URL}" download="${esc(D.sabit.sablon_dosyasi || "sevkiyat-sablonu.csv")}">⇩ Boş şablon indir</a>`;
+const analizDisiMetni = (n) => `<b>${LIN.sayi(n)} kayıt karayolu dışı</b> (havayolu, demiryolu ya da denizyolu olarak girilmiş). Program yalnız karayolu sevkiyatlarıyla çalıştığı için bu kayıtlar <b>analize alınmaz</b>. Düzenleyip karayolu olarak kaydedebilir ya da silebilirsiniz.`;
 
 async function gSevkiyatlar(alt) {
   await verileriYukle({ sevkiyat: true });
-  const sonuc = await sonOnayliSonuc();
-  const riskler = new Map((sonuc?.risk_tablosu || []).map((r) => [r.sevkiyat_id, r]));
   SV.secili = new Set([...SV.secili].filter((id) => D.sevkiyat.some((s) => s.sevkiyat_id === id)));
+  const disi = D.sevkiyat.filter((s) => s.karayolu_disi);
 
   icerik.innerHTML = `
     <div class="sayfa-baslik">
-      <div><h1>Sevkiyatlar</h1><p>Analizde kullanılacak şirket sevkiyat listeniz. Ajan 2 ve Ajan 3 doğrudan bu listeyle çalışır.</p></div>
+      <div><h1>Sevkiyat listesi <span class="baslik-etiket">analiz öncesi</span></h1>
+        <p>Bunlar sizin girdiğiniz planlanan sevkiyatlardır. Hava, yol ve yakıt etkisi henüz eklenmemiştir.
+        Analiz sonrası risk puanları ve tahmini süreler <a href="#sonuclar">Riskli sevkiyatlar</a> sekmesindedir.</p></div>
       <div class="eylemler">
         <label class="btn" for="dosyaSec">⇪ CSV içe aktar</label><input type="file" id="dosyaSec" accept=".csv,text/csv" class="gizli">
+        ${sablonLinki()}
         <a class="btn" href="/api/sevkiyatlar/csv" download>⇩ Dışa aktar</a>
         <button class="btn" id="topluBtn">⚡ Toplu oluştur</button>
         <button class="btn btn-ana" id="ekleBtn">+ Sevkiyat ekle</button>
       </div>
     </div>
+    ${disi.length ? `<div class="sonuc-serit hata" style="display:flex;margin-bottom:18px;font-weight:500"><span style="font-size:20px">⚠</span>
+      <span>${analizDisiMetni(disi.length)}</span>
+      <button class="btn btn-kucuk" id="disiSec">Bu kayıtları seç</button></div>` : ""}
     <div class="kart">
       <div class="arac-cubugu">
         <input class="girdi ara" id="svAra" placeholder="Ara: sevkiyat no, şehir…" value="${esc(SV.ara)}" aria-label="Ara">
         <select class="girdi" id="svDurum" aria-label="Durum"><option value="">Tüm durumlar</option>${D.sabit.durumlar.map((d) => `<option value="${d}" ${SV.durum === d ? "selected" : ""}>${DURUM_AD[d][0]}</option>`).join("")}</select>
-        <select class="girdi" id="svMod" aria-label="Mod"><option value="">Tüm modlar</option>${D.sabit.modlar.map((m) => `<option value="${m}" ${SV.mod === m ? "selected" : ""}>${MOD_AD[m]}</option>`).join("")}</select>
         <select class="girdi" id="svSehir" aria-label="Şehir"><option value="">Tüm şehirler</option>${D.sabit.sehirler.map((x) => `<option value="${x.kod}" ${SV.sehir === x.kod ? "selected" : ""}>${x.ad}</option>`).join("")}</select>
-        ${sonuc ? `<span class="rozet mavi" title="Risk sütunu son tamamlanan analizden gelir">Risk: ${LIN.tarih(sonuc.kayit?.baslangic, true)}</span>` : ""}
+        <span class="rozet" title="Tüm sevkiyatlar karayoluyla taşınır">🚚 Yalnız karayolu</span>
       </div>
       <div id="secimCubugu"></div>
       <div class="tablo-kap"><table class="tablo" id="svTablo"></table></div>
       <div class="sayfalama" id="svSayfa"></div>
     </div>`;
 
-  const ciz = () => sevkiyatTablosu(riskler);
+  const ciz = () => sevkiyatTablosu();
   $("#svAra").oninput = (e) => { SV.ara = e.target.value; SV.sayfa = 0; ciz(); };
   $("#svDurum").onchange = (e) => { SV.durum = e.target.value; SV.sayfa = 0; ciz(); };
-  $("#svMod").onchange = (e) => { SV.mod = e.target.value; SV.sayfa = 0; ciz(); };
   $("#svSehir").onchange = (e) => { SV.sehir = e.target.value; SV.sayfa = 0; ciz(); };
   $("#ekleBtn").onclick = () => sevkiyatFormu();
   $("#topluBtn").onclick = topluOlusturFormu;
   $("#dosyaSec").onchange = csvIceAktar;
+  if ($("#disiSec")) $("#disiSec").onclick = () => { disi.forEach((s) => SV.secili.add(s.sevkiyat_id)); ciz(); };
   ciz();
   if (alt === "yeni") { history.replaceState(null, "", "#sevkiyatlar"); sevkiyatFormu(); }
   if (alt === "toplu") { history.replaceState(null, "", "#sevkiyatlar"); topluOlusturFormu(); }
 }
 
-function sevkiyatTablosu(riskler) {
+function sevkiyatTablosu() {
   const ara = SV.ara.toLocaleLowerCase("tr");
   let liste = D.sevkiyat.filter((s) =>
-    (!SV.durum || s.durum === SV.durum) && (!SV.mod || s.tasima_modu === SV.mod) &&
+    (!SV.durum || s.durum === SV.durum) &&
     (!SV.sehir || s.cikis_sehri === SV.sehir || s.varis_sehri === SV.sehir) &&
     (!ara || `${s.sevkiyat_id} ${sehirAd(s.cikis_sehri)} ${sehirAd(s.varis_sehri)} ${s.tarih}`.toLocaleLowerCase("tr").includes(ara)));
   const anahtar = SV.sirala;
-  const sayisal = ["agirlik_kg", "mesafe_km", "ucret_tl", "teslim_suresi_saat", "risk"].includes(anahtar);
+  const sayisal = ["agirlik_kg", "mesafe_km", "ucret_tl", "teslim_suresi_saat"].includes(anahtar);
   liste.sort((a, b) => {
-    const va = anahtar === "risk" ? (riskler.get(a.sevkiyat_id)?.risk_puani ?? -1) : sayisal ? Number(a[anahtar] || 0) : a[anahtar];
-    const vb = anahtar === "risk" ? (riskler.get(b.sevkiyat_id)?.risk_puani ?? -1) : sayisal ? Number(b[anahtar] || 0) : b[anahtar];
+    const va = sayisal ? Number(a[anahtar] || 0) : a[anahtar];
+    const vb = sayisal ? Number(b[anahtar] || 0) : b[anahtar];
     return (va < vb ? -1 : va > vb ? 1 : 0) * (SV.ters ? -1 : 1);
   });
   const toplam = liste.length;
@@ -265,27 +264,26 @@ function sevkiyatTablosu(riskler) {
     $("#svTablo").innerHTML = "";
     $("#svSayfa").innerHTML = "";
     $("#secimCubugu").innerHTML = `<div class="bos"><div class="ikon">📦</div><h3>Henüz sevkiyat yok</h3>
-      <p>Sevkiyatlarınızı tek tek ekleyebilir, mevcut Excel/CSV listenizi içe aktarabilir ya da tarih aralığı ve şehirlere göre toplu oluşturabilirsiniz.</p>
-      <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap"><button class="btn btn-ana" onclick="sevkiyatFormu()">+ Sevkiyat ekle</button><button class="btn" onclick="topluOlusturFormu()">⚡ Toplu oluştur</button><label class="btn" for="dosyaSec">⇪ CSV içe aktar</label></div></div>`;
+      <p>Sevkiyatlarınızı tek tek ekleyebilir, mevcut Excel/CSV listenizi içe aktarabilir ya da tarih aralığı ve şehirlere göre toplu oluşturabilirsiniz.
+      Excel'de doldurmak için önce boş şablonu indirin.</p>
+      <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap"><button class="btn btn-ana" onclick="sevkiyatFormu()">+ Sevkiyat ekle</button><button class="btn" onclick="topluOlusturFormu()">⚡ Toplu oluştur</button><label class="btn" for="dosyaSec">⇪ CSV içe aktar</label>${sablonLinki()}</div></div>`;
     return;
   }
 
   $("#svTablo").innerHTML = `
     <thead><tr><th style="width:36px"><input type="checkbox" id="hepsiSec" aria-label="Sayfadakilerin hepsini seç"></th>
-      ${th("sevkiyat_id", "Sevkiyat no")}${th("tarih", "Tarih")}${th("cikis_sehri", "Rota")}${th("tasima_modu", "Mod")}
-      ${th("agirlik_kg", "Ağırlık", true)}${th("mesafe_km", "Mesafe", true)}${th("ucret_tl", "Ücret", true)}${th("teslim_suresi_saat", "Süre", true)}
-      ${th("durum", "Durum")}${th("risk", "Son risk")}<th></th></tr></thead>
+      ${th("sevkiyat_id", "Sevkiyat no")}${th("tarih", "Tarih")}${th("cikis_sehri", "Rota")}
+      ${th("agirlik_kg", "Ağırlık", true)}${th("mesafe_km", "Mesafe", true)}${th("ucret_tl", "Planlanan ücret", true)}${th("teslim_suresi_saat", "Planlanan süre", true)}
+      ${th("durum", "Durum")}<th></th></tr></thead>
     <tbody>${gorunen.map((s) => {
-      const r = riskler.get(s.sevkiyat_id);
       const sec = SV.secili.has(s.sevkiyat_id);
-      return `<tr class="${sec ? "secili" : ""}">
+      return `<tr class="${sec ? "secili" : ""}${s.karayolu_disi ? " analiz-disi" : ""}">
         <td><input type="checkbox" data-sec="${esc(s.sevkiyat_id)}" ${sec ? "checked" : ""} aria-label="${esc(s.sevkiyat_id)} seç"></td>
         <td class="mono">${esc(s.sevkiyat_id)}</td><td>${LIN.tarih(s.tarih)}</td>
-        <td><b>${sehirAd(s.cikis_sehri)}</b> → ${sehirAd(s.varis_sehri)}</td><td>${MOD_AD[s.tasima_modu]}</td>
+        <td><b>${sehirAd(s.cikis_sehri)}</b> → ${sehirAd(s.varis_sehri)}</td>
         <td class="sag">${LIN.sayi(s.agirlik_kg)} kg</td><td class="sag">${LIN.sayi(s.mesafe_km)} km</td>
         <td class="sag">${LIN.sayi(s.ucret_tl, 2)} ₺</td><td class="sag">${s.teslim_suresi_saat ? LIN.sayi(s.teslim_suresi_saat, 1) + " sa" : "—"}</td>
-        <td>${rozet(DURUM_AD[s.durum])}</td>
-        <td>${r && r.durum !== "iptal" ? `<span class="risk-puan" title="${esc(r.risk_nedenleri.map((n) => nedenMetni(n)[0]).join(", "))}"><span class="risk-mini"><span style="width:${r.risk_puani}%;background:${riskRenk(r.risk_puani)}"></span></span>${r.risk_puani}</span>` : '<span class="cok-soluk">—</span>'}</td>
+        <td>${rozet(DURUM_AD[s.durum] || [s.durum, ""])}${s.karayolu_disi ? ` <span class="rozet kirmizi" title="Program yalnız karayolu sevkiyatlarıyla çalışır">Analiz dışı · ${esc(eskiModAd(s.tasima_modu))}</span>` : ""}</td>
         <td class="sag"><button class="btn btn-kucuk btn-hayalet" data-duzenle="${esc(s.sevkiyat_id)}">Düzenle</button></td></tr>`;
     }).join("")}</tbody>`;
   $("#svSayfa").innerHTML = `<span>${toplam === D.sevkiyat.length ? `${LIN.sayi(toplam)} sevkiyat` : `${LIN.sayi(toplam)} / ${LIN.sayi(D.sevkiyat.length)} sevkiyat gösteriliyor`}</span>
@@ -295,7 +293,7 @@ function sevkiyatTablosu(riskler) {
     <button class="btn btn-kucuk" id="secimDurum">Durumu değiştir</button><button class="btn btn-kucuk btn-tehlike" id="secimSil">Seçilenleri sil</button>
     <button class="btn btn-kucuk btn-hayalet" id="secimTemizle">Seçimi kaldır</button></div>` : "";
 
-  const yeniden = () => sevkiyatTablosu(riskler);
+  const yeniden = () => sevkiyatTablosu();
   $$("[data-sirala]").forEach((b) => (b.onclick = () => { SV.ters = SV.sirala === b.dataset.sirala ? !SV.ters : false; SV.sirala = b.dataset.sirala; yeniden(); }));
   $$("[data-sec]").forEach((c) => (c.onchange = () => { c.checked ? SV.secili.add(c.dataset.sec) : SV.secili.delete(c.dataset.sec); yeniden(); }));
   $("#hepsiSec").checked = gorunen.length > 0 && gorunen.every((s) => SV.secili.has(s.sevkiyat_id));
@@ -324,12 +322,16 @@ async function topluDurumDegistir() {
   });
   if (!durum) return;
   let hata = 0;
+  let atlanan = 0;
   for (const id of SV.secili) {
     const s = D.sevkiyat.find((x) => x.sevkiyat_id === id);
+    // Karayolu dışı eski kayıt durum değişikliğiyle sessizce karayoluna çevrilmez; düzenleme formu açıkça sorar.
+    if (s.karayolu_disi) { atlanan++; continue; }
     try { await LIN.api("sevkiyatlar/" + encodeURIComponent(id), { yontem: "PUT", govde: { ...s, durum, teslim_suresi_saat: durum === "iptal" ? "" : s.teslim_suresi_saat } }); }
     catch { hata++; }
   }
-  LIN.bildir(hata ? `${hata} sevkiyat güncellenemedi` : "Durumlar güncellendi", hata ? "hata" : "basari");
+  const not = atlanan ? ` · ${atlanan} karayolu dışı kayıt atlandı (önce düzenleyin ya da silin)` : "";
+  LIN.bildir((hata ? `${hata} sevkiyat güncellenemedi` : "Durumlar güncellendi") + not, hata || atlanan ? "hata" : "basari");
   SV.secili.clear();
   gSevkiyatlar();
 }
@@ -343,7 +345,7 @@ function sevkiyatFormu(s) {
   const yeni = !s;
   const bugun = new Date().toISOString().slice(0, 10);
   const merkez = D.ayar.profil.merkez_sehir;
-  s = s || { tarih: bugun, cikis_sehri: merkez, varis_sehri: D.ayar.sehirler.find((x) => x !== merkez), tasima_modu: "kara", agirlik_kg: 1000, durum: "zamaninda" };
+  s = s || { tarih: bugun, cikis_sehri: merkez, varis_sehri: D.ayar.sehirler.find((x) => x !== merkez), agirlik_kg: 1000, durum: "zamaninda" };
   return LIN.modal({
     baslik: yeni ? "Yeni sevkiyat" : `Sevkiyatı düzenle · ${s.sevkiyat_id}`,
     govde: `<form id="svForm" class="yigin" style="gap:14px">
@@ -352,18 +354,18 @@ function sevkiyatFormu(s) {
         <label class="alan"><span>Varış şehri</span><select class="girdi" name="varis_sehri">${sehirSecenekleri(s.varis_sehri)}</select></label>
         <label class="alan"><span>Sevkiyat tarihi</span><input class="girdi" type="date" name="tarih" value="${esc(s.tarih)}" required></label>
       </div>
-      <div class="izgara-3">
-        <label class="alan"><span>Taşıma modu</span><select class="girdi" name="tasima_modu">${D.sabit.modlar.map((m) => `<option value="${m}" ${m === s.tasima_modu ? "selected" : ""}>${MOD_AD[m]}</option>`).join("")}</select></label>
+      ${s.karayolu_disi ? `<div class="ipucu sari"><span>⚠</span><span>Bu kayıt <b>${esc(eskiModAd(s.tasima_modu))}</b> olarak girilmişti ve şu an analize alınmıyor. Program yalnız karayolu sevkiyatlarıyla çalışır: <b>kaydederseniz karayolu sevkiyatı olarak kaydedilir</b> ve sonraki analize girer. İstemiyorsanız silebilirsiniz.</span></div>` : ""}
+      <div class="izgara-2">
         <label class="alan"><span>Ağırlık (kg)</span><input class="girdi" type="number" name="agirlik_kg" min="1" max="60000" value="${esc(s.agirlik_kg)}" required></label>
         <label class="alan"><span>Durum</span><select class="girdi" name="durum">${D.sabit.durumlar.map((d) => `<option value="${d}" ${d === s.durum ? "selected" : ""}>${DURUM_AD[d][0]}</option>`).join("")}</select></label>
       </div>
-      <div class="ipucu"><span>ℹ️</span><span>Mesafe, ücret ve teslim süresi rota, mod ve ağırlığa göre önerilir; kendi değerlerinizi yazabilirsiniz. Tarih önemlidir: hava/yol uyarıları yalnız Ajan 1 veri gününden itibaren ${D.ayar.analiz.tarih_ufku_gun ?? 3} gün içindeki sevkiyatlara uygulanır.</span></div>
+      <div class="ipucu"><span>ℹ️</span><span>Taşıma karayoluyla yapılır. Mesafe, planlanan ücret ve planlanan teslim süresi rota ve ağırlığa göre önerilir; kendi değerlerinizi yazabilirsiniz. Hava, yol ve yakıt etkisi analizde eklenir. Tarih önemlidir: hava/yol uyarıları yalnız Ajan 1 veri gününden itibaren ${D.ayar.analiz.tarih_ufku_gun ?? 3} gün içindeki sevkiyatlara uygulanır.</span></div>
       <div class="izgara-3">
         <label class="alan"><span>Mesafe (km)</span><input class="girdi" type="number" name="mesafe_km" min="1" value="${esc(s.mesafe_km || "")}"></label>
-        <label class="alan"><span>Ücret (₺)</span><input class="girdi" type="number" step="0.01" min="0.01" name="ucret_tl" value="${esc(s.ucret_tl || "")}"></label>
-        <label class="alan"><span>Teslim süresi (saat)</span><input class="girdi" type="number" step="0.1" min="0.1" name="teslim_suresi_saat" value="${esc(s.teslim_suresi_saat || "")}"></label>
+        <label class="alan"><span>Planlanan ücret (₺)</span><input class="girdi" type="number" step="0.01" min="0.01" name="ucret_tl" value="${esc(s.ucret_tl || "")}"></label>
+        <label class="alan"><span>Planlanan teslim süresi (saat)</span><input class="girdi" type="number" step="0.1" min="0.1" name="teslim_suresi_saat" value="${esc(s.teslim_suresi_saat || "")}"></label>
       </div>
-      <label class="anahtar"><input type="checkbox" id="otoHesap" ${yeni ? "checked" : ""}> Rota veya mod değişince mesafe/ücret/süreyi yeniden hesapla</label>
+      <label class="anahtar"><input type="checkbox" id="otoHesap" ${yeni ? "checked" : ""}> Rota veya ağırlık değişince mesafe/ücret/süreyi yeniden hesapla</label>
     </form>`,
     butonlar: [
       ...(yeni ? [] : [{ etiket: "Sil", sinif: "btn-tehlike", eylem: async () => {
@@ -388,12 +390,12 @@ function sevkiyatFormu(s) {
         const g = Object.fromEntries(new FormData(f));
         if (g.cikis_sehri === g.varis_sehri) return;
         try {
-          const t = await LIN.api("sevkiyatlar/tahmin", { yontem: "POST", govde: { cikis: g.cikis_sehri, varis: g.varis_sehri, mod: g.tasima_modu, agirlik: g.agirlik_kg } });
+          const t = await LIN.api("sevkiyatlar/tahmin", { yontem: "POST", govde: { cikis: g.cikis_sehri, varis: g.varis_sehri, agirlik: g.agirlik_kg } });
           f.mesafe_km.value = t.mesafe_km; f.ucret_tl.value = t.ucret_tl.toFixed(2);
           if (g.durum !== "iptal") f.teslim_suresi_saat.value = t.teslim_suresi_saat.toFixed(1);
         } catch { /* form doğrulaması kaydederken yapılır */ }
       };
-      ["cikis_sehri", "varis_sehri", "tasima_modu", "agirlik_kg"].forEach((n) => f[n].addEventListener("change", hesapla));
+      ["cikis_sehri", "varis_sehri", "agirlik_kg"].forEach((n) => f[n].addEventListener("change", hesapla));
       f.durum.addEventListener("change", () => { f.teslim_suresi_saat.disabled = f.durum.value === "iptal"; });
       f.teslim_suresi_saat.disabled = s.durum === "iptal";
       if (yeni) hesapla();
@@ -423,7 +425,6 @@ function topluOlusturFormu() {
       <div id="rotaSecimi" class="alan gizli"><span>Rotalar (çıkış → varış)</span>
         <div id="rotaListe" class="yigin" style="gap:8px"></div>
         <button type="button" class="btn btn-kucuk" id="rotaEkle" style="justify-self:start;width:max-content">+ Rota ekle</button></div>
-      <div class="alan"><span>Taşıma modları</span><div class="cip-grup">${D.sabit.modlar.map((m) => `<label class="cip"><input type="checkbox" name="modlar" value="${m}" ${m === "kara" || m === "demiryolu" ? "checked" : ""}>${MOD_AD[m]}</label>`).join("")}</div></div>
       <div class="izgara-4">
         <label class="alan"><span>Gecikmeli oranı (%)</span><input class="girdi" type="number" name="gecikme" min="0" max="90" value="15"></label>
         <label class="alan"><span>İptal oranı (%)</span><input class="girdi" type="number" name="iptal" min="0" max="50" value="3"></label>
@@ -438,7 +439,7 @@ function topluOlusturFormu() {
       const rotaModu = fd.get("rotaTuru") === "rota";
       const govde = {
         adet: Number(fd.get("adet")), baslangic: fd.get("baslangic"), bitis: fd.get("bitis"),
-        sehirler: rotaModu ? [] : fd.getAll("sehirler"), modlar: fd.getAll("modlar"),
+        sehirler: rotaModu ? [] : fd.getAll("sehirler"),
         rotalar: rotaModu ? $$(".rota-satir", m).map((r) => ({ cikis: $("[data-c]", r).value, varis: $("[data-v]", r).value })) : [],
         gecikme_orani: Number(fd.get("gecikme")) / 100, iptal_orani: Number(fd.get("iptal")) / 100,
         min_agirlik: Number(fd.get("min_agirlik")), max_agirlik: Number(fd.get("max_agirlik")), degistir: fd.get("degistir") === "on",
@@ -470,6 +471,17 @@ function topluOlusturFormu() {
   });
 }
 
+// İçe aktarma sütunları sunucunun tek listesinden gelir (#134); şablon da aynı listeden üretilir.
+function sutunAciklamasi() {
+  const sutunlar = D.sabit.ice_aktarma_sutunlari || [];
+  return `<div class="tablo-kap"><table class="tablo sutun-tablosu"><thead><tr><th>Sütun</th><th>Zorunlu mu?</th><th>Anlamı</th><th>Örnek</th></tr></thead><tbody>
+    ${sutunlar.map((s) => `<tr><td class="mono">${esc(s.ad)}</td><td>${s.zorunlu ? '<span class="rozet kirmizi">Zorunlu</span>' : '<span class="rozet">İsteğe bağlı</span>'}</td><td>${esc(s.aciklama)}</td><td class="mono">${esc(s.ornek)}</td></tr>`).join("")}
+  </tbody></table></div>
+  <p style="margin:0;font-size:13px"><b>Kabul edilen 8 şehir</b> (dosyada parantez içindeki yazımla): ${D.sabit.sehirler.map((x) => `${esc(x.ad)} <span class="mono">(${esc(x.kod)})</span>`).join(", ")}.
+    Taşıma modu sütunu gerekmez; bütün sevkiyatlar karayolu sayılır.</p>
+  <p style="margin:0">${sablonLinki("btn btn-kucuk")} <span class="cok-soluk" style="font-size:13px">Yalnız başlık satırını içerir; Excel'de doldurup bu pencereden geri yükleyebilirsiniz.</span></p>`;
+}
+
 async function csvIceAktar(e) {
   const dosya = e.target.files[0];
   e.target.value = "";
@@ -478,8 +490,9 @@ async function csvIceAktar(e) {
   const satir = metin.trim().split(/\r?\n/).length - 1;
   const secim = await LIN.modal({
     baslik: `CSV içe aktar · ${dosya.name}`,
-    govde: `<p style="margin:0">${LIN.sayi(satir)} satır bulundu. Gerekli sütunlar: <span class="mono">tarih, cikis_sehri, varis_sehri, tasima_modu, agirlik_kg</span>;
-      isteğe bağlı: <span class="mono">sevkiyat_id, mesafe_km, ucret_tl, teslim_suresi_saat, durum</span>. Boş bırakılan değerler tahmin edilir.</p>
+    genis: true,
+    govde: `<p style="margin:0">${LIN.sayi(satir)} satır bulundu. Virgül ya da noktalı virgülle ayrılmış dosyalar okunur; boş bırakılan isteğe bağlı değerler tahmin edilir.</p>
+      ${sutunAciklamasi()}
       <label class="anahtar"><input type="checkbox" id="degistir"> Mevcut listeyi silip yerine bu dosyayı koy</label>
       <label class="anahtar"><input type="checkbox" id="atla" checked> Hatalı satırları atla (yoksa hiçbiri eklenmez)</label>`,
     butonlar: [{ etiket: "Vazgeç", deger: null }, { etiket: "İçe aktar", sinif: "btn-ana", eylem: (m) => ({ degistir: $("#degistir", m).checked, atla: $("#atla", m).checked }) }],
@@ -522,7 +535,8 @@ function pencereOnizleme() {
 
 function hazirlikEkrani() {
   const a = D.ayar.analiz;
-  const aktif = D.sevkiyat.filter((s) => s.durum !== "iptal").length;
+  const analizDisi = D.sevkiyat.filter((s) => s.karayolu_disi).length;
+  const aktif = D.sevkiyat.filter((s) => s.durum !== "iptal" && !s.karayolu_disi).length;
   const sahte = a.arac === "sahte";
   const pn = pencereOnizleme();
   const pencereSatiri = pn
@@ -542,7 +556,8 @@ function hazirlikEkrani() {
       <div class="kart">
         <div class="kart-baslik"><h3>Bu analizde ne olacak?</h3></div>
         <div class="kart-ic yigin" style="gap:14px">
-          <div class="cubuk-satir" style="grid-template-columns:200px 1fr"><span class="soluk">İncelenecek sevkiyat</span><b>${LIN.sayi(D.sevkiyat.length)} (${LIN.sayi(aktif)} aktif)</b></div>
+          <div class="cubuk-satir" style="grid-template-columns:200px 1fr"><span class="soluk">İncelenecek sevkiyat</span><b>${LIN.sayi(D.sevkiyat.length - analizDisi)} karayolu (${LIN.sayi(aktif)} aktif)</b></div>
+          ${analizDisi ? `<div class="ipucu sari"><span>⚠</span><span>${analizDisiMetni(analizDisi)} <a href="#sevkiyatlar">Sevkiyat listesine git →</a></span></div>` : ""}
           <div class="cubuk-satir" style="grid-template-columns:200px 1fr"><span class="soluk">Ajan aracı</span><b>${esc(ARAC_AD[a.arac] || a.arac)}</b></div>
           <div class="cubuk-satir" style="grid-template-columns:200px 1fr"><span class="soluk">İzinler</span><b>${a.izin_modu === "sor" ? "Her komutta size sorulur" : "Otomatik onaylanır"}</b></div>
           <div class="cubuk-satir" style="grid-template-columns:200px 1fr"><span class="soluk">Kritik risk eşiği</span><b>${a.kritik_esik} puan</b></div>
@@ -556,7 +571,7 @@ function hazirlikEkrani() {
             <button class="btn btn-ana btn-buyuk" id="baslatBtn" ${aktif ? "" : "disabled"}>▶ Analizi başlat</button>
             <a class="btn btn-buyuk" href="#ayarlar/analiz">Ayarları değiştir</a>
           </div>
-          ${aktif ? "" : '<p class="cok-soluk" style="margin:0">Analiz için en az 1 aktif sevkiyat gerekli. <a href="#sevkiyatlar/yeni">Sevkiyat ekleyin →</a></p>'}
+          ${aktif ? "" : '<p class="cok-soluk" style="margin:0">Analiz için en az 1 aktif karayolu sevkiyatı gerekli. <a href="#sevkiyatlar/yeni">Sevkiyat ekleyin →</a></p>'}
         </div>
       </div>
       <div class="kart kart-ic">
@@ -681,7 +696,20 @@ function analizSecici(secili, hedef) {
 const bosSonuc = (baslik) => `<div class="sayfa-baslik"><div><h1>${baslik}</h1></div></div>
   <div class="kart bos"><div class="ikon">🧭</div><h3>Henüz tamamlanan analiz yok</h3><p>Analizi başlattığınızda riskli sevkiyatlar ve müşteri mesajları burada listelenir.</p><a class="btn btn-ana" href="#analiz">Analize git</a></div>`;
 
-const RF = { seviye: "", ara: "", mod: "" };
+const RF = { seviye: "", ara: "" };
+// Planlanan (kullanıcının girdiği) ve analiz sonrası tahmini değerler yan yana (#130).
+function planTahmin(r) {
+  const sayiVar = (x) => x !== null && x !== undefined && x !== "";
+  const plSure = r.planlanan_teslim_suresi_saat;
+  const ek = Number(r.ek_gecikme_saat || 0);
+  const sure = r.durum === "iptal" || !sayiVar(r.tahmini_teslim_suresi_saat) ? "—"
+    : `${sayiVar(plSure) ? `${LIN.sayi(plSure, 1)} sa → ` : ""}<b>${LIN.sayi(r.tahmini_teslim_suresi_saat, 1)} sa</b>${ek > 0 ? ` <span class="rozet turuncu">+${LIN.sayi(ek, 1)} sa</span>` : ""}`;
+  const fark = Number(r.yakit_etkili_ucret_tl || 0) - Number(r.baz_ucret_tl || 0);
+  const ucret = `${LIN.sayi(r.baz_ucret_tl, 2)} ₺ → <b>${LIN.sayi(r.yakit_etkili_ucret_tl, 2)} ₺</b>${fark > 0.004 ? ` <span class="rozet sari">+${LIN.sayi(fark, 2)} ₺</span>` : ""}`;
+  return `<div class="plan-tahmin">
+    <div><span class="etiket">Teslim süresi · planlanan → tahmini</span><span>${sure}</span></div>
+    <div><span class="etiket">Ücret · planlanan → yakıt etkili</span><span>${ucret}</span></div></div>`;
+}
 async function gSonuclar(kosu) {
   const s = await sonucGetir(kosu);
   if (!s) { icerik.innerHTML = bosSonuc("Riskli sevkiyatlar"); return; }
@@ -694,7 +722,7 @@ async function gSonuclar(kosu) {
   const toplamDag = Object.values(dag).reduce((x, y) => x + y, 0) || 1;
   icerik.innerHTML = `
     <div class="sayfa-baslik">
-      <div><h1>Riskli sevkiyatlar</h1><p>${LIN.tarih(s.kayit?.baslangic, true)} analizi · ${esc(ARAC_AD[s.kayit?.arac] || s.kayit?.arac || "")} · Ajan 1 verisi: ${s.ajan1 ? LIN.tarih(s.ajan1.uretim_zamani) : "—"}</p></div>
+      <div><h1>Riskli sevkiyatlar <span class="baslik-etiket sonrasi">analiz sonrası</span></h1><p>Analiz sonuçları: planlanan değerlere hava, yol ve yakıt etkisi eklendi. Girdiğiniz liste için <a href="#sevkiyatlar">Sevkiyat listesi</a>.<br>${LIN.tarih(s.kayit?.baslangic, true)} analizi · ${esc(ARAC_AD[s.kayit?.arac] || s.kayit?.arac || "")} · Ajan 1 verisi: ${s.ajan1 ? LIN.tarih(s.ajan1.uretim_zamani) : "—"}</p></div>
       <div class="eylemler">${analizSecici(s.kosu, "sonuclar")}
         ${s.dosyalar.includes("ajan3_rapor.md") ? `<a class="btn" href="/api/dosya/${esc(s.kosu)}/ajan3_rapor.md">⇩ Denetim raporu</a>` : ""}
         ${s.dosyalar.includes("ajan2_risk.csv") ? `<a class="btn" href="/api/dosya/${esc(s.kosu)}/ajan2_risk.csv">⇩ Risk tablosu (CSV)</a>` : ""}
@@ -715,7 +743,6 @@ async function gSonuclar(kosu) {
         <div class="arac-cubugu">
           <input class="girdi ara" id="rfAra" placeholder="Sevkiyat no veya şehir ara…" value="${esc(RF.ara)}">
           <select class="girdi" id="rfSeviye"><option value="">Riskli (≥ 60)</option><option value="kritik" ${RF.seviye === "kritik" ? "selected" : ""}>Yalnız kritik (≥ 80)</option><option value="esik" ${RF.seviye === "esik" ? "selected" : ""}>Müşteri bildirimi gerekenler (≥ ${a3?.denetim_ozeti?.kritik_esik_puani ?? 65})</option><option value="tum" ${RF.seviye === "tum" ? "selected" : ""}>Tüm sevkiyatlar</option></select>
-          <select class="girdi" id="rfMod"><option value="">Tüm modlar</option>${D.sabit.modlar.map((m) => `<option value="${m}" ${RF.mod === m ? "selected" : ""}>${MOD_AD[m]}</option>`).join("")}</select>
         </div>
         <div id="riskListe"></div>
       </div>
@@ -737,7 +764,6 @@ async function gSonuclar(kosu) {
     const ara = RF.ara.toLocaleLowerCase("tr");
     const liste = s.risk_tablosu.filter((r) =>
       (RF.seviye === "tum" || (RF.seviye === "kritik" ? r.risk_puani >= 80 : RF.seviye === "esik" ? r.risk_puani >= esik : r.risk_puani >= 60)) &&
-      (!RF.mod || r.tasima_modu === RF.mod) &&
       (!ara || `${r.sevkiyat_id} ${rotaMetin(r.rota)}`.toLocaleLowerCase("tr").includes(ara)))
       .sort((a, b) => b.risk_puani - a.risk_puani || a.sevkiyat_id.localeCompare(b.sevkiyat_id));
     $("#riskListe").innerHTML = liste.length ? liste.slice(0, 200).map((r) => {
@@ -746,9 +772,9 @@ async function gSonuclar(kosu) {
       return `<div class="risk-kart">
         <div class="puan-daire" style="background:color-mix(in srgb, ${riskRenk(r.risk_puani)} 14%, transparent);color:${riskRenk(r.risk_puani)}"><div style="text-align:center">${r.durum === "iptal" ? "—" : r.risk_puani}<small>${(SEVIYE[r.risk_seviyesi] || [r.risk_seviyesi])[0]}</small></div></div>
         <div style="min-width:0">
-          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b class="mono">${esc(r.sevkiyat_id)}</b><b>${rotaMetin(r.rota)}</b><span class="cok-soluk">${MOD_AD[r.tasima_modu]} · ${LIN.tarih(r.tarih)}</span>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b class="mono">${esc(r.sevkiyat_id)}</b><b>${rotaMetin(r.rota)}</b><span class="cok-soluk">${LIN.tarih(r.tarih)}${r.tasima_modu && r.tasima_modu !== "kara" ? ` · ${esc(eskiModAd(r.tasima_modu))} (eski analiz)` : ""}</span>
             ${kritikIdler.has(r.sevkiyat_id) ? '<span class="rozet kirmizi">Müşteri bildirimi</span>' : ""}</div>
-          <div class="soluk" style="font-size:13.5px;margin-top:4px">${r.ek_gecikme_saat && Number(r.ek_gecikme_saat) > 0 ? `Tahmini ek gecikme <b>+${LIN.sayi(r.ek_gecikme_saat, 1)} sa</b> · teslim ~${LIN.sayi(r.tahmini_teslim_suresi_saat, 1)} sa · ` : ""}yakıt etkili ücret ${LIN.sayi(r.yakit_etkili_ucret_tl, 2)} ₺</div>
+          ${planTahmin(r)}
           <div class="neden-liste">${r.risk_nedenleri.map((n) => rozet(nedenMetni(n))).join("")}</div>
           ${kaynaklar.length ? `<div style="margin-top:8px;display:flex;gap:12px;flex-wrap:wrap">${[...new Map(kaynaklar.map((k) => [k.kaynak_url + k.detay, k])).values()].slice(0, 4).map((k) => `<a class="kaynak-link" href="${esc(k.kaynak_url)}" target="_blank" rel="noopener noreferrer">↗ ${esc(k.kaynak)}: ${esc(k.detay)}</a>`).join("")}</div>` : ""}
         </div>
@@ -758,7 +784,6 @@ async function gSonuclar(kosu) {
   };
   $("#rfAra").oninput = (e) => { RF.ara = e.target.value; ciz(); };
   $("#rfSeviye").onchange = (e) => { RF.seviye = e.target.value; ciz(); };
-  $("#rfMod").onchange = (e) => { RF.mod = e.target.value; ciz(); };
   ciz();
 }
 
@@ -881,7 +906,7 @@ async function gAyarlar(bolum) {
 
       <div class="ayar-bolum">
         <div><h3>Hesap</h3><p>${demo ? "Demo hesabının şifresi yoktur." : `Giriş e-postası: <b>${esc(a.hesap.eposta)}</b> · sevkiyat kodu <span class="mono">SVK-${esc(a.hesap.kod)}-…</span>`}</p></div>
-        ${demo ? `<div class="ayar-form"><p style="margin:0" class="soluk">Demo şirketi 140 örnek sevkiyatla gelir. Sıfırlarsanız sevkiyat listesi ve analiz geçmişi başlangıç hâline döner.</p><div class="eylemler"><button class="btn" id="demoSifirla">↺ Demoyu sıfırla</button></div></div>`
+        ${demo ? `<div class="ayar-form"><p style="margin:0" class="soluk">Demo şirketi örnek karayolu sevkiyatlarıyla gelir. Sıfırlarsanız sevkiyat listesi ve analiz geçmişi başlangıç hâline döner.</p><div class="eylemler"><button class="btn" id="demoSifirla">↺ Demoyu sıfırla</button></div></div>`
         : `<form class="ayar-form" id="sifreForm">
           <div class="izgara-2">
             <label class="alan"><span>Mevcut şifre</span><input class="girdi" type="password" name="eski" autocomplete="current-password" required></label>
