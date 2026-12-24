@@ -443,11 +443,17 @@ def canli_kaynaklari_topla(hedef_kaynaklar, bugun_str, ekran_cikti=None, bekleme
             if "akaryakit" in hedef_kaynaklar:
                 if not ilk:
                     time.sleep(bekleme_sn)
-                yakit_liste, yakit_ham = _sayfadan_akaryakit_topla(
-                    tarayici, bugun_str, bekleme_sn, zaman_asimi_ms, deneme_sayisi
-                )
-                sonuclar["akaryakit_fiyatlari"] = yakit_liste
-                ham["akaryakit"] = yakit_ham
+                try:
+                    yakit_liste, yakit_ham = _sayfadan_akaryakit_topla(
+                        tarayici, bugun_str, bekleme_sn, zaman_asimi_ms, deneme_sayisi
+                    )
+                    sonuclar["akaryakit_fiyatlari"] = yakit_liste
+                    ham["akaryakit"] = yakit_ham
+                except ToplamaHatasi as hata:
+                    # Eski fiyat kullanılmaz; paket ve rapor bunu açıkça söyler (#132).
+                    print(f"[UYARI - AJAN 1] Bugünkü yakıt fiyatı alınamadı: {hata.gerekce}", file=sys.stderr)
+                    sonuclar["akaryakit_fiyatlari"] = []
+                    sonuclar["yakit_verisi_durumu"] = "alinamadi"
         finally:
             tarayici.close()
     return sonuclar, ham
@@ -549,7 +555,7 @@ def paketi_dogrula(paket):
                 hata_kodu="ERR_SCHEMA_MISSING",
             )
 
-    if not veri["akaryakit_fiyatlari"]:
+    if not veri["akaryakit_fiyatlari"] and veri.get("yakit_verisi_durumu") != "alinamadi":
         raise ToplamaHatasi(
             "'veri.akaryakit_fiyatlari' boş olamaz.",
             sorunlu_alanlar=["veri.akaryakit_fiyatlari"],
@@ -598,6 +604,9 @@ def sozlesme_paketi_olustur(veri_bolumleri, bugun_str=None, uretim_zamani=None, 
             "akaryakit_fiyatlari": veri_bolumleri.get("akaryakit_fiyatlari", []),
         },
     }
+    for durum_alani in ("yol_verisi_durumu", "yakit_verisi_durumu"):
+        if veri_bolumleri.get(durum_alani):
+            paket["veri"][durum_alani] = veri_bolumleri[durum_alani]
     paketi_dogrula(paket)
     return paket
 
@@ -711,9 +720,10 @@ def calistir(
             "kgm_yol_durumu": yeni_veri.get("kgm_yol_durumu", korunan_veri.get("kgm_yol_durumu", [])),
             "akaryakit_fiyatlari": yeni_veri.get("akaryakit_fiyatlari", korunan_veri.get("akaryakit_fiyatlari", [])),
         }
+        for durum_alani in ("yol_verisi_durumu", "yakit_verisi_durumu"):
+            if yeni_veri.get(durum_alani):
+                birlesik_veri[durum_alani] = yeni_veri[durum_alani]
         paket = sozlesme_paketi_olustur(birlesik_veri, bugun_str=bugun_str, mesaj_sira=mesaj_sira)
-        if yeni_veri.get("yol_verisi_durumu"):
-            paket["veri"]["yol_verisi_durumu"] = yeni_veri["yol_verisi_durumu"]
         ek = ek_toplayici_fn or (ek_bolumleri_topla if toplayici_fn is None else None)
         if ek:
             paket["veri"].update(ek(bugun_str))

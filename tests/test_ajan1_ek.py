@@ -1,4 +1,6 @@
 import json
+import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -61,6 +63,27 @@ class Ajan1EkTestleri(unittest.TestCase):
             paket = json.loads(cikti.read_text(encoding="utf-8"))
         self.assertEqual(kod, 0)
         self.assertEqual(paket["veri"]["yol_verisi_durumu"], "alinamadi")
+
+    def test_yakit_alinamazsa_rapor_bunu_yazar(self):
+        def toplayici(hedefler, bugun_str, **_):
+            return {"mgm_uyarilari": [], "kgm_yol_durumu": [], "akaryakit_fiyatlari": [],
+                    "yakit_verisi_durumu": "alinamadi"}, {}
+
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            kod, _ = ajan1_alma.calistir(d / "a1.json", ham_cikti_yolu=None, toplayici_fn=toplayici)
+            self.assertEqual(kod, 0)
+            for komut in (
+                ["src/ajan2_risk.py", "--ajan1-json", str(d / "a1.json"), "--cikti-json", str(d / "a2.json"),
+                 "--cikti-csv", str(d / "a2.csv")],
+                ["src/ajan3_denetim.py", "--ajan2-json", str(d / "a2.json"), "--ajan1-json", str(d / "a1.json"),
+                 "--cikti", str(d / "a3.json")],
+            ):
+                sonuc = subprocess.run([sys.executable, *komut], cwd=KOK, capture_output=True, text=True,
+                                       encoding="utf-8", env={**os.environ, "PYTHONIOENCODING": "utf-8"})
+                self.assertEqual(sonuc.returncode, 0, msg=sonuc.stdout + sonuc.stderr)
+            rapor = (d / "ajan3_rapor.md").read_text(encoding="utf-8")
+        self.assertIn("Bugünkü yakıt fiyatı alınamadı", rapor)
 
 
 if __name__ == "__main__":
