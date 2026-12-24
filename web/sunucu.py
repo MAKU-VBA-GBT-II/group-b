@@ -46,6 +46,7 @@ AYAR = KOK / "cekirdek" / "config.json"
 VENV_BIN = KOK / ".venv" / ("Scripts" if os.name == "nt" else "bin")
 
 sys.path.insert(0, str(KOK / "src"))
+import csv_oku  # noqa: E402
 from simulasyon import MESAFE_MATRISI, MOD_CARPANI, MOD_HIZ_KMH, VARSAYILAN_SEHIRLER, mesafe_getir  # noqa: E402
 
 SEHIRLER = list(VARSAYILAN_SEHIRLER)
@@ -209,7 +210,7 @@ def sevkiyat_dogrula(g, kod, mevcut_idler, sevkiyat_id=None):
     try:
         date.fromisoformat(tarih)
     except ValueError:
-        hatalar.append("tarih YYYY-AA-GG olmalı")
+        hatalar.append("tarih YYYY-AA-GG (2026-12-28) ya da GG.AA.YYYY (28.12.2026) biçiminde olmalı")
     cikis, varis, mod, durum = al("cikis_sehri"), al("varis_sehri"), al("tasima_modu"), al("durum") or "zamaninda"
     if cikis not in SEHIRLER:
         hatalar.append(f"çıkış şehri ağdaki 8 merkezden biri olmalı ({cikis or 'boş'})")
@@ -1056,8 +1057,7 @@ class Isleyici(BaseHTTPRequestHandler):
                 sevkiyatlar_yaz(sid, liste + yeni)
                 return self._gonder(201, {"eklenen": len(yeni)})
             if yontem == "POST" and alt == "ice-aktar":
-                metin = str(g.get("csv", "")).lstrip("﻿")
-                okuyucu = csv.DictReader(io.StringIO(metin))
+                okuyucu = csv_oku.okuyucu_olustur(g.get("csv", ""))
                 gerekli = {"tarih", "cikis_sehri", "varis_sehri", "tasima_modu", "agirlik_kg"}
                 if not okuyucu.fieldnames or not gerekli <= set(okuyucu.fieldnames):
                     raise IstekHatasi("CSV en az şu sütunları içermeli: " + ", ".join(sorted(gerekli)))
@@ -1066,7 +1066,7 @@ class Isleyici(BaseHTTPRequestHandler):
                 eklenen, hatalar = [], []
                 for no, satir in enumerate(okuyucu, start=2):
                     try:
-                        eklenen.append(sevkiyat_dogrula(satir, kod, idler))
+                        eklenen.append(sevkiyat_dogrula(csv_oku.satir_duzelt(satir, SEHIRLER), kod, idler))
                         idler.add(eklenen[-1]["sevkiyat_id"])
                     except IstekHatasi as h:
                         hatalar.append(f"satır {no}: {h}")
