@@ -1,0 +1,67 @@
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+KOK = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(KOK / "src"))
+
+import ajan1_alma  # noqa: E402
+import ajan1_ek  # noqa: E402
+
+
+def _hava(url, govde=None):
+    return {"daily": {
+        "time": ["2026-12-25", "2026-12-26"],
+        "precipitation_sum": [1.0, None],
+        "snowfall_sum": [0.0, 0.0],
+        "wind_gusts_10m_max": [30.0, 30.0],
+        "temperature_2m_min": [-2.0, -2.0],
+    }}
+
+
+def _rota(url, govde=None):
+    return {"trip": {"summary": {"length": 450.4, "time": 21600}}}
+
+
+def _kapali(url, govde=None):
+    raise OSError("kapalı")
+
+
+def _yakit_listesi():
+    return [{"il": "Ankara", "urun": "motorin", "fiyat_tl": 80.0, "birim": "TL/LT", "kaynak": "AKARYAKIT",
+             "kaynak_url": "https://ornek.test", "erisim_tarihi": "2026-12-25"}]
+
+
+class Ajan1EkTestleri(unittest.TestCase):
+    def test_hava_eksik_olcumlu_gunu_yazmaz(self):
+        kayitlar = ajan1_ek.hava_tahmini_topla("2026-12-25", iste=_hava)
+        self.assertEqual(len(kayitlar), 8)
+        self.assertEqual(kayitlar[0]["en_dusuk_sicaklik_c"], -2.0)
+
+    def test_guzergah_kaydi_servis_kapaliyken_eski_tarihiyle_kullanilir(self):
+        with tempfile.TemporaryDirectory() as d:
+            yol = Path(d) / "onbellek.json"
+            ilk = ajan1_ek.guzergah_sureleri_topla("2026-12-24", yol, _rota, 0)
+            sonra = ajan1_ek.guzergah_sureleri_topla("2026-12-25", yol, _kapali, 0)
+        self.assertEqual(len(ilk), 56)
+        self.assertEqual(sonra, ilk)
+        self.assertEqual((sonra[0]["surus_dk"], sonra[0]["erisim_tarihi"]), (360, "2026-12-24"))
+
+    def test_yol_verisi_yoksa_paket_reddedilmez_ve_isaretlenir(self):
+        def toplayici(hedefler, bugun_str, **_):
+            return {"mgm_uyarilari": [], "kgm_yol_durumu": [], "yol_verisi_durumu": "alinamadi",
+                    "akaryakit_fiyatlari": _yakit_listesi()}, {}
+
+        with tempfile.TemporaryDirectory() as d:
+            cikti = Path(d) / "a1.json"
+            kod, _ = ajan1_alma.calistir(cikti, ham_cikti_yolu=None, toplayici_fn=toplayici,
+                                         ek_toplayici_fn=lambda t: {"hava_tahmini": []})
+            paket = json.loads(cikti.read_text(encoding="utf-8"))
+        self.assertEqual(kod, 0)
+        self.assertEqual(paket["veri"]["yol_verisi_durumu"], "alinamadi")
+
+
+if __name__ == "__main__":
+    unittest.main()
