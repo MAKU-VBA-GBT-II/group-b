@@ -25,7 +25,8 @@ SEMA_SUTUNLARI = [
     "mesafe_km",
     "ucret_tl",
     "teslim_suresi_saat",
-    "durum"
+    "durum",
+    "arac_tipi"
 ]
 
 VARSAYILAN_SEHIRLER = [
@@ -71,8 +72,8 @@ MESAFE_MATRISI = {
     ("Trabzon", "Gaziantep"): 755,
 }
 
-MODLAR = ["kara", "deniz", "hava", "demiryolu"]
-MOD_AGIRLIKLARI = [50, 15, 15, 20]
+MODLAR = ["kara"]  # #130: yalnız karayolu
+MOD_AGIRLIKLARI = [1.0]
 
 # Mod katsayıları ve operasyonel hızları
 MOD_CARPANI = {
@@ -239,7 +240,8 @@ def simule_et(
                 mesafe,
                 f"{ucret:.2f}",
                 teslim_suresi,
-                durum
+                durum,
+                "",  # arac_tipi boş: en küçük uygun araç otomatik seçilir (#131)
             ])
 
     return kayitlar
@@ -258,7 +260,7 @@ def dogrula(veri):
                 f"Satır {i}: Sütun sayısı hatalı. Beklenen {len(SEMA_SUTUNLARI)}, bulunan {len(satir)}: {satir}"
             )
 
-        sid, tarih, cikis, varis, mod, agirlik, mesafe, ucret, sure, durum = satir
+        sid, tarih, cikis, varis, mod, agirlik, mesafe, ucret, sure, durum, _arac_tipi = satir
 
         # 1. sevkiyat_id kontrolü
         if not re.fullmatch(r"SVK-[A-Z0-9]+-\d{4,}", sid):
