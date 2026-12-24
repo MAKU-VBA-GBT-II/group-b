@@ -1,0 +1,293 @@
+"""
+Ajan 2 açıklanabilir hesap testleri: süre (#133), yakıt (#131, #132), hava tahmini (#129).
+Sorumlu: Aykut Çakıcı (@Aykuutt). Canlı servise bağlanmaz; örnek değerler Issue'lardaki
+tablolardan alınmıştır, araç değerleri yalnız hesabı sınamak içindir.
+"""
+
+import csv
+import json
+import sys
+import tempfile
+import unittest
+from datetime import date, timedelta
+from pathlib import Path
+
+KOK = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(KOK / "src"))
+
+import ajan2_hesap as h  # noqa: E402
+import ajan2_risk  # noqa: E402
+
+BUGUN = date(2026, 12, 24)
+URL = "https://example.org/kaynak"
+norm = ajan2_risk.metin_normallestir
+
+ARACLAR = [
+    {"arac_tipi": "kamyonet", "bos_agirlik_kg": 2000.0, "kapasite_kg": 1500.0,
+     "bos_tuketim_l100km": 9.0, "dolu_tuketim_l100km": 12.0},
+    {"arac_tipi": "kamyon", "bos_agirlik_kg": 8000.0, "kapasite_kg": 10000.0,
+     "bos_tuketim_l100km": 20.0, "dolu_tuketim_l100km": 28.0},
+]
+IST_ANK = {"Istanbul": 89.20, "Kocaeli": 89.50, "Sakarya": 89.80, "Duzce": 90.00, "Bolu": 90.20, "Ankara": 90.30}
+
+
+def yakitlar(fiyatlar, gun=BUGUN):
+    return [{"il": il, "urun": "motorin", "fiyat_tl": f, "birim": "TL/LT", "kaynak_url": URL,
+             "erisim_tarihi": gun.isoformat()} for il, f in fiyatlar.items()]
+
+
+def tahmin(il, gun, yagis=0, kar=0, ruzgar=10, sicaklik=5):
+    return {"il": il, "tarih": gun.isoformat(), "yagis_mm": yagis, "kar_cm": kar, "ruzgar_hamle_kmh": ruzgar,
+            "en_dusuk_sicaklik_c": sicaklik, "kaynak_url": URL, "erisim_tarihi": BUGUN.isoformat()}
+
+
+def acik_hava(*iller):
+    return [tahmin(il, BUGUN + timedelta(days=g)) for il in iller for g in range(13)]
+
+
+def guzergah(cikis, varis, km, dk, **ek):
+    return {"cikis": cikis, "varis": varis, "mesafe_km": km, "surus_dk": dk, "kaynak_url": URL,
+            "erisim_tarihi": BUGUN.isoformat(), **ek}
+
+
+def paket(mgm=(), kgm=(), fiyatlar=None, **ek):
+    return {
+        "mesaj_id": "MSG-G3-TEST-A1", "uretim_zamani": f"{BUGUN.isoformat()}T09:00:00Z",
+        "kaynak_ajan": "Ajan_1_WebToplayici", "hedef_ajan": "Ajan_2_RiskAnaliz", "durum": "onay",
+        "veri": {"mgm_uyarilari": list(mgm), "kgm_yol_durumu": list(kgm),
+                 "akaryakit_fiyatlari": yakitlar(fiyatlar or IST_ANK), **ek},
+    }
+
+
+def sevkiyat(gun=BUGUN, cikis="Istanbul", varis="Ankara", yuk=8000, sure="10.9", **ek):
+    return {"sevkiyat_id": "SVK-T-0001", "tarih": gun.isoformat(), "cikis_sehri": cikis, "varis_sehri": varis,
+            "tasima_modu": "kara", "agirlik_kg": str(yuk), "mesafe_km": "450", "ucret_tl": "10000.00",
+            "teslim_suresi_saat": sure, "durum": "zamaninda", **ek}
+
+
+def v2(p, *sevkiyatlar, **ek):
+    return ajan2_risk.isle_risk_analizi(p, list(sevkiyatlar), hesap_surumu="v2", **ek)
+
+
+def tek(p, s, **ek):
+    return v2(p, s, **ek)["sevkiyat_riskleri"][0]
+
+
+class SureTestleri(unittest.TestCase):
+    def test_mola_ve_dinlenme_sinirlari(self):
+        for dakika, beklenen in (
+            (4 * 60, (0, 0)), (270, (0, 0)), (271, (45, 0)), (5 * 60, (45, 0)),
+            (9 * 60, (45, 0)), (9 * 60 + 1, (45, 660)), (18 * 60 + 1, (90, 1320)),
+        ):
+            with self.subTest(dakika=dakika):
+                self.assertEqual(h.mola_ve_dinlenme(dakika), beklenen)
+
+    def test_issue_133_ornek_tablosu(self):
+        for km, surus, yolda in ((476, 7 * 60 + 17, 8 * 60 + 2), (452, 5 * 60 + 54, 6 * 60 + 39),
+                                 (1245, 15 * 60 + 56, 28 * 60 + 26)):
+            with self.subTest(km=km):
+                d = h.sure_dokumu("2026-12-24", guzergah("A", "B", km, surus), 0, 1)
+                self.assertEqual(d["yolda_gecen_dk"], yolda)
+                self.assertEqual(d["toplam_dk"], yolda + 240)
+
+    def test_parcalarin_toplami_ve_varis(self):
+        d = h.sure_dokumu("2026-12-24", guzergah("Trabzon", "Antalya", 1245, 956), 12, 1)
+        self.assertEqual(d["toplam_dk"], sum(d[k] for k in (
+            "surus_dk", "mola_dk", "dinlenme_dk", "yukleme_bosaltma_dk", "gecikme_dk")))
+        self.assertEqual(d["tahmini_varis"], "2026-12-26T04:26")
+        for parca in ("sürüş 15 sa 56 dk", "zorunlu mola 1 sa 30 dk", "günlük dinlenme 11 sa 00 dk",
+                      "varsayım", "hava/yol gecikmesi 12 sa 00 dk"):
+            self.assertIn(parca, d["aciklama"])
+
+    def test_harita_verisi_yoksa_surus_uydurulmaz(self):
+        r = ajan2_risk.isle_risk_analizi(paket(), [sevkiyat()])["sevkiyat_riskleri"][0]
+        self.assertEqual(r["sure_dokumu"]["yontem"], "planlanan_sure")
+        self.assertNotIn("surus_dk", r["sure_dokumu"])
+        self.assertEqual(r["tahmini_teslim_suresi_saat"], "10.9")
+
+    def test_v1_de_sure_haritadan_gelir_puan_degismez(self):
+        s = sevkiyat()
+        once = ajan2_risk.isle_risk_analizi(paket(), [s])["sevkiyat_riskleri"][0]
+        sonra = ajan2_risk.isle_risk_analizi(
+            paket(guzergah_sureleri=[guzergah("İstanbul", "Ankara", 476, 437)]), [s])["sevkiyat_riskleri"][0]
+        self.assertEqual(sonra["tahmini_teslim_suresi_saat"], "12.0")
+        self.assertEqual(once["risk_puani"], sonra["risk_puani"])
+
+    def test_zaten_gecikmeli_sevkiyatta_bilinmeyen_gecikme_belirtilir(self):
+        p = paket(guzergah_sureleri=[guzergah("Istanbul", "Ankara", 476, 437)])
+        for durum, beklenen in (("gecikmeli", True), ("zamaninda", False)):
+            r = ajan2_risk.isle_risk_analizi(p, [sevkiyat(durum=durum)])["sevkiyat_riskleri"][0]
+            self.assertEqual("zaten gecikmeli" in r["sure_dokumu"]["aciklama"], beklenen)
+
+    def test_karayolu_disi_modda_kamyon_guzergahi_kullanilmaz(self):
+        p = paket(guzergah_sureleri=[guzergah("Istanbul", "Ankara", 476, 437)])
+        r = ajan2_risk.isle_risk_analizi(p, [sevkiyat(tasima_modu="hava")])["sevkiyat_riskleri"][0]
+        self.assertEqual(r["sure_dokumu"]["yontem"], "planlanan_sure")
+
+
+class YakitTestleri(unittest.TestCase):
+    def test_issue_131_ornek_tablosu(self):
+        for yuk, toplam, tuketim, litre, maliyet, fark in (
+            (1000, 9000, 20.8, 104, 9093.76, 253.76), (8000, 16000, 26.4, 132, 11542.08, 322.08)):
+            with self.subTest(yuk=yuk):
+                y = h.yakit_tuketimi(yuk, 500, ARACLAR[1], 87.44, 85.0)
+                self.assertEqual(
+                    (y["toplam_agirlik_kg"], y["tuketim_l100km"], y["yakit_litre"], y["yakit_maliyeti_tl"],
+                     y["ucrete_eklenen_tl"]), (toplam, tuketim, litre, maliyet, fark))
+
+    def test_farkli_arac_farkli_sonuc(self):
+        a, b = (h.yakit_tuketimi(1000, 500, arac, 90, 89)["yakit_litre"] for arac in ARACLAR)
+        self.assertNotEqual(a, b)
+
+    def test_arac_secimi_ve_kapasite(self):
+        arac, otomatik, _ = h.arac_sec(1500, ARACLAR)
+        self.assertEqual((arac["arac_tipi"], otomatik), ("kamyonet", True))
+        self.assertEqual(h.arac_sec(1501, ARACLAR)[0]["arac_tipi"], "kamyon")
+        self.assertFalse(h.arac_sec(100, ARACLAR, "Kamyon")[1])
+        self.assertIn("aşıyor", h.arac_sec(1501, ARACLAR, "kamyonet")[2])
+        self.assertIn("aşıyor", h.arac_sec(10001, ARACLAR)[2])
+        self.assertIn("tabloda yok", h.arac_sec(1, ARACLAR, "uçak")[2])
+
+    def test_kapasiteyi_asan_kayit_nedeniyle_reddedilir(self):
+        fazla = sevkiyat(yuk=10001, sevkiyat_id="SVK-T-0002")
+        ozet = v2(paket(), sevkiyat(), fazla, araclar=ARACLAR)["ozet"]
+        self.assertEqual((ozet["toplam_sevkiyat"], ozet["aktif_sevkiyat"], ozet["reddedilen_sevkiyat"]), (1, 1, 1))
+        self.assertEqual(ozet["reddedilenler"][0]["sevkiyat_id"], "SVK-T-0002")
+
+    def test_issue_132_istanbul_ankara(self):
+        y = h.guzergah_yakit_fiyatlari(list(IST_ANK), {norm(k): v for k, v in IST_ANK.items()}, norm)
+        self.assertAlmostEqual(y["normal_fiyat_tl"], 89.83, places=2)
+        self.assertEqual({i["il"]: i["sinif"] for i in y["iller"]}, {
+            "Istanbul": "ucuz", "Kocaeli": "normal", "Sakarya": "normal", "Duzce": "normal",
+            "Bolu": "normal", "Ankara": "pahali"})
+        self.assertEqual((y["en_ucuz"]["il"], y["en_pahali"]["il"]), ("Istanbul", "Ankara"))
+        self.assertAlmostEqual(120 * (y["en_pahali"]["fiyat_tl"] - y["en_ucuz"]["fiyat_tl"]), 132)
+
+    def test_ayni_sehir_iki_guzergahta_farkli_sinif(self):
+        fiyat = {"a": 90.0, "b": 90.0, "c": 86.0}
+        sinif = [h.guzergah_yakit_fiyatlari(["a", x], fiyat, norm)["iller"][0]["sinif"] for x in "bc"]
+        self.assertEqual(sinif, ["normal", "pahali"])
+
+    def test_yakit_puani_yalniz_cikis_sehri_pahaliysa(self):
+        tablo = {("istanbul", "ankara"): list(IST_ANK), ("ankara", "istanbul"): list(IST_ANK)[::-1]}
+        p = paket(hava_tahmini=acik_hava("Istanbul", "Ankara"))
+        ucuz = tek(p, sevkiyat(), guzergah_illeri=tablo, araclar=ARACLAR)
+        pahali = tek(p, sevkiyat(cikis="Ankara", varis="Istanbul"), guzergah_illeri=tablo, araclar=ARACLAR)
+        self.assertEqual((ucuz["risk_puani"], pahali["risk_puani"]), (0, 5))
+        self.assertLess(float(ucuz["yakit_etkili_ucret_tl"]), 10000)
+        self.assertGreater(float(pahali["yakit_etkili_ucret_tl"]), 10000)
+        self.assertEqual(ucuz["yakit"]["guzergah_kapsami"], "tum_iller")
+
+    def test_dunun_fiyati_kullanilmaz(self):
+        p = paket(hava_tahmini=acik_hava("Istanbul", "Ankara"))
+        p["veri"]["akaryakit_fiyatlari"] = yakitlar({"Istanbul": 99, "Ankara": 80}, BUGUN - timedelta(days=1))
+        r = tek(p, sevkiyat(), araclar=ARACLAR)
+        self.assertEqual(r["yakit"]["durum"], "bugunku_fiyat_alinamadi")
+        self.assertEqual((r["risk_puani"], r["yakit_etkili_ucret_tl"]), (0, "10000.00"))
+
+
+class HavaTahminiTestleri(unittest.TestCase):
+    KAPALI = {"guzergah": "Ankara-Istanbul", "durum": "kapali", "kaynak_url": URL, "erisim_tarihi": "2026-12-24"}
+
+    def test_esikler_ve_en_agir_olay(self):
+        for alanlar, beklenen in (
+            ({}, 0), ({"kar": 1, "sicaklik": 1}, 25), ({"kar": 5}, 50), ({"kar": 15, "yagis": 30}, 75),
+            ({"yagis": 20}, 0), ({"yagis": 21}, 25), ({"ruzgar": 62}, 25), ({"ruzgar": 89}, 75),
+            ({"sicaklik": 0}, 10), ({"sicaklik": -2, "yagis": 2}, 25)):
+            with self.subTest(alanlar):
+                self.assertEqual(h.tahmin_puani(tahmin("X", BUGUN, **alanlar))[0], beklenen)
+
+    def _karli_paket(self, gun_farki, **ek):
+        tahminler = [t for t in acik_hava("Istanbul", "Ankara")
+                     if (t["il"], t["tarih"]) != ("Istanbul", (BUGUN + timedelta(days=gun_farki)).isoformat())]
+        tahminler.append(tahmin("Istanbul", BUGUN + timedelta(days=gun_farki), kar=16))
+        return paket(hava_tahmini=tahminler, **ek)
+
+    def test_ayni_rota_farkli_gunde_farkli_risk(self):
+        p = self._karli_paket(10)
+        onuncu = tek(p, sevkiyat(BUGUN + timedelta(days=10)))
+        self.assertEqual((onuncu["risk_puani"], onuncu["hava"]["guven"]), (75, "dusuk"))
+        self.assertEqual(onuncu["hava"]["dayanak"], "yalniz_hava_tahmini")
+        self.assertEqual(tek(p, sevkiyat(BUGUN + timedelta(days=9)))["risk_puani"], 0)
+
+    def test_on_birinci_gun_pencere_disinda(self):
+        r = tek(self._karli_paket(11), sevkiyat(BUGUN + timedelta(days=11)))
+        self.assertEqual((r["risk_puani"], r["tahmin_penceresi"]), (0, "ufuk_disi"))
+
+    def test_bugunku_yol_kapanmasi_ileri_gunu_etkilemez(self):
+        p = paket(kgm=[self.KAPALI], hava_tahmini=acik_hava("Istanbul", "Ankara"))
+        bugun, ileri = tek(p, sevkiyat()), tek(p, sevkiyat(BUGUN + timedelta(days=10)))
+        self.assertEqual((bugun["risk_puani"], bugun["ek_gecikme_saat"]), (35, 12.0))
+        self.assertEqual(bugun["hava"]["dayanak"], "hava_ve_yol")
+        self.assertEqual((ileri["risk_puani"], ileri["ek_gecikme_saat"]), (0, 0.0))
+
+    def test_mgm_uyarisi_ve_tahmin_toplanmaz(self):
+        uyari = {"il": "Istanbul", "seviye": "sari", "tur": "renk_sari_bugun", "kaynak_url": URL}
+        self.assertEqual(tek(self._karli_paket(0, mgm=[uyari]), sevkiyat())["risk_puani"], 75)
+        ertesi = tek(paket(mgm=[uyari], hava_tahmini=acik_hava("Istanbul", "Ankara")),
+                     sevkiyat(BUGUN + timedelta(days=1)))
+        self.assertEqual(ertesi["risk_puani"], 0)
+
+    def test_varis_sehrinde_varis_gununun_tahmini_kullanilir(self):
+        varis_gunu = BUGUN + timedelta(days=1)
+        tahminler = [t for t in acik_hava("Trabzon", "Antalya")
+                     if (t["il"], t["tarih"]) != ("Antalya", varis_gunu.isoformat())]
+        tahminler.append(tahmin("Antalya", varis_gunu, yagis=60))
+        p = paket(hava_tahmini=tahminler, guzergah_sureleri=[guzergah("Trabzon", "Antalya", 1245, 956)])
+        r = tek(p, sevkiyat(cikis="Trabzon", varis="Antalya"))
+        self.assertEqual((r["risk_puani"], r["hava"]["varis_gunu"]), (50, varis_gunu.isoformat()))
+
+    def test_tahmin_yoksa_risk_yok_denmez(self):
+        r = tek(paket(), sevkiyat(BUGUN + timedelta(days=5)))
+        self.assertIn("hava_tahmini_eksik", r["risk_nedenleri"])
+        self.assertEqual(r["hava"]["dayanak"], "hava_verisi_eksik")
+
+
+class UctanUcaTestleri(unittest.TestCase):
+    def _calistir(self, p, satirlar, **ek):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            (tmp / "a1.json").write_text(json.dumps(p), encoding="utf-8")
+            with (tmp / "s.csv").open("w", newline="", encoding="utf-8") as f:
+                y = csv.DictWriter(f, fieldnames=list(satirlar[0]))
+                y.writeheader()
+                y.writerows(satirlar)
+            kod, sonuc = ajan2_risk.calistir(
+                tmp / "a1.json", tmp / "s.csv", tmp / "ajan2.json", referans_tarih=BUGUN, **ek)
+            tablo = []
+            if kod == 0:
+                with (tmp / "ajan2_risk.csv").open(encoding="utf-8", newline="") as f:
+                    tablo = list(csv.DictReader(f))
+            return kod, sonuc, tablo
+
+    def test_yol_verisi_alinamadiginda_zincir_devam_eder(self):
+        p = paket(hava_tahmini=acik_hava("Istanbul", "Ankara"), yol_verisi_durumu="alinamadi")
+        del p["veri"]["kgm_yol_durumu"]
+        kod, sonuc, _ = self._calistir(p, [sevkiyat()], hesap_surumu="v2")
+        self.assertEqual((kod, sonuc["ozet"]["yol_verisi_durumu"]), (0, "alinamadi"))
+        self.assertNotIn("KGM", {k["kaynak"] for k in sonuc["kaynaklar"]})
+
+    def test_yol_bolumu_isaretsiz_eksikse_yine_reddedilir(self):
+        p = paket()
+        del p["veri"]["kgm_yol_durumu"]
+        self.assertEqual(self._calistir(p, [sevkiyat()])[0], 2)
+
+    def test_csvde_sure_parcalari_ve_istege_bagli_arac_sutunu(self):
+        p = paket(guzergah_sureleri=[guzergah("Istanbul", "Ankara", 476, 437)])
+        kod, _, tablo = self._calistir(p, [sevkiyat(arac_tipi="")])
+        self.assertEqual(kod, 0)
+        self.assertEqual((tablo[0]["surus_dk"], tablo[0]["mola_dk"], tablo[0]["dinlenme_dk"]), ("437", "45", "0"))
+        self.assertIn("Toplam 12 sa 02 dk", tablo[0]["sure_aciklamasi"])
+
+    def test_bozuk_ek_bolum_reddedilir(self):
+        for bolum, kayit in (("guzergah_sureleri", guzergah("A", "B", 476, 0)),
+                             ("guzergah_sureleri", guzergah("A", "B", "nan", 10)),
+                             ("hava_tahmini", {**tahmin("A", BUGUN), "kar_cm": None})):
+            with self.subTest(bolum=bolum):
+                kod, red, _ = self._calistir(paket(**{bolum: [kayit]}), [sevkiyat()])
+                self.assertEqual((kod, red["durum"]), (2, "red"))
+                self.assertIn(bolum, red["sorunlu_alanlar"][0])
+
+
+if __name__ == "__main__":
+    unittest.main()

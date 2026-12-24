@@ -1,0 +1,277 @@
+"""
+Logistics Intelligence Network (LIN) - Ajan 2 açıklanabilir hesaplar
+Sorumlu: Aykut Çakıcı (@Aykuutt)
+
+Süre (#133), yakıt (#131, #132) ve hava tahmini (#129) hesapları. Her fonksiyon yalnız
+sonucu değil, sonucun hangi parçalardan oluştuğunu da döndürür. Dosya erişimi yalnız
+`*_oku` fonksiyonlarındadır; hesaplar saf fonksiyondur. `src/ajan2_risk.py` kullanır.
+"""
+
+import csv
+from datetime import datetime, timedelta
+from pathlib import Path
+
+# --- Süre (#133) -------------------------------------------------------------------
+# Karayolları Trafik Yönetmeliği md. 98: 4,5 saat sürüşten sonra 45 dk mola; 24 saatte
+# en fazla 9 saat sürüş; yol bitmediyse 11 saat dinlenme. Araçta tek şoför varsayılır.
+KESINTISIZ_SURUS_DK = 270
+MOLA_DK = 45
+GUNLUK_SURUS_DK = 540
+DINLENME_DK = 660
+# Varsayımlar (ölçüm değil): şirket verisinde yükleme süresi ve kalkış saati yok.
+YUKLEME_BOSALTMA_DK = 240
+KALKIS_SAATI = 8
+
+# --- Yakıt (#132) ------------------------------------------------------------------
+UCUZ_PAHALI_ESIK_YUZDE = 0.5
+YAKIT_RISK_PUANI = 5
+
+# --- Hava tahmini (#129) -----------------------------------------------------------
+# (alt sınır, puan) en ağırdan hafife. Puanlar MGM renk puanlarıyla aynı ölçektedir
+# (25 sarı / 50 turuncu / 75 kırmızı). Eşikler ekip varsayımıdır; bkz. SKILL.md.
+HAVA_ESIKLERI = {
+    "kar": ("kar_cm", "cm", ((15, 75), (5, 50), (1, 25))),
+    "yagis": ("yagis_mm", "mm", ((76, 75), (51, 50), (21, 25))),
+    "ruzgar": ("ruzgar_hamle_kmh", "km/s", ((89, 75), (75, 50), (62, 25))),
+}
+BUZLANMA_PUANI = 25  # en düşük sıcaklık <= 0 °C ve o gün en az 1 mm yağış ya da 1 cm kar
+DON_PUANI = 10  # yağışsız don
+HAVA_UFUK_GUN = 11  # bugün + sonraki 10 gün
+KGM_GECERLI_GUN = 1  # günlük bülten yalnız yayımlandığı gün için geçerli sayılır
+
+ARAC_SUTUNLARI = (
+    "arac_tipi", "bos_agirlik_kg", "kapasite_kg", "bos_tuketim_l100km", "dolu_tuketim_l100km",
+)
+
+
+def dakika_metni(dakika):
+    """476 -> '7 sa 56 dk'."""
+    dakika = int(round(dakika))
+    return f"{dakika // 60} sa {dakika % 60:02d} dk"
+
+
+def sayi_metni(deger, hane=2):
+    """1234.5 -> '1234,50' (Türkçe ondalık)."""
+    return f"{deger:.{hane}f}".replace(".", ",")
+
+
+# ------------------------------------------------------------------------------- süre
+def mola_ve_dinlenme(surus_dk):
+    """Sürüş süresine göre yasal mola ve günlük dinlenme dakikalarını döndürür."""
+    kalan = int(round(surus_dk))
+    bugun = mola = dinlenme = 0
+    while kalan > KESINTISIZ_SURUS_DK:
+        kalan -= KESINTISIZ_SURUS_DK
+        bugun += KESINTISIZ_SURUS_DK
+        if bugun >= GUNLUK_SURUS_DK:
+            dinlenme += DINLENME_DK  # günlük dinlenme aynı zamanda moladır
+            bugun = 0
+        else:
+            mola += MOLA_DK
+    return mola, dinlenme
+
+
+def guzergah_bul(guzergahlar, cikis, varis, normallestir):
+    """Ajan 1'in güzergâh kayıtlarından rotayı bulur. Dönüş: (kayıt, ters_yon_mu)."""
+    aranan = (normallestir(cikis), normallestir(varis))
+    ters = None
+    for g in guzergahlar or []:
+        uclar = (normallestir(g["cikis"]), normallestir(g["varis"]))
+        if uclar == aranan:
+            return g, False
+        if uclar == aranan[::-1]:
+            ters = g
+    return ters, ters is not None
+
+
+def sure_dokumu(tarih, guzergah, gecikme_saat, planlanan_saat, ters_yon=False, zaten_gecikmeli=False):
+    """
+    Teslim süresini parçalarına ayırır: sürüş + mola + dinlenme + yükleme + gecikme.
+    Güzergâh kaydı yoksa sürüş süresi uydurulmaz; şirketin planladığı süre kullanılır ve
+    bu açıkça yazılır.
+    """
+    gecikme_dk = int(round(gecikme_saat * 60))
+    if guzergah is None:
+        planlanan_dk = int(round(planlanan_saat * 60))
+        return {
+            "yontem": "planlanan_sure",
+            "planlanan_dk": planlanan_dk,
+            "gecikme_dk": gecikme_dk,
+            "toplam_dk": planlanan_dk + gecikme_dk,
+            "aciklama": (
+                f"Toplam {dakika_metni(planlanan_dk + gecikme_dk)} = şirketin planladığı süre "
+                f"{dakika_metni(planlanan_dk)} + hava/yol gecikmesi {dakika_metni(gecikme_dk)}. "
+                "Bu sevkiyat için harita verisi olmadığından sürüş, mola ve dinlenme ayrılamadı."
+            ),
+        }
+
+    surus = int(round(float(guzergah["surus_dk"])))
+    mola, dinlenme = mola_ve_dinlenme(surus)
+    toplam = surus + mola + dinlenme + YUKLEME_BOSALTMA_DK + gecikme_dk
+    baslangic = datetime.fromisoformat(tarih[:10]) + timedelta(hours=KALKIS_SAATI)
+    parcalar = [f"sürüş {dakika_metni(surus)} ({sayi_metni(float(guzergah['mesafe_km']), 0)} km)"]
+    if mola:
+        parcalar.append(f"zorunlu mola {dakika_metni(mola)}")
+    if dinlenme:
+        parcalar.append(f"günlük dinlenme {dakika_metni(dinlenme)}")
+    parcalar.append(f"yükleme ve boşaltma {dakika_metni(YUKLEME_BOSALTMA_DK)} (varsayım)")
+    if gecikme_dk:
+        parcalar.append(f"hava/yol gecikmesi {dakika_metni(gecikme_dk)}")
+    aciklama = f"Toplam {dakika_metni(toplam)} = " + " + ".join(parcalar) + "."
+    if zaten_gecikmeli:
+        aciklama += (
+            " Sevkiyat şirket kaydında zaten gecikmeli; bu gecikmenin süresi ve nedeni kayıtta "
+            "ayrı yazmadığından toplama eklenmedi."
+        )
+    return {
+        "yontem": "harita",
+        "mesafe_km": float(guzergah["mesafe_km"]),
+        "surus_dk": surus,
+        "mola_dk": mola,
+        "dinlenme_dk": dinlenme,
+        "yukleme_bosaltma_dk": YUKLEME_BOSALTMA_DK,
+        "gecikme_dk": gecikme_dk,
+        "yolda_gecen_dk": surus + mola + dinlenme,
+        "toplam_dk": toplam,
+        "varsayilan_baslangic": baslangic.isoformat(timespec="minutes"),
+        "tahmini_varis": (baslangic + timedelta(minutes=toplam)).isoformat(timespec="minutes"),
+        "ters_yon_kullanildi": ters_yon,
+        "kaynak_url": guzergah["kaynak_url"],
+        "erisim_tarihi": guzergah["erisim_tarihi"],
+        "aciklama": aciklama,
+    }
+
+
+# ------------------------------------------------------------------------------ yakıt
+def _csv_oku(yol):
+    yol = Path(yol)
+    if not yol.exists():
+        return []
+    with yol.open("r", encoding="utf-8-sig", newline="") as f:
+        return list(csv.DictReader(f))
+
+
+def guzergah_illeri_oku(yol, normallestir):
+    """data/guzergah_illeri.csv (cikis,varis,iller; iller ';' ile ayrılır) -> {(cikis, varis): [il]}."""
+    tablo = {}
+    for r in _csv_oku(yol):
+        iller = [i.strip() for i in r["iller"].split(";") if i.strip()]
+        cikis, varis = normallestir(r["cikis"]), normallestir(r["varis"])
+        tablo[(cikis, varis)] = iller
+        tablo.setdefault((varis, cikis), iller[::-1])
+    return tablo
+
+
+def arac_tablosu_oku(yol):
+    """data/arac_tipleri.csv -> kapasiteye göre küçükten büyüğe araç listesi."""
+    araclar = []
+    for r in _csv_oku(yol):
+        arac = {"arac_tipi": r["arac_tipi"].strip()}
+        arac.update({k: float(r[k]) for k in ARAC_SUTUNLARI[1:]})
+        if arac["kapasite_kg"] <= 0 or arac["dolu_tuketim_l100km"] < arac["bos_tuketim_l100km"]:
+            raise ValueError(f"Araç tablosunda tutarsız değer: {arac}")
+        araclar.append(arac)
+    return sorted(araclar, key=lambda a: a["kapasite_kg"])
+
+
+def guzergah_yakit_fiyatlari(iller, fiyatlar, normallestir, esik_yuzde=UCUZ_PAHALI_ESIK_YUZDE):
+    """
+    Normal fiyat = güzergâhtaki illerin ortalaması. Her il ortalamaya göre ucuz / normal /
+    pahalı işaretlenir. Fiyatı bilinmeyen iller ortalamaya girmez ve ayrıca listelenir.
+    `fiyatlar`: normalleştirilmiş il -> TL/L.
+    """
+    bilinen = [(il, float(fiyatlar[normallestir(il)])) for il in iller if normallestir(il) in fiyatlar]
+    if not bilinen:
+        return None
+    normal = sum(f for _, f in bilinen) / len(bilinen)
+    satirlar = []
+    for il, fiyat in bilinen:
+        yuzde = (fiyat - normal) / normal * 100
+        sinif = "ucuz" if yuzde <= -esik_yuzde else "pahali" if yuzde >= esik_yuzde else "normal"
+        satirlar.append({"il": il, "fiyat_tl": fiyat, "fark_tl": round(fiyat - normal, 2), "sinif": sinif})
+    return {
+        "normal_fiyat_tl": round(normal, 4),
+        "iller": satirlar,
+        "en_ucuz": min(satirlar, key=lambda s: s["fiyat_tl"]),
+        "en_pahali": max(satirlar, key=lambda s: s["fiyat_tl"]),
+        "fiyati_bilinmeyen_iller": [il for il in iller if normallestir(il) not in fiyatlar],
+    }
+
+
+def arac_sec(yuk_kg, araclar, arac_tipi=""):
+    """
+    Aracı belirler. Tip yazılmışsa o araç, yazılmamışsa yükü taşıyabilen en küçük araç.
+    Dönüş: (arac, otomatik_mi, red_nedeni). Yük sığmıyorsa arac None'dır.
+    """
+    istenen = (arac_tipi or "").strip()
+    if istenen:
+        arac = next((a for a in araclar if a["arac_tipi"].lower() == istenen.lower()), None)
+        if arac is None:
+            return None, False, f"Araç tipi tabloda yok: '{istenen}'."
+        if yuk_kg > arac["kapasite_kg"]:
+            return None, False, (
+                f"Yük {yuk_kg:.0f} kg, {arac['arac_tipi']} kapasitesini ({arac['kapasite_kg']:.0f} kg) aşıyor."
+            )
+        return arac, False, None
+    arac = next((a for a in araclar if yuk_kg <= a["kapasite_kg"]), None)
+    if arac is None:
+        return None, True, (
+            f"Yük {yuk_kg:.0f} kg, en büyük aracın kapasitesini ({araclar[-1]['kapasite_kg']:.0f} kg) aşıyor."
+        )
+    return arac, True, None
+
+
+def yakit_tuketimi(yuk_kg, mesafe_km, arac, guncel_fiyat, normal_fiyat):
+    """Ağırlığa bağlı tüketim, litre, maliyet ve ücrete eklenen fark (#131)."""
+    bos, dolu = arac["bos_tuketim_l100km"], arac["dolu_tuketim_l100km"]
+    tuketim = bos + (dolu - bos) * yuk_kg / arac["kapasite_kg"]
+    litre = mesafe_km / 100 * tuketim
+    return {
+        "arac_tipi": arac["arac_tipi"],
+        "toplam_agirlik_kg": round(arac["bos_agirlik_kg"] + yuk_kg, 1),
+        "mesafe_km": mesafe_km,
+        "tuketim_l100km": round(tuketim, 2),
+        "yakit_litre": round(litre, 2),
+        "yakit_maliyeti_tl": round(litre * guncel_fiyat, 2),
+        "ucrete_eklenen_tl": round(litre * (guncel_fiyat - normal_fiyat), 2),
+        "aciklama": (
+            f"{sayi_metni(mesafe_km, 0)} km × {sayi_metni(tuketim, 1)} L/100 km = {sayi_metni(litre, 1)} L; "
+            f"{sayi_metni(guncel_fiyat)} TL/L ile {sayi_metni(litre * guncel_fiyat)} TL."
+        ),
+    }
+
+
+# ------------------------------------------------------------------------------- hava
+def tahmin_puani(tahmin):
+    """
+    Bir ilin bir günlük tahminini puana çevirir. Kar, yağış, rüzgâr ve don toplanmaz;
+    en ağır olan alınır (aynı hava olayı iki kez sayılmasın). Dönüş: (puan, tur, detay).
+    """
+    adaylar = []
+    for tur, (alan, birim, esikler) in HAVA_ESIKLERI.items():
+        deger = float(tahmin[alan])
+        for sinir, puan in esikler:
+            if deger >= sinir:
+                adaylar.append((puan, tur, f"{tur} {sayi_metni(deger, 1)} {birim} (eşik {sinir})"))
+                break
+    sicaklik = float(tahmin["en_dusuk_sicaklik_c"])
+    if sicaklik <= 0:
+        islak = float(tahmin["yagis_mm"]) >= 1 or float(tahmin["kar_cm"]) >= 1
+        ad = "buzlanma" if islak else "don"
+        adaylar.append((BUZLANMA_PUANI if islak else DON_PUANI, ad, f"{ad} {sayi_metni(sicaklik, 1)} °C"))
+    return max(adaylar, key=lambda a: a[0]) if adaylar else (0, None, None)
+
+
+def guven_duzeyi(gun_farki):
+    """Tahminin kaç gün sonrasına ait olduğuna göre güven: 0-3 yüksek, 4-7 orta, 8-10 düşük."""
+    return "yuksek" if gun_farki <= 3 else "orta" if gun_farki <= 7 else "dusuk"
+
+
+def mgm_uyarisi_gecerli(uyari, gun_farki):
+    """MGM haritası yalnız bugün (Gun=1) ve yarın (Gun=2) içindir."""
+    tur = str(uyari.get("tur", ""))
+    if tur.endswith("_bugun"):
+        return gun_farki == 0
+    if tur.endswith("_yarin"):
+        return gun_farki == 1
+    return 0 <= gun_farki <= 1
