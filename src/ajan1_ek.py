@@ -2,6 +2,7 @@
 
 import datetime
 import json
+import math
 import sys
 import time
 import urllib.parse
@@ -13,7 +14,9 @@ ONBELLEK = KOK / "data" / "guzergah_onbellek.json"
 HAVA_URL = "https://api.open-meteo.com/v1/forecast"
 ROTA_URL = "https://valhalla1.openstreetmap.de/route"
 TAHMIN_GUNU = 11  # bugün + sonraki 10 gün
-AZAMI_HIZ_KMH = 90  # kamyon için üst hız sınırı
+# Kamyon: hız (km/s), ağırlık (ton), yükseklik, uzunluk, genişlik (m). Araç tablosu (#131) gelince ağırlık oradan alınır.
+KAMYON_AYARLARI = {"top_speed": 90, "weight": 16, "height": 3.8, "length": 10, "width": 2.5}
+NOKTA_ARALIGI_KM = 1.0  # rota çizgisi dosya büyümesin diye seyrekleştirilir (#141)
 ROTA_BEKLEME_SN = 1.1  # ortak sunucuya saniyede birden fazla istek gönderilmez
 
 # Yaklaşık il merkezi koordinatları (enlem, boylam)
@@ -70,6 +73,38 @@ def hava_tahmini_topla(bugun_str, iste=_json_iste):
     return kayitlar
 
 
+def cizgi_coz(kodlu):
+    """Valhalla "shape" metnini (6 basamaklı polyline) [enlem, boylam] listesine çevirir."""
+    degerler, sayi, kaydirma = [], 0, 0
+    for harf in kodlu:
+        parca = ord(harf) - 63
+        sayi |= (parca & 0x1F) << kaydirma
+        kaydirma += 5
+        if parca < 0x20:
+            degerler.append(~(sayi >> 1) if sayi & 1 else sayi >> 1)
+            sayi, kaydirma = 0, 0
+    enlem, boylam, noktalar = 0, 0, []
+    for i in range(0, len(degerler) - 1, 2):
+        enlem += degerler[i]
+        boylam += degerler[i + 1]
+        noktalar.append([enlem / 1e6, boylam / 1e6])
+    return noktalar
+
+
+def seyrekles(noktalar, aralik_km=NOKTA_ARALIGI_KM):
+    """Ardışık noktalar arasında yaklaşık aralik_km bırakır; ilk ve son nokta korunur."""
+    if len(noktalar) < 2:
+        raise ValueError("rota çizgisi boş")
+    secilen = [noktalar[0]]
+    for enlem, boylam in noktalar[1:-1]:
+        son_enlem, son_boylam = secilen[-1]
+        dx = (boylam - son_boylam) * 111.32 * math.cos(math.radians(enlem))
+        if math.hypot(dx, (enlem - son_enlem) * 110.57) >= aralik_km:
+            secilen.append([enlem, boylam])
+    secilen.append(noktalar[-1])
+    return [[round(e, 4), round(b, 4)] for e, b in secilen]
+
+
 def guzergah_sureleri_topla(bugun_str, onbellek=ONBELLEK, iste=_json_iste, bekleme_sn=ROTA_BEKLEME_SN):
     """
     Kayıtlı güzergâh için yeniden istek gönderilmez; kaydın alındığı tarih korunur.
@@ -88,28 +123,30 @@ def guzergah_sureleri_topla(bugun_str, onbellek=ONBELLEK, iste=_json_iste, bekle
             if cikis == varis or anahtar in kayitli or not servis_acik:
                 continue
             try:
-                ozet = iste(ROTA_URL, {
+                yolculuk = iste(ROTA_URL, {
                     "locations": [{"lat": a[0], "lon": a[1]}, {"lat": b[0], "lon": b[1]}],
                     "costing": "truck",
-                    "costing_options": {"truck": {"top_speed": AZAMI_HIZ_KMH}},
+                    "costing_options": {"truck": KAMYON_AYARLARI},
                     "units": "kilometers",
-                })["trip"]["summary"]
+                })["trip"]
+                ozet = yolculuk["summary"]
+                cizgi = seyrekles([n for ayak in yolculuk["legs"] for n in cizgi_coz(ayak["shape"])])
                 mesafe, dakika = round(ozet["length"]), round(ozet["time"] / 60)
                 if mesafe <= 0 or dakika <= 0:
                     raise ValueError("sıfır mesafe/süre")
                 kayitli[anahtar] = {
                     "cikis": cikis, "varis": varis, "mesafe_km": mesafe, "surus_dk": dakika,
-                    "kaynak_url": ROTA_URL, "erisim_tarihi": bugun_str,
+                    "kaynak_url": ROTA_URL, "erisim_tarihi": bugun_str, "rota_cizgisi": cizgi,
                 }
                 yeni = True
-            except (OSError, ValueError, KeyError, TypeError) as hata:
+            except (OSError, ValueError, KeyError, IndexError, TypeError) as hata:
                 print(f"[UYARI - AJAN 1] Güzergâh servisi yanıt vermedi ({anahtar}): {hata}", file=sys.stderr)
                 servis_acik = False
             time.sleep(bekleme_sn)
 
     if yeni:
         onbellek.parent.mkdir(parents=True, exist_ok=True)
-        onbellek.write_text(json.dumps(kayitli, ensure_ascii=False, indent=1), encoding="utf-8")
+        onbellek.write_text(json.dumps(kayitli, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     return list(kayitli.values())
 
 

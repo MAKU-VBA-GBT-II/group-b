@@ -24,7 +24,8 @@ def _hava(url, govde=None):
 
 
 def _rota(url, govde=None):
-    return {"trip": {"summary": {"length": 450.4, "time": 21600}}}
+    # "_p~iF~ps|U_ulLnnqC": polyline biçiminin bilinen örneği (iki nokta)
+    return {"trip": {"summary": {"length": 450.4, "time": 21600}, "legs": [{"shape": "_p~iF~ps|U_ulLnnqC"}]}}
 
 
 def _kapali(url, govde=None):
@@ -51,7 +52,7 @@ class Ajan1EkTestleri(unittest.TestCase):
         self.assertEqual(sonra, ilk)
         self.assertEqual((sonra[0]["surus_dk"], sonra[0]["erisim_tarihi"]), (360, "2026-12-24"))
 
-    def test_rota_istegi_azami_hizi_90_gonderir(self):
+    def test_rota_istegi_kamyon_ayarlarini_gonderir(self):
         govdeler = []
 
         def kaydet(url, govde=None):
@@ -60,7 +61,8 @@ class Ajan1EkTestleri(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as d:
             ajan1_ek.guzergah_sureleri_topla("2026-12-25", Path(d) / "o.json", kaydet, 0)
-        self.assertEqual(govdeler[0]["costing_options"]["truck"]["top_speed"], 90)
+        self.assertEqual(govdeler[0]["costing_options"]["truck"],
+                         {"top_speed": 90, "weight": 16, "height": 3.8, "length": 10, "width": 2.5})
 
     def test_kayitli_guzergahlarda_ortalama_hiz_90i_gecmez(self):
         kayitli = json.loads(ajan1_ek.ONBELLEK.read_text(encoding="utf-8"))
@@ -68,6 +70,20 @@ class Ajan1EkTestleri(unittest.TestCase):
         for ad, k in kayitli.items():
             with self.subTest(guzergah=ad):
                 self.assertLessEqual(k["mesafe_km"] / (k["surus_dk"] / 60), 90)
+
+    def test_rota_cizgisi_cozulur(self):
+        self.assertEqual(ajan1_ek.cizgi_coz("_p~iF~ps|U_ulLnnqC"), [[3.85, -12.02], [4.07, -12.095]])
+
+    def test_kayitli_guzergahlarda_rota_cizgisi_var(self):
+        kayitli = json.loads(ajan1_ek.ONBELLEK.read_text(encoding="utf-8"))
+        for ad, k in kayitli.items():
+            with self.subTest(guzergah=ad):
+                cizgi = k.get("rota_cizgisi", [])
+                self.assertGreater(len(cizgi), 2)
+                # uçlar il merkezlerine yakın olmalı (yanlış ölçekli çözümü yakalar)
+                for nokta, il in ((cizgi[0], k["cikis"]), (cizgi[-1], k["varis"])):
+                    self.assertLess(abs(nokta[0] - ajan1_ek.MERKEZLER[il][0]), 0.1)
+                    self.assertLess(abs(nokta[1] - ajan1_ek.MERKEZLER[il][1]), 0.1)
 
     def test_yol_verisi_yoksa_paket_reddedilmez_ve_isaretlenir(self):
         def toplayici(hedefler, bugun_str, **_):
