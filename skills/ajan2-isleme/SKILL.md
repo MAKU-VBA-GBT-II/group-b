@@ -24,6 +24,31 @@ description: Ajan 2 için MGM uyarıları, KGM yol bülteni ve akaryakıt fiyatl
 5. **Sınıflandırma:** Toplam risk puanı `100` ile sınırlandırılır (`dusuk`: 0–29, `orta`: 30–59, `yuksek`: 60–79, `kritik`: 80–100).
 6. **Tarih Penceresi (`--ufuk-gun N`, #117):** Verildiğinde sevkiyat tarihi puana girer. Referans gün Ajan 1 paketinin `uretim_zamani` günüdür. Referans gün ile sonraki `N-1` gün içindeki sevkiyatlara (`tahmin_penceresi: ufuk_ici`) MGM/KGM etkisi tam uygulanır; daha ileri tarihliler `ufuk_disi` (`tahmin_ufku_disinda`), referans günden önceki tarihliler `gecmis` (`gecmis_tarihli_sevkiyat`) olarak işaretlenir ve MGM/KGM puanı/ek gecikmesi almaz (akaryakıt ve operasyonel gecikme puanı kalır). Özetteki `tarih_penceresi` alanı pencere sayılarını taşır. Verilmezse tarih puana girmez (eski davranış). Web paneli varsayılan olarak `--ufuk-gun 3` geçirir.
 
+7. **Süre Dökümü (`sure_dokumu`, #133):** Her aktif sevkiyatın teslim süresi parçalarıyla yazılır; `aciklama` alanı bunu tek cümleyle anlatır. Hesap `src/ajan2_hesap.py` içindedir.
+   - Ajan 1 paketinde rotanın `guzergah_sureleri` kaydı varsa (yalnız karayolu): **sürüş** (harita) + **mola** (4,5 saatten sonra 45 dk) + **dinlenme** (günde 9 saat sürüşten sonra 11 saat) + **yükleme/boşaltma** (4 saat, varsayım) + **hava/yol gecikmesi**. Mola ve dinlenme Karayolları Trafik Yönetmeliği md. 98'e dayanır; araçta tek şoför varsayılır.
+   - Tahmini varış, işin sevkiyat günü 08.00'de başladığı varsayımıyla hesaplanır. Canlı trafik bilgisi yoktur.
+   - Harita kaydı yoksa sürüş süresi uydurulmaz; şirketin planladığı süre kullanılır ve bu yazılır (`yontem: planlanan_sure`).
+   - Şirket kaydında zaten `gecikmeli` olan sevkiyatın gecikme süresi ve nedeni bilinmez; açıklamada belirtilir.
+
+## Yeni Puan Kuralları (`--hesap v2`)
+Varsayılan `v1`'dir. `v2` yukarıdaki 1, 2, 3 ve 6. maddelerin yerine aşağıdakileri uygular. Ajan 3 aynı kuralları bağımsız hesaplayana kadar zincirde açılmaz, yoksa paket `ERR_RECOMPUTE_MISMATCH` ile reddedilir.
+
+1. **Hava tahmini (#129):** Pencere bugün + 10 gündür. Çıkış ilinde sevkiyat gününün, varış ilinde **varış gününün** tahmini kullanılır. İl başına yalnız en ağır olay puanlanır; MGM uyarısı ve tahmin toplanmaz. MGM uyarısı yalnız ait olduğu gün (bugün/yarın) geçerlidir.
+
+   | Olay | 25 puan | 50 puan | 75 puan |
+   |---|---|---|---|
+   | Kar (cm/gün) | ≥ 1 | ≥ 5 | ≥ 15 |
+   | Yağış (mm/gün) | ≥ 21 | ≥ 51 | ≥ 76 |
+   | Rüzgâr hamlesi (km/s) | ≥ 62 | ≥ 75 | ≥ 89 |
+
+   En düşük sıcaklık ≤ 0 °C: yağış ya da kar varsa buzlanma `+25`, yoksa don `+10`. Eşikler **ekip varsayımıdır**; puanlar MGM renk ölçeğine (sarı 25 / turuncu 50 / kırmızı 75) uydurulmuştur.
+2. **Yol kapanması:** KGM günlük bülteni yalnız yayımlandığı günün sevkiyatlarına uygulanır. Paket `yol_verisi_durumu: "alinamadi"` derse zincir durmaz ve KGM kaynak olarak listelenmez.
+3. **Dayanak ve güven (`hava`):** `hava_ve_yol`, `yalniz_hava_tahmini` ya da `hava_verisi_eksik`. Güven varış gününe göredir: 0-3 gün `yuksek`, 4-7 `orta`, 8-10 `dusuk`. Tahmin eksikse `hava_tahmini_eksik` nedeni yazılır; "risk yok" denmez.
+4. **Yakıt fiyatı (#132):** Sabit baz fiyat yoktur. Normal fiyat, güzergâhtaki illerin **o günkü** ortalamasıdır; ortalamadan en az %0,5 ucuz/pahalı iller işaretlenir. `+5` puan yalnız çıkış ili pahalıysa verilir, çünkü yakıtın orada alındığı varsayılır. Yakıt geciktirmez, maliyeti artırır; bu yüzden puanı küçük kalır. Günün fiyatı yoksa eski fiyat kullanılmaz (`bugunku_fiyat_alinamadi`).
+5. **Araç ağırlığı (#131):** tüketim = boş + (dolu − boş) × yük ÷ kapasite; ücrete yalnız `litre × (çıkış ili fiyatı − normal fiyat)` eklenir. Araç tipi yazılmamışsa yükü taşıyan en küçük araç seçilir. Kapasiteyi aşan kayıt analize alınmaz, `ozet.reddedilenler` içinde nedeniyle listelenir.
+
+Tablolar: `data/guzergah_illeri.csv` (`cikis,varis,iller`; iller `;` ile) ve `data/arac_tipleri.csv` (`arac_tipi,bos_agirlik_kg,kapasite_kg,bos_tuketim_l100km,dolu_tuketim_l100km`; ek sütun olabilir). Dosya yoksa ortalama yalnız çıkış ve varış ilinden alınır, litre hesaplanmaz.
+
 ## Örnek Kullanım
 > **Çapraz-OS:** Komutlar Windows, macOS ve Linux'ta aynıdır. `python`, etkin `.venv` ortamının Python'udur (Çekirdek ajanı `.venv` `PATH` önceliği ve `PYTHONUTF8=1` ile çalıştırır; `.venv` dışında macOS/Linux'ta `python3` gerekebilir). Yollar repo köküne göre ve `/` ile yazılır; betik bunları `pathlib.Path` ile çözer, sabit makine yolu kullanılmaz. JSON çıktıları UTF-8 BOM'suz yazılır.
 

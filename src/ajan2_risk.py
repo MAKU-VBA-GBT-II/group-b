@@ -7,14 +7,23 @@ Sorumlu: Aykut Çakıcı (@Aykuutt)
 import argparse
 import csv
 import json
+import math
 import re
 import sys
 from collections import defaultdict
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import ajan2_hesap as hesap  # noqa: E402
+
 KOK_DIZIN = Path(__file__).resolve().parent.parent
 VERI_DIZINI = KOK_DIZIN / "data"
+
+# #131 ve #132 tabloları; dosya yoksa ilgili hesap yapılmaz ve çıktıda belirtilir.
+VARSAYILAN_GUZERGAH_ILLERI = VERI_DIZINI / "guzergah_illeri.csv"
+VARSAYILAN_ARAC_TABLOSU = VERI_DIZINI / "arac_tipleri.csv"
+HESAP_SURUMLERI = ("v1", "v2")
 
 BEKLENEN_SEVKIYAT_SUTUNLARI = [
     "sevkiyat_id",
@@ -28,6 +37,9 @@ BEKLENEN_SEVKIYAT_SUTUNLARI = [
     "teslim_suresi_saat",
     "durum",
 ]
+
+# İsteğe bağlı sütun (#131): yoksa yükü taşıyabilen en küçük araç seçilir.
+ISTEGE_BAGLI_SEVKIYAT_SUTUNLARI = ["arac_tipi"]
 
 MGM_RISK_PUANI = {
     "sari": 25,
@@ -181,6 +193,15 @@ def _al_ve_dogrula(ajan1_yolu, sevkiyat_yolu, referans_tarih, max_yas_gun):
     if not isinstance(veri, dict):
         raise GeriGonderimHatasi("Ajan 1 mesajındaki 'veri' alanı nesne (dict) olmalıdır.")
 
+    # KGM bülteni alınamadıysa paket bunu açıkça söyler (#129); "kapalı yol yok" sayılmaz.
+    if veri.get("yol_verisi_durumu") == YOL_VERISI_ALINAMADI:
+        if veri.get("kgm_yol_durumu"):
+            raise GeriGonderimHatasi(
+                "Ajan 1 yol verisini 'alinamadi' işaretlemiş ama 'kgm_yol_durumu' dolu.",
+                sorunlu_alanlar=["veri.yol_verisi_durumu", "veri.kgm_yol_durumu"],
+            )
+        veri["kgm_yol_durumu"] = []
+
     for bolum in ("mgm_uyarilari", "kgm_yol_durumu", "akaryakit_fiyatlari"):
         if bolum not in veri or not isinstance(veri[bolum], list):
             raise GeriGonderimHatasi(f"Ajan 1 'veri' içinde eksik veya hatalı liste: '{bolum}'")
@@ -230,9 +251,14 @@ def _al_ve_dogrula(ajan1_yolu, sevkiyat_yolu, referans_tarih, max_yas_gun):
             if (bugun - erisim).days > max_yas_gun:
                 raise GeriGonderimHatasi(f"Akaryakıt kaydı #{idx} erişim tarihi bayat: {erisim.isoformat()}")
 
+    _ek_bolumleri_dogrula(veri)
+
     with Path(sevkiyat_yolu).open("r", encoding="utf-8-sig", newline="") as f:
         okuyucu = csv.DictReader(f)
-        if okuyucu.fieldnames != BEKLENEN_SEVKIYAT_SUTUNLARI:
+        zorunlu_sutunlar = [
+            a for a in okuyucu.fieldnames or [] if a not in ISTEGE_BAGLI_SEVKIYAT_SUTUNLARI
+        ]
+        if zorunlu_sutunlar != BEKLENEN_SEVKIYAT_SUTUNLARI:
             raise GeriGonderimHatasi(
                 f"Sevkiyat CSV sütunları v3.0 şemasıyla uyuşmuyor: {okuyucu.fieldnames}"
             )
@@ -255,6 +281,49 @@ def _al_ve_dogrula(ajan1_yolu, sevkiyat_yolu, referans_tarih, max_yas_gun):
                 )
 
     return ajan1_veri, sevkiyatlar
+
+
+YOL_VERISI_ALINAMADI = "alinamadi"
+
+# Ajan 1'in isteğe bağlı bölümleri: (zorunlu metin alanları, sayısal alanlar, tarih alanları)
+EK_BOLUMLER = {
+    "guzergah_sureleri": (("cikis", "varis"), ("mesafe_km", "surus_dk"), ("erisim_tarihi",)),
+    "hava_tahmini": (
+        ("il",),
+        ("yagis_mm", "kar_cm", "ruzgar_hamle_kmh", "en_dusuk_sicaklik_c"),
+        ("tarih", "erisim_tarihi"),
+    ),
+}
+
+
+def _ek_bolumleri_dogrula(veri):
+    """Güzergâh süreleri (#133) ve hava tahmini (#129) bölümlerini, varsa, doğrular."""
+    for bolum, (metinler, sayilar, tarihler) in EK_BOLUMLER.items():
+        kayitlar = veri.get(bolum)
+        if kayitlar is None:
+            continue
+        if not isinstance(kayitlar, list):
+            raise GeriGonderimHatasi(f"Ajan 1 'veri.{bolum}' liste olmalıdır.", [f"veri.{bolum}"])
+        for i, k in enumerate(kayitlar):
+            yer = f"veri.{bolum}[{i}]"
+            for alan in metinler + sayilar + tarihler:
+                if k.get(alan) in (None, ""):
+                    raise GeriGonderimHatasi(
+                        f"{yer} içinde '{alan}' eksik.", [f"{yer}.{alan}"], "ERR_MISSING_FIELD"
+                    )
+            for alan in sayilar:
+                try:
+                    deger = float(k[alan])
+                except (TypeError, ValueError) as exc:
+                    raise GeriGonderimHatasi(f"{yer}.{alan} sayı değil: {k[alan]!r}", [f"{yer}.{alan}"]) from exc
+                if not math.isfinite(deger) or (deger < 0 and alan != "en_dusuk_sicaklik_c") or (
+                    bolum == "guzergah_sureleri" and deger == 0
+                ):
+                    raise GeriGonderimHatasi(f"{yer}.{alan} geçersiz değer: {deger}", [f"{yer}.{alan}"])
+            for alan in tarihler:
+                _tarih_cozumle(k[alan])
+            if not _url_gecerli_mi(k.get("kaynak_url")):
+                raise GeriGonderimHatasi(f"{yer} geçerli 'kaynak_url' içermiyor.", [f"{yer}.kaynak_url"])
 
 
 def _kgm_etkilenen_sehirler(guzergah_metni):
@@ -292,7 +361,103 @@ def tahmin_penceresi(sevkiyat_tarihi, referans, ufuk_gun):
 PENCERE_NEDENI = {"gecmis": "gecmis_tarihli_sevkiyat", "ufuk_disi": "tahmin_ufku_disinda"}
 
 
-def isle_risk_analizi(ajan1_veri, sevkiyatlar, baz_motorin_tl=85.0, ufuk_gun=None):
+def _yakit_hesabi_v2(sevkiyat, veri, guzergah, guzergah_illeri, araclar, analiz_gunu, genel_erisim):
+    """
+    Yakıt hesabı (#131, #132): normal fiyat güzergâhtaki illerin o günkü ortalamasıdır, sabit
+    baz fiyat yoktur. Yakıtın çıkış şehrinde alındığı varsayılır.
+    Dönüş: (yakıt bilgisi, +5 puan verilsin mi, ücrete eklenen TL, red nedeni).
+    """
+    cikis, varis = sevkiyat["cikis_sehri"], sevkiyat["varis_sehri"]
+    gunluk = [
+        y for y in veri["akaryakit_fiyatlari"]
+        if _tarih_cozumle(y.get("erisim_tarihi", genel_erisim)) == analiz_gunu
+    ]
+    arac, otomatik, red = None, False, None
+    if sevkiyat["tasima_modu"] == "kara" and araclar:
+        arac, otomatik, red = hesap.arac_sec(
+            float(sevkiyat["agirlik_kg"]), araclar, sevkiyat.get("arac_tipi", "")
+        )
+        if red:
+            return None, False, 0.0, red
+    if not gunluk:
+        return {"durum": "bugunku_fiyat_alinamadi", "aciklama": "Bugünkü yakıt fiyatı alınamadı."}, False, 0.0, None
+
+    iller = (guzergah or {}).get("iller") or guzergah_illeri.get(
+        (metin_normallestir(cikis), metin_normallestir(varis))
+    )
+    tablo_var = bool(iller)
+    fiyatlar = {metin_normallestir(y["il"]): float(y["fiyat_tl"]) for y in gunluk}
+    bilgi = hesap.guzergah_yakit_fiyatlari(iller or [cikis, varis], fiyatlar, metin_normallestir)
+    if bilgi is None:
+        return {"durum": "guzergah_fiyati_yok", "aciklama": "Güzergâhtaki illerin yakıt fiyatı yok."}, False, 0.0, None
+
+    bilgi["durum"] = "hesaplandi"
+    bilgi["fiyat_tarihi"] = analiz_gunu.isoformat()
+    bilgi["guzergah_kapsami"] = "tum_iller" if tablo_var else "yalniz_cikis_ve_varis"
+    ucuz, pahali = bilgi["en_ucuz"], bilgi["en_pahali"]
+    bilgi["aciklama"] = (
+        f"Güzergâh ortalaması {hesap.sayi_metni(bilgi['normal_fiyat_tl'])} TL/L. En ucuz {ucuz['il']} "
+        f"({hesap.sayi_metni(ucuz['fiyat_tl'])} TL), en pahalı {pahali['il']} "
+        f"({hesap.sayi_metni(pahali['fiyat_tl'])} TL). Fiyat tarihi: {analiz_gunu.isoformat()}."
+    )
+    cikis_satiri = next(
+        (i for i in bilgi["iller"] if metin_normallestir(i["il"]) == metin_normallestir(cikis)), None
+    )
+    eklenen = 0.0
+    if arac and cikis_satiri:
+        mesafe = float((guzergah or sevkiyat)["mesafe_km"])
+        tuketim = hesap.yakit_tuketimi(
+            float(sevkiyat["agirlik_kg"]), mesafe, arac, cikis_satiri["fiyat_tl"], bilgi["normal_fiyat_tl"]
+        )
+        tuketim["arac_otomatik_secildi"] = otomatik
+        bilgi["tuketim"] = tuketim
+        eklenen = tuketim["ucrete_eklenen_tl"]
+    return bilgi, bool(cikis_satiri and cikis_satiri["sinif"] == "pahali"), eklenen, None
+
+
+def _hava_etkisi_v2(il, gun, referans_gunu, mgm_il_uyarilari, tahminler, genel_erisim):
+    """
+    Bir ilin belirli bir gündeki hava riski (#129). MGM uyarısı ile tahmin aynı havayı
+    anlatır; toplanmaz, ağır olan puanlanır. Dönüş: (puan, neden, dayanaklar, veri_var_mi).
+    """
+    il_norm = metin_normallestir(il)
+    fark = (gun - referans_gunu).days
+    adaylar, dayanaklar = [], []
+    for u in mgm_il_uyarilari.get(il_norm, []):
+        if hesap.mgm_uyarisi_gecerli(u, fark):
+            seviye = metin_normallestir(u.get("seviye", ""))
+            adaylar.append((_mgm_puani(u), f"mgm_{seviye}_{u['il']}"))
+            dayanaklar.append({
+                "kaynak": "MGM",
+                "detay": f"{u['il']} {seviye} ({u.get('tur', 'uyari')})",
+                "kaynak_url": u["kaynak_url"],
+                "erisim_tarihi": u.get("erisim_tarihi", genel_erisim),
+            })
+    tahmin = tahminler.get((il_norm, gun))
+    if tahmin:
+        puan, tur, detay = hesap.tahmin_puani(tahmin)
+        if puan:
+            adaylar.append((puan, f"tahmin_{tur}_{il}_{gun.isoformat()}"))
+            dayanaklar.append({
+                "kaynak": "HAVA_TAHMINI",
+                "detay": f"{il} {gun.isoformat()} tahmini: {detay}",
+                "kaynak_url": tahmin["kaynak_url"],
+                "erisim_tarihi": tahmin["erisim_tarihi"],
+            })
+    puan, neden = max(adaylar, key=lambda a: a[0]) if adaylar else (0, None)
+    return puan, neden, dayanaklar, bool(tahmin or adaylar)
+
+
+def isle_risk_analizi(
+    ajan1_veri,
+    sevkiyatlar,
+    baz_motorin_tl=85.0,
+    ufuk_gun=None,
+    hesap_surumu="v1",
+    analiz_gunu=None,
+    guzergah_illeri=None,
+    araclar=None,
+):
     """
     İşleme Skill'i: Ajan 1 dış verilerini şirket içi sentetik sevkiyatlarla birleştirir,
     0-100 arası rota risk puanı, tahmini gecikme ve yakıt etkili maliyet hesaplar.
@@ -301,13 +466,28 @@ def isle_risk_analizi(ajan1_veri, sevkiyatlar, baz_motorin_tl=85.0, ufuk_gun=Non
     sonraki ufuk_gun-1 gün içindeki sevkiyatlara MGM/KGM etkisi uygulanır; daha ileri
     tarihliler 'tahmin_ufku_disinda', veri gününden önceki tarihliler 'gecmis_tarihli_sevkiyat'
     olarak işaretlenir (akaryakıt ve operasyonel gecikme puanı kalır).
+
+    Süre dökümü (#133) her sürümde üretilir. Puanı değiştiren kurallar (#129, #131, #132)
+    yalnız `hesap_surumu="v2"` ile açılır: Ajan 3 aynı kuralları bağımsız hesaplayana kadar
+    varsayılan v1 kalır, yoksa bütün paketler ERR_RECOMPUTE_MISMATCH ile reddedilir.
     """
+    if hesap_surumu not in HESAP_SURUMLERI:
+        raise ValueError(f"Bilinmeyen hesap sürümü: {hesap_surumu!r}")
+    v2 = hesap_surumu == "v2"
+    if v2 and ufuk_gun is None:
+        ufuk_gun = hesap.HAVA_UFUK_GUN
     veri = ajan1_veri["veri"]
     genel_erisim = ajan1_veri["uretim_zamani"][:10]
     if ufuk_gun is not None and int(ufuk_gun) < 1:
         raise GeriGonderimHatasi(f"Tahmin ufku en az 1 gün olmalıdır: {ufuk_gun}")
     referans_gunu = _tarih_cozumle(genel_erisim)
     pencere_sayaci = {"ufuk_ici": 0, "ufuk_disi": 0, "gecmis": 0}
+    analiz_gunu = analiz_gunu or referans_gunu
+    yol_verisi_var = veri.get("yol_verisi_durumu") != YOL_VERISI_ALINAMADI
+    tahminler = {
+        (metin_normallestir(t["il"]), _tarih_cozumle(t["tarih"])): t for t in veri.get("hava_tahmini") or []
+    }
+    reddedilenler = []
 
     # 1. Yakıt fiyatları haritası
     yakit_haritasi = {}
@@ -345,6 +525,24 @@ def isle_risk_analizi(ajan1_veri, sevkiyatlar, baz_motorin_tl=85.0, ufuk_gun=Non
         else:
             sehir_yakit_carpani = genel_yakit_carpani
         guncel_ucret = round(baz_ucret * sehir_yakit_carpani, 2)
+        yakit_pahali = sehir_yakit_carpani >= 1.02
+
+        # Harita verisi kamyon içindir; diğer modlarda şirketin planladığı süre kalır.
+        guzergah, ters_yon = (
+            hesap.guzergah_bul(veri.get("guzergah_sureleri"), cikis, varis, metin_normallestir)
+            if mod == "kara" else (None, False)
+        )
+        yakit_bilgisi = None
+        if v2 and durum == "iptal":
+            guncel_ucret = baz_ucret
+        elif v2:
+            yakit_bilgisi, yakit_pahali, eklenen, red_nedeni = _yakit_hesabi_v2(
+                s, veri, guzergah, guzergah_illeri or {}, araclar or [], analiz_gunu, genel_erisim
+            )
+            if red_nedeni:
+                reddedilenler.append({"sevkiyat_id": s["sevkiyat_id"], "neden": red_nedeni})
+                continue
+            guncel_ucret = round(baz_ucret + eklenen, 2)
 
         dayanaklar = []
         if yakit_kaydi:
@@ -382,8 +580,8 @@ def isle_risk_analizi(ajan1_veri, sevkiyatlar, baz_motorin_tl=85.0, ufuk_gun=Non
             nedenler.append("operasyonel_gecikme")
 
         # Yakıt baskısı
-        if sehir_yakit_carpani >= 1.02:
-            risk_puani += 5
+        if yakit_pahali:
+            risk_puani += hesap.YAKIT_RISK_PUANI
             nedenler.append("yuksek_akaryakit_maliyeti")
 
         # Tarih penceresi: veri gününün dışındaki sevkiyatlara hava/yol uyarısı uygulanmaz.
@@ -396,10 +594,48 @@ def isle_risk_analizi(ajan1_veri, sevkiyatlar, baz_motorin_tl=85.0, ufuk_gun=Non
             if not uyari_uygula:
                 nedenler.append(PENCERE_NEDENI[pencere])
 
+        hava_bilgisi = None
+        yol_gecerli = True
+        if v2:
+            sevkiyat_gunu = _tarih_cozumle(s["tarih"])
+            fark = (sevkiyat_gunu - referans_gunu).days
+            yol_gecerli = yol_verisi_var and 0 <= fark < hesap.KGM_GECERLI_GUN
+            if uyari_uygula:
+                # Yol ertesi güne sarkıyorsa varış şehrinde varış gününün havası kullanılır.
+                temel = hesap.sure_dokumu(s["tarih"], guzergah, 0, float(s["teslim_suresi_saat"]))
+                varis_gunu = (
+                    datetime.combine(sevkiyat_gunu, datetime.min.time())
+                    + timedelta(hours=hesap.KALKIS_SAATI, minutes=temel["toplam_dk"])
+                ).date()
+                eksikler = []
+                for il, gun in ((cikis, sevkiyat_gunu), (varis, varis_gunu)):
+                    puan, neden, hava_dayanaklari, veri_var = _hava_etkisi_v2(
+                        il, gun, referans_gunu, mgm_il_uyarilari, tahminler, genel_erisim
+                    )
+                    risk_puani += puan
+                    if neden:
+                        nedenler.append(neden)
+                    dayanaklar.extend(hava_dayanaklari)
+                    if not veri_var:
+                        eksikler.append(f"{il} {gun.isoformat()}")
+                if eksikler:
+                    nedenler.append("hava_tahmini_eksik")
+                yol_dahil = yol_gecerli and mod == "kara"
+                hava_bilgisi = {
+                    "dayanak": (
+                        "hava_verisi_eksik" if eksikler else "hava_ve_yol" if yol_dahil else "yalniz_hava_tahmini"
+                    ),
+                    "yol_verisi_kullanildi": yol_dahil,
+                    "guven": hesap.guven_duzeyi((varis_gunu - referans_gunu).days),
+                    "cikis_gunu": sevkiyat_gunu.isoformat(),
+                    "varis_gunu": varis_gunu.isoformat(),
+                    "eksik_tahminler": eksikler,
+                }
+
         # MGM uyarısı kontrolü (çıkış veya varış ili).
         # Bir ilin bugün/yarın uyarıları tek olaydır: il başına yalnızca en yüksek seviye
         # puanlanır; tüm uyarılar dayanak olarak kalır.
-        for sehir_norm in dict.fromkeys((cikis_norm, varis_norm)) if uyari_uygula else ():
+        for sehir_norm in dict.fromkeys((cikis_norm, varis_norm)) if uyari_uygula and not v2 else ():
             uyarilar = mgm_il_uyarilari.get(sehir_norm, [])
             if not uyarilar:
                 continue
@@ -420,7 +656,7 @@ def isle_risk_analizi(ajan1_veri, sevkiyatlar, baz_motorin_tl=85.0, ufuk_gun=Non
         # Aynı şehre bağlanan kapanışlar alternatif güzergahlardır, gecikmeleri üst üste
         # binmez: rotanın her ucu için yalnızca en ağır kayıt puanlanır; iki ucu birden
         # etkileyen tek kayıt bir kez sayılır. Eşleşen tüm kayıtlar dayanak olarak kalır.
-        if mod == "kara" and uyari_uygula:
+        if mod == "kara" and uyari_uygula and yol_gecerli:
             eslesenler = [
                 k for k, etkilenen_normlar in kgm_kayitlari
                 if cikis_norm in etkilenen_normlar or varis_norm in etkilenen_normlar
@@ -452,8 +688,11 @@ def isle_risk_analizi(ajan1_veri, sevkiyatlar, baz_motorin_tl=85.0, ufuk_gun=Non
 
         risk_puani = min(100, risk_puani)
         risk_seviyesi = _risk_seviyesi_belirle(risk_puani)
-        mevcut_sure = float(s["teslim_suresi_saat"])
-        yeni_sure = round(mevcut_sure + ek_gecikme, 1)
+        sure = hesap.sure_dokumu(
+            s["tarih"], guzergah, ek_gecikme, float(s["teslim_suresi_saat"]),
+            ters_yon=ters_yon, zaten_gecikmeli=durum == "gecikmeli",
+        )
+        yeni_sure = round(sure["toplam_dk"] / 60, 1)
 
         rota_adi = f"{cikis} -> {varis}"
         rota_istatistik[rota_adi]["adet"] += 1
@@ -476,8 +715,14 @@ def isle_risk_analizi(ajan1_veri, sevkiyatlar, baz_motorin_tl=85.0, ufuk_gun=Non
             "risk_nedenleri": nedenler if nedenler else ["normal_akıs"],
             "dayanak_kaynaklar": dayanaklar,
         }
+        sonuc["planlanan_teslim_suresi_saat"] = s["teslim_suresi_saat"]
+        sonuc["sure_dokumu"] = sure
         if pencere:
             sonuc["tahmin_penceresi"] = pencere
+        if yakit_bilgisi:
+            sonuc["yakit"] = yakit_bilgisi
+        if hava_bilgisi:
+            sonuc["hava"] = hava_bilgisi
         sevkiyat_sonuclari.append(sonuc)
 
     aktifler = [r for r in sevkiyat_sonuclari if r["durum"] != "iptal"]
@@ -515,6 +760,15 @@ def isle_risk_analizi(ajan1_veri, sevkiyatlar, baz_motorin_tl=85.0, ufuk_gun=Non
             **pencere_sayaci,
         }
 
+    if not yol_verisi_var:
+        ozet["yol_verisi_durumu"] = YOL_VERISI_ALINAMADI
+    if v2:
+        ozet["hesap_surumu"] = "v2"
+        ozet["reddedilen_sevkiyat"] = len(reddedilenler)
+        ozet["reddedilenler"] = reddedilenler
+        # Sabit baz fiyat v2'de kullanılmaz; ona dayanan çarpan özette yer almaz.
+        del ozet["genel_yakit_carpani"]
+
     return {
         "ozet": ozet,
         "sevkiyat_riskleri": sevkiyat_sonuclari,
@@ -533,7 +787,13 @@ def _benzersiz_kaynaklar_cikar(ajan1_veri):
         ("mgm_uyarilari", "MGM"),
         ("kgm_yol_durumu", "KGM"),
         ("akaryakit_fiyatlari", "AKARYAKIT"),
+        ("hava_tahmini", "HAVA_TAHMINI"),
+        ("guzergah_sureleri", "GUZERGAH"),
     ):
+        if bolum in EK_BOLUMLER and not ajan1_veri["veri"].get(bolum):
+            continue
+        if ad == "KGM" and ajan1_veri["veri"].get("yol_verisi_durumu") == YOL_VERISI_ALINAMADI:
+            continue  # alınamayan kaynak "kontrol edildi" gibi listelenmez
         ogeler = ajan1_veri["veri"].get(bolum, [])
         for oge in ogeler:
             url = oge.get("kaynak_url", "")
@@ -629,11 +889,20 @@ def teslim_paketi_hazirla(
         "kaynak_url_listesi",
         "ajan1_mesaj_id",
         "uretim_zamani",
+        "planlanan_teslim_suresi_saat",
+        "surus_dk",
+        "mola_dk",
+        "dinlenme_dk",
+        "yukleme_bosaltma_dk",
+        "gecikme_dk",
+        "tahmini_varis",
+        "sure_aciklamasi",
     ]
     with cikti_csv_yolu.open("w", newline="", encoding="utf-8") as f:
         yazici = csv.DictWriter(f, fieldnames=csv_alanlari)
         yazici.writeheader()
         for r in analiz_sonucu["sevkiyat_riskleri"]:
+            sure = r.get("sure_dokumu", {})
             yazici.writerow({
                 "sevkiyat_id": r["sevkiyat_id"],
                 "tarih": r["tarih"],
@@ -653,6 +922,11 @@ def teslim_paketi_hazirla(
                 ),
                 "ajan1_mesaj_id": r["ajan1_mesaj_id"],
                 "uretim_zamani": r["uretim_zamani"],
+                "planlanan_teslim_suresi_saat": r.get("planlanan_teslim_suresi_saat", ""),
+                **{a: sure.get(a, "") for a in (
+                    "surus_dk", "mola_dk", "dinlenme_dk", "yukleme_bosaltma_dk", "gecikme_dk", "tahmini_varis",
+                )},
+                "sure_aciklamasi": sure.get("aciklama", ""),
             })
 
     return paket
@@ -705,6 +979,9 @@ def calistir(
     referans_tarih=None,
     max_yas_gun=3,
     ufuk_gun=None,
+    hesap_surumu="v1",
+    guzergah_illeri_csv=VARSAYILAN_GUZERGAH_ILLERI,
+    arac_csv=VARSAYILAN_ARAC_TABLOSU,
 ):
     """
     Ajan 2'nin Çekirdek akışı: alma → işleme → teslim.
@@ -735,7 +1012,15 @@ def calistir(
             )
             hata.referans_mesaj_id = ajan1_veri["mesaj_id"]
             raise hata
-        analiz = isle_risk_analizi(ajan1_veri, sevkiyatlar, ufuk_gun=ufuk_gun)
+        analiz = isle_risk_analizi(
+            ajan1_veri,
+            sevkiyatlar,
+            ufuk_gun=ufuk_gun,
+            hesap_surumu=hesap_surumu,
+            analiz_gunu=referans_tarih or date.today(),
+            guzergah_illeri=hesap.guzergah_illeri_oku(guzergah_illeri_csv, metin_normallestir),
+            araclar=hesap.arac_tablosu_oku(arac_csv),
+        )
         geri_gonderme = None
         if gelen_red:
             geri_gonderme = {
@@ -839,6 +1124,13 @@ def main():
         "etkisi uygulanır (ör. 3; verilmezse tarih puana girmez)",
     )
     parser.add_argument(
+        "--hesap",
+        choices=HESAP_SURUMLERI,
+        default="v1",
+        help="Puan kuralları: v1 mevcut kurallar; v2 10 günlük hava tahmini, araç ağırlığı ve güzergâh "
+        "yakıt ortalaması (#129, #131, #132). Ajan 3 v2'yi destekleyene kadar zincirde v1 kullanılır",
+    )
+    parser.add_argument(
         "--referans-tarih",
         type=str,
         default=None,
@@ -867,6 +1159,7 @@ def main():
             referans_tarih=ref_tarih,
             max_yas_gun=args.max_yas_gun,
             ufuk_gun=args.ufuk_gun,
+            hesap_surumu=args.hesap,
         )
     except (OSError, ValueError) as hata:
         print(f"[HATA - AJAN 2] {hata}", file=sys.stderr)

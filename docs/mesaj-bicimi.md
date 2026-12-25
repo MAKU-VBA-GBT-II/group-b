@@ -72,6 +72,29 @@ Ajan 1 (Web Veri Toplayıcı), dış kamu/piyasa kaynaklarından (MGM, KGM, Akar
 - `veri.kgm_yol_durumu[]`: `guzergah` (String), `durum` (`kapali`|`tek_serit`), `neden` (String), `kaynak_url` (URL), `erisim_tarihi` (YYYY-MM-DD).
 - `veri.akaryakit_fiyatlari[]`: `il` (String), `urun` (String), `fiyat_tl` (Float, pozitif), `birim` (`"TL/LT"` zorunlu), `kaynak_url` (URL), `erisim_tarihi` (YYYY-MM-DD).
 
+### 2.1 İsteğe Bağlı Alanlar (Ajan 2 önerisi: #129, #133)
+Bu bölümler yoksa paket geçerliliğini korur; varsa Ajan 2 bunları doğrular ve kullanır.
+
+```json
+{
+  "yol_verisi_durumu": "alinamadi",
+  "guzergah_sureleri": [
+    {"cikis": "Istanbul", "varis": "Ankara", "mesafe_km": 476, "surus_dk": 437,
+     "iller": ["Istanbul", "Kocaeli", "Sakarya", "Duzce", "Bolu", "Ankara"],
+     "kaynak_url": "https://valhalla1.openstreetmap.de/route", "erisim_tarihi": "2026-12-24"}
+  ],
+  "hava_tahmini": [
+    {"il": "Trabzon", "tarih": "2026-12-30", "yagis_mm": 4.2, "kar_cm": 6.0,
+     "ruzgar_hamle_kmh": 45, "en_dusuk_sicaklik_c": -3,
+     "kaynak_url": "https://api.open-meteo.com/v1/forecast", "erisim_tarihi": "2026-12-24"}
+  ]
+}
+```
+
+- `yol_verisi_durumu`: yalnız KGM alınamadığında `"alinamadi"`; bu durumda `kgm_yol_durumu` boş ya da yoktur. "Kapalı yol yok" için alan yazılmaz, liste boş bırakılır.
+- `guzergah_sureleri[]`: yalnız **net sürüş** dakikası; mola ve dinlenmeyi Ajan 2 ekler. `iller` isteğe bağlıdır, yoksa `data/guzergah_illeri.csv` kullanılır.
+- `hava_tahmini[]`: il ve gün başına bir kayıt; dört ölçüm de zorunludur (yoksa `0` değil, kayıt hiç yazılmaz).
+
 ---
 
 ## 3. Ajan 2 → Ajan 3 Çıktı Biçimi (`data/ornek-ajan2.json`)
@@ -141,6 +164,10 @@ Ajan 2 (Risk Analiz Motoru), Ajan 1 dış verilerini şirket içi sentetik sevki
   ]
 }
 ```
+
+### 3.1 Ek Alanlar
+- `sure_dokumu` (#133): `yontem` (`harita`|`planlanan_sure`), `surus_dk`, `mola_dk`, `dinlenme_dk`, `yukleme_bosaltma_dk`, `gecikme_dk`, `toplam_dk`, `tahmini_varis`, `aciklama`. `tahmini_teslim_suresi_saat` = `toplam_dk ÷ 60`.
+- Yalnız `--hesap v2` ile: `hava` (`dayanak`, `guven`, `cikis_gunu`, `varis_gunu`, `eksik_tahminler`), `yakit` (`normal_fiyat_tl`, `iller[]`, `en_ucuz`, `en_pahali`, `fiyat_tarihi`, `tuketim`), `ozet.hesap_surumu`, `ozet.reddedilen_sevkiyat`, `ozet.reddedilenler`. `ozet.toplam_sevkiyat` reddedilen kayıtları içermez. Kurallar: `skills/ajan2-isleme/SKILL.md`.
 
 ---
 
