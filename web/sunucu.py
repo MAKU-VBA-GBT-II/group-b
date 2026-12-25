@@ -43,6 +43,7 @@ VERI = KOK / "panel_veri"
 RUNS = KOK / "runs"
 CEKIRDEK = KOK / "cekirdek" / "cekirdek.mjs"
 AYAR = KOK / "cekirdek" / "config.json"
+ARAC_TABLOSU = KOK / "data" / "arac_tipleri.csv"  # #131: Ajan 2 ile aynı tablo
 VENV_BIN = KOK / ".venv" / ("Scripts" if os.name == "nt" else "bin")
 
 sys.path.insert(0, str(KOK / "src"))
@@ -62,6 +63,7 @@ DURUMLAR = ["zamaninda", "gecikmeli", "iptal"]
 SUTUNLAR = [
     "sevkiyat_id", "tarih", "cikis_sehri", "varis_sehri", "tasima_modu",
     "agirlik_kg", "mesafe_km", "ucret_tl", "teslim_suresi_saat", "durum",
+    "arac_tipi",  # #131: isteğe bağlı; boşsa Ajan 2 yükü taşıyan en küçük aracı seçer
 ]
 # İçe aktarmanın kabul ettiği sütunlar (#134). Boş CSV şablonu, zorunlu sütun denetimi ve paneldeki
 # açıklama tablosu bu tek listeden üretilir; yeni bir sütun yalnız buraya eklenir.
@@ -72,6 +74,7 @@ ICE_AKTARMA_SUTUNLARI = [
     {"ad": "agirlik_kg", "zorunlu": True, "aciklama": "Yük ağırlığı, kg (1–60000 arası tam sayı)", "ornek": "4500"},
     {"ad": "ucret_tl", "zorunlu": False, "aciklama": "Planlanan ücret, TL. Boş bırakılırsa rota ve ağırlığa göre önerilir", "ornek": "3250.00"},
     {"ad": "durum", "zorunlu": False, "aciklama": "zamaninda, gecikmeli ya da iptal. Boş bırakılırsa zamaninda", "ornek": "zamaninda"},
+    {"ad": "arac_tipi", "zorunlu": False, "aciklama": "Araç tablosundaki tiplerden biri. Boş bırakılırsa yükü taşıyan en küçük araç seçilir", "ornek": "kamyon"},
 ]
 ZORUNLU_SUTUNLAR = [s["ad"] for s in ICE_AKTARMA_SUTUNLARI if s["zorunlu"]]
 SABLON_DOSYA_ADI = "sevkiyat-sablonu.csv"
@@ -83,6 +86,9 @@ ARSIV_REFERANS_TARIHI = "2026-12-03"  # sahte Ajan 1'in kopyaladığı 2 Aralık
 # geçmiş, 2–4 Aralık tahmin penceresi içinde, 5–7 Aralık ufuk dışında kalır.
 DEMO_TARIH_KAYMASI_GUN = 11
 VARSAYILAN_UFUK_GUN = 3
+# #129: v2 hesabı bugün + sonraki 10 günün hava tahminini kullanır (Ajan 2 `--hesap v2`).
+HESAP_SURUMLERI = ("v1", "v2")
+V2_UFUK_GUN = 11
 
 KILIT = threading.RLock()
 OTURUMLAR = {}  # token -> (sirket_id, bitis)
@@ -133,7 +139,7 @@ def varsayilan_ayarlar(ad, sektor=""):
         "analiz": {
             "arac": "sahte", "izin_modu": "sor", "kritik_esik": 65, "max_ort_risk": None,
             "zorunlu_kaynaklar": [], "max_red_turu": 2, "max_yas_gun": 7,
-            "tarih_ufku_gun": VARSAYILAN_UFUK_GUN,
+            "tarih_ufku_gun": VARSAYILAN_UFUK_GUN, "hesap_surumu": "v1",
         },
     }
 
@@ -238,6 +244,20 @@ def sirket_kodu(ad, mevcut):
 
 
 # ---------------------------------------------------------------- sevkiyat kuralları
+def arac_tipleri():
+    """data/arac_tipleri.csv (#131) varsa araç tipleri, kapasiteye göre küçükten büyüğe; yoksa boş liste."""
+    if not ARAC_TABLOSU.exists():
+        return []
+    araclar = []
+    with ARAC_TABLOSU.open(encoding="utf-8-sig", newline="") as f:
+        for r in csv.DictReader(f):
+            try:
+                araclar.append({"arac_tipi": r["arac_tipi"].strip(), "kapasite_kg": float(r["kapasite_kg"])})
+            except (KeyError, TypeError, ValueError):
+                continue
+    return sorted(araclar, key=lambda a: a["kapasite_kg"])
+
+
 def tahmin(cikis, varis, agirlik):
     mesafe = mesafe_getir(cikis, varis)
     ucret = round(agirlik * 0.50 + mesafe * MOD_CARPANI[KARAYOLU] * 1.60, 2)
@@ -277,6 +297,18 @@ def sevkiyat_dogrula(g, kod, mevcut_idler, sevkiyat_id=None):
     except ValueError:
         hatalar.append("ağırlık 1–60000 kg arası tam sayı olmalı")
         agirlik = 0
+    arac_tipi = al("arac_tipi")
+    if arac_tipi:
+        araclar = arac_tipleri()
+        arac = next((a for a in araclar if a["arac_tipi"].lower() == arac_tipi.lower()), None)
+        if arac is None:
+            secenek = ", ".join(a["arac_tipi"] for a in araclar)
+            hatalar.append(f"araç tipi '{arac_tipi}' tanımsız; " + (
+                f"{secenek} ya da boş" if secenek else "araç tablosu henüz yok, boş bırakın"))
+        else:
+            arac_tipi = arac["arac_tipi"]
+            if agirlik and agirlik > arac["kapasite_kg"]:
+                hatalar.append(f"yük {agirlik} kg, {arac_tipi} kapasitesini ({arac['kapasite_kg']:.0f} kg) aşıyor")
     if hatalar:
         raise IstekHatasi("; ".join(hatalar))
 
@@ -305,7 +337,7 @@ def sevkiyat_dogrula(g, kod, mevcut_idler, sevkiyat_id=None):
     return {
         "sevkiyat_id": sid, "tarih": tarih, "cikis_sehri": cikis, "varis_sehri": varis,
         "tasima_modu": KARAYOLU, "agirlik_kg": str(agirlik), "mesafe_km": str(mesafe),
-        "ucret_tl": f"{ucret:.2f}", "teslim_suresi_saat": sure, "durum": durum,
+        "ucret_tl": f"{ucret:.2f}", "teslim_suresi_saat": sure, "durum": durum, "arac_tipi": arac_tipi,
     }
 
 
@@ -509,6 +541,26 @@ def sonuc_etiketi(kod, iptal):
     return {0: "onay", 3: "durdu"}.get(kod, "hata")
 
 
+def ajan_ek_argumanlari(a, csv_goreli):
+    """Analiz ayarlarından Ajan 2 ve Ajan 3'e `--ek` ile geçen argümanlar."""
+    ek2 = f"--sevkiyat-csv {csv_goreli}"
+    if a["arac"] == "sahte":
+        ek2 += f" --referans-tarih {ARSIV_REFERANS_TARIHI}"
+    ek3 = f"--sevkiyat-csv {csv_goreli} --esik {int(a['kritik_esik'])} --max-yas-gun {int(a['max_yas_gun'])}"
+    ufuk = int(a.get("tarih_ufku_gun", VARSAYILAN_UFUK_GUN) or 0)
+    if a.get("hesap_surumu") == "v2":  # #129: 10 günlük hava tahmini, güzergâh yakıtı, araç ağırlığı
+        ek2 += " --hesap v2"
+        ufuk = V2_UFUK_GUN
+    if ufuk > 0:  # tarih penceresi: Ajan 2 ve Ajan 3 aynı kuralla hesaplar
+        ek2 += f" --ufuk-gun {ufuk}"
+        ek3 += f" --ufuk-gun {ufuk}"
+    if a.get("max_ort_risk") not in (None, ""):
+        ek3 += f" --max-ort-risk {float(a['max_ort_risk'])}"
+    if a.get("zorunlu_kaynaklar"):
+        ek3 += f" --zorunlu-kaynaklar {','.join(a['zorunlu_kaynaklar'])}"
+    return ek2, ek3
+
+
 class Kosu:
     """Tek bir Çekirdek koşusu: süreç, stdout tamponu, jsonl olayları ve bekleyen izin."""
 
@@ -529,18 +581,7 @@ class Kosu:
         node = shutil.which("node")
         if not node:
             raise IstekHatasi("Node.js bulunamadı; Çekirdek çalıştırılamıyor.", HTTPStatus.SERVICE_UNAVAILABLE)
-        ek2 = f"--sevkiyat-csv {csv_goreli}"
-        if a["arac"] == "sahte":
-            ek2 += f" --referans-tarih {ARSIV_REFERANS_TARIHI}"
-        ek3 = f"--sevkiyat-csv {csv_goreli} --esik {int(a['kritik_esik'])} --max-yas-gun {int(a['max_yas_gun'])}"
-        ufuk = int(a.get("tarih_ufku_gun", VARSAYILAN_UFUK_GUN) or 0)
-        if ufuk > 0:  # tarih penceresi: Ajan 2 ve Ajan 3 aynı kuralla hesaplar
-            ek2 += f" --ufuk-gun {ufuk}"
-            ek3 += f" --ufuk-gun {ufuk}"
-        if a.get("max_ort_risk") not in (None, ""):
-            ek3 += f" --max-ort-risk {float(a['max_ort_risk'])}"
-        if a.get("zorunlu_kaynaklar"):
-            ek3 += f" --zorunlu-kaynaklar {','.join(a['zorunlu_kaynaklar'])}"
+        ek2, ek3 = ajan_ek_argumanlari(a, csv_goreli)
         sehirler = ", ".join(SEHIR_ETIKET[s] for s in ayar.get("sehirler", SEHIRLER))
         is_metni = (
             f"{ayar['profil']['ad']} için bugünkü MGM hava uyarıları, KGM yol durumu ve akaryakıt "
@@ -738,6 +779,8 @@ def sonuc_paketi(sid, kosu):
                     "ek_gecikme_saat": r["ek_gecikme_saat"], "tahmini_teslim_suresi_saat": r["tahmini_teslim_suresi_saat"],
                     "yakit_etkili_ucret_tl": r["yakit_etkili_ucret_tl"], "baz_ucret_tl": r["baz_ucret_tl"],
                     "risk_nedenleri": [x for x in r["risk_nedenleri"].split(";") if x],
+                    # #133 süre dökümü (eski analizlerde bu sütunlar yoktur)
+                    "tahmini_varis": r.get("tahmini_varis") or None, "sure_aciklamasi": r.get("sure_aciklamasi") or None,
                 })
     kayit = next((k for k in analizler_oku(sid) if k["kosu"] == kosu), {})
     return {
@@ -876,6 +919,7 @@ class Isleyici(BaseHTTPRequestHandler):
                 "sehirler": [{"kod": s, "ad": SEHIR_ETIKET[s]} for s in SEHIRLER],
                 "ice_aktarma_sutunlari": ICE_AKTARMA_SUTUNLARI, "sablon_dosyasi": SABLON_DOSYA_ADI,
                 "durumlar": DURUMLAR, "araclar": list(_json_oku(AYAR, {}).get("araclar", {}).keys()),
+                "arac_tipleri": arac_tipleri(),
             })
         if r == ("GET", "oturum"):
             sid = self._sirket(zorunlu=False)
@@ -1038,6 +1082,10 @@ class Isleyici(BaseHTTPRequestHandler):
                 a["analiz"]["arac"] = an["arac"]
             if an.get("izin_modu") in ("sor", "evet"):
                 a["analiz"]["izin_modu"] = an["izin_modu"]
+            if "hesap_surumu" in an:
+                if an["hesap_surumu"] not in HESAP_SURUMLERI:
+                    raise IstekHatasi("Tanımsız hesap sürümü.")
+                a["analiz"]["hesap_surumu"] = an["hesap_surumu"]
             try:
                 for alan, alt, ust in (("kritik_esik", 1, 100), ("max_red_turu", 0, 5), ("max_yas_gun", 1, 30), ("tarih_ufku_gun", 0, 14)):
                     if alan in an:
