@@ -152,6 +152,81 @@ class TestSevkiyatKurallari(unittest.TestCase):
         self.assertFalse(sunucu.sifre_dogru("yanlis", kayit))
 
 
+class TestAracTipiVeHesapSurumu(unittest.TestCase):
+    """#129, #131: araç tipi alanı ve 10 günlük hava tahmini (v2) ayarı."""
+
+    TEMEL = {"tarih": "2026-12-28", "cikis_sehri": "Istanbul", "varis_sehri": "Ankara", "agirlik_kg": "4000"}
+
+    def setUp(self):
+        self._gecici = tempfile.TemporaryDirectory()
+        self.addCleanup(self._gecici.cleanup)
+        self._eski_tablo = sunucu.ARAC_TABLOSU
+        self.addCleanup(setattr, sunucu, "ARAC_TABLOSU", self._eski_tablo)
+        tablo = Path(self._gecici.name) / "arac_tipleri.csv"
+        tablo.write_text(
+            "arac_tipi,bos_agirlik_kg,kapasite_kg,bos_tuketim_l100km,dolu_tuketim_l100km\n"
+            "tir,15000,25000,28,38\nkamyonet,2500,3500,11,14\nkamyon,8000,10000,20,28\n",
+            encoding="utf-8",
+        )
+        sunucu.ARAC_TABLOSU = tablo
+
+    def test_arac_tipi_bos_birakilabilir(self):
+        s = sunucu.sevkiyat_dogrula(dict(self.TEMEL), "KUZEY", set())
+        self.assertEqual(s["arac_tipi"], "")
+
+    def test_arac_tipleri_kapasiteye_gore_sirali(self):
+        self.assertEqual([a["arac_tipi"] for a in sunucu.arac_tipleri()], ["kamyonet", "kamyon", "tir"])
+
+    def test_arac_tipi_tablodaki_yaziyla_kaydedilir(self):
+        s = sunucu.sevkiyat_dogrula({**self.TEMEL, "arac_tipi": "KAMYON"}, "KUZEY", set())
+        self.assertEqual(s["arac_tipi"], "kamyon")
+
+    def test_kapasiteyi_asan_yuk_reddedilir(self):
+        with self.assertRaises(sunucu.IstekHatasi) as ctx:
+            sunucu.sevkiyat_dogrula({**self.TEMEL, "arac_tipi": "kamyonet"}, "KUZEY", set())
+        self.assertIn("kapasitesini", str(ctx.exception))
+
+    def test_tanimsiz_arac_tipi_reddedilir(self):
+        with self.assertRaises(sunucu.IstekHatasi) as ctx:
+            sunucu.sevkiyat_dogrula({**self.TEMEL, "arac_tipi": "minibus"}, "KUZEY", set())
+        self.assertIn("tanımsız", str(ctx.exception))
+
+    def test_arac_tablosu_yoksa_yalniz_bos_kabul_edilir(self):
+        sunucu.ARAC_TABLOSU = Path(self._gecici.name) / "yok.csv"
+        self.assertEqual(sunucu.arac_tipleri(), [])
+        self.assertEqual(sunucu.sevkiyat_dogrula(dict(self.TEMEL), "KUZEY", set())["arac_tipi"], "")
+        with self.assertRaises(sunucu.IstekHatasi) as ctx:
+            sunucu.sevkiyat_dogrula({**self.TEMEL, "arac_tipi": "kamyon"}, "KUZEY", set())
+        self.assertIn("araç tablosu henüz yok", str(ctx.exception))
+
+    def test_arac_tipli_csv_ajan2_semasindan_gecer(self):
+        """arac_tipi sütunu Ajan 2'de isteğe bağlıdır; panel CSV'si alma doğrulamasını geçmelidir."""
+        s = sunucu.sevkiyat_dogrula({**self.TEMEL, "arac_tipi": "kamyon"}, "TEST", set())
+        self.assertIn("arac_tipi", sunucu.SUTUNLAR)
+        self.assertIn("arac_tipi", [x["ad"] for x in sunucu.ICE_AKTARMA_SUTUNLARI])
+        with tempfile.TemporaryDirectory() as d:
+            yol = Path(d) / "sevkiyat.csv"
+            with yol.open("w", encoding="utf-8", newline="") as f:
+                w = csv.DictWriter(f, fieldnames=sunucu.SUTUNLAR, lineterminator="\n")
+                w.writeheader()
+                w.writerow(s)
+            ajan1 = KOK_DIZIN / "data" / "ajan1_gercek_ciktisi.json"
+            _, sevkiyatlar = ajan2_risk.al_ve_dogrula(ajan1, yol, referans_tarih=date(2026, 12, 2), max_yas_gun=30)
+        self.assertEqual(sevkiyatlar[0]["arac_tipi"], "kamyon")
+
+    def test_v2_ajan2ye_hesap_ve_10_gunluk_ufuk_gecer(self):
+        a = sunucu.varsayilan_ayarlar("Test")["analiz"]
+        self.assertEqual(a["hesap_surumu"], "v1")
+        ek2, ek3 = sunucu.ajan_ek_argumanlari(a, "panel_veri/x.csv")
+        self.assertNotIn("--hesap", ek2)
+        self.assertIn("--ufuk-gun 3", ek2)
+        ek2, ek3 = sunucu.ajan_ek_argumanlari({**a, "hesap_surumu": "v2"}, "panel_veri/x.csv")
+        self.assertIn("--hesap v2", ek2)
+        self.assertIn(f"--ufuk-gun {sunucu.V2_UFUK_GUN}", ek2)
+        self.assertIn(f"--ufuk-gun {sunucu.V2_UFUK_GUN}", ek3)
+        self.assertNotIn("--hesap", ek3)  # Ajan 3'te bu bayrak yok
+
+
 class TestPanelHTTP(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -328,6 +403,10 @@ class TestPanelHTTP(unittest.TestCase):
         durum, a, _ = self.istek("PUT", "/api/ayarlar", {"analiz": {"tarih_ufku_gun": 0}}, cerez=oturum)
         self.assertEqual((durum, a["analiz"]["tarih_ufku_gun"]), (200, 0))
         durum, _, _ = self.istek("PUT", "/api/ayarlar", {"analiz": {"tarih_ufku_gun": 30}}, cerez=oturum)
+        self.assertEqual(durum, 400)
+        durum, a, _ = self.istek("PUT", "/api/ayarlar", {"analiz": {"hesap_surumu": "v2"}}, cerez=oturum)
+        self.assertEqual((durum, a["analiz"]["hesap_surumu"]), (200, "v2"))
+        durum, _, _ = self.istek("PUT", "/api/ayarlar", {"analiz": {"hesap_surumu": "v9"}}, cerez=oturum)
         self.assertEqual(durum, 400)
 
 

@@ -12,6 +12,14 @@ const eskiModAd = (m) => ESKI_MOD_AD[m] || m || "tanımsız mod";
 const DURUM_AD = { zamaninda: ["Zamanında", "yesil"], gecikmeli: ["Gecikmeli", "turuncu"], iptal: ["İptal", ""] };
 const SEVIYE = { kritik: ["Kritik", "kirmizi"], yuksek: ["Yüksek", "turuncu"], orta: ["Orta", "sari"], dusuk: ["Düşük", "yesil"], iptal: ["İptal", ""] };
 const SONUC = { onay: ["Tamamlandı", "yesil"], durdu: ["Durdu", "kirmizi"], hata: ["Hata", "kirmizi"], iptal: ["İptal edildi", ""], calisiyor: ["Çalışıyor", "sari"] };
+const TAHMIN_TUR = { kar: "Kar", yagis: "Yağış", ruzgar: "Rüzgâr", buzlanma: "Buzlanma", don: "Don" };
+// #129: v2 hesabında hava tahmini bugün + sonraki 10 gündür; dayanak ve güven düzeyi Ajan 2'den gelir.
+const V2_UFUK_GUN = 11;
+const DAYANAK_AD = { hava_ve_yol: ["Hava + yol", "mavi"], yalniz_hava_tahmini: ["Yalnız hava tahmini", "sari"], hava_verisi_eksik: ["Hava verisi eksik", "kirmizi"] };
+const GUVEN_AD = { yuksek: ["Güven: yüksek (0–3 gün)", "yesil"], orta: ["Güven: orta (4–7 gün)", "sari"], dusuk: ["Güven: düşük (8–10 gün)", "turuncu"] };
+const YAKIT_SINIF = { ucuz: ["ucuz", "yesil"], normal: ["normal", ""], pahali: ["pahalı", "kirmizi"] };
+const v2Acik = () => D.ayar?.analiz?.hesap_surumu === "v2";
+const ufukGun = () => (v2Acik() ? V2_UFUK_GUN : Number(D.ayar.analiz.tarih_ufku_gun ?? 3));
 const ARAC_AD = { sahte: "Hızlı deneme (yapay zekâ yok)", claude: "Claude Code", codex: "Codex", vibe: "Mistral Vibe" };
 
 const rozet = ([metin, renk]) => `<span class="rozet ${renk}">${esc(metin)}</span>`;
@@ -36,9 +44,13 @@ function nedenMetni(n) {
   if (n === "sevkiyat_iptal") return ["İptal", ""];
   if (n === "gecmis_tarihli_sevkiyat") return ["Geçmiş tarihli · hava/yol uyarısı uygulanmadı", ""];
   if (n === "tahmin_ufku_disinda") return ["Tahmin ufku dışında · uyarı uygulanmadı", ""];
+  if (n === "hava_tahmini_eksik") return ["Hava tahmini eksik · risk yok sayılmadı", "sari"];
+  if (n === "bugunku_fiyat_alinamadi") return ["Bugünkü yakıt fiyatı alınamadı", "sari"];
   if (n.startsWith("normal")) return ["Olağan akış", "yesil"];
   let m = n.match(/^mgm_([a-z]+)_(.+)$/);
   if (m) return [`MGM ${({ sari: "sarı", kirmizi: "kırmızı" })[m[1]] || m[1]} uyarı · ${sehirAd(m[2])}`, m[1] === "kirmizi" ? "kirmizi" : "turuncu"];
+  m = n.match(/^tahmin_([a-z]+)_(.+)_(\d{4}-\d{2}-\d{2})$/);
+  if (m) return [`${TAHMIN_TUR[m[1]] || m[1]} tahmini · ${sehirAd(m[2])} ${LIN.tarih(m[3])}`, m[1] === "kar" || m[1] === "buzlanma" ? "kirmizi" : "turuncu"];
   m = n.match(/^kgm_(kapali|tek_serit|[a-z]+)_(.+)$/);
   if (m) return [`KGM · ${m[2]} (${m[1].replace("_", " ")})`, "mavi"];
   return [n, ""];
@@ -341,6 +353,21 @@ function sehirSecenekleri(secili, sadeceHizmet = true) {
   return liste.map((x) => `<option value="${x.kod}" ${x.kod === secili ? "selected" : ""}>${x.ad}</option>`).join("");
 }
 
+function tarihIpucu() {
+  if (v2Acik()) return `Tarih önemlidir: bugünden itibaren 10 gün içindeki (en geç ${LIN.tarih(isoGun(new Date(Date.now() + 10 * 864e5)))}) sevkiyatlar o günün hava tahminiyle değerlendirilir; daha ileri tarihliler pencere dışında kalır.`;
+  return `Tarih önemlidir: hava/yol uyarıları yalnız Ajan 1 veri gününden itibaren ${D.ayar.analiz.tarih_ufku_gun ?? 3} gün içindeki sevkiyatlara uygulanır. 10 günlük hava tahmini için Ayarlar'dan hesap sürümünü değiştirin.`;
+}
+// #131: araç tipi isteğe bağlıdır; boşsa Ajan 2 yükü taşıyan en küçük aracı seçer.
+function aracTipiAlani(secili) {
+  const tipler = D.sabit.arac_tipleri || [];
+  const tanimsiz = secili && !tipler.some((a) => a.arac_tipi === secili);
+  return `<label class="alan"><span>Araç tipi</span><select class="girdi" name="arac_tipi" ${tipler.length || tanimsiz ? "" : "disabled"}>
+      <option value="">Otomatik: yükü taşıyan en küçük araç</option>
+      ${tipler.map((a) => `<option value="${esc(a.arac_tipi)}" ${a.arac_tipi === secili ? "selected" : ""}>${esc(a.arac_tipi)} · en çok ${LIN.sayi(a.kapasite_kg)} kg</option>`).join("")}
+      ${tanimsiz ? `<option value="${esc(secili)}" selected>${esc(secili)} (tabloda yok)</option>` : ""}
+    </select><small>${tipler.length ? "Yakıt tüketimi araç ve yük ağırlığına göre hesaplanır." : "Araç tablosu (data/arac_tipleri.csv) henüz yok; araç analizde otomatik seçilir."}</small></label>`;
+}
+
 function sevkiyatFormu(s) {
   const yeni = !s;
   const bugun = new Date().toISOString().slice(0, 10);
@@ -359,7 +386,8 @@ function sevkiyatFormu(s) {
         <label class="alan"><span>Ağırlık (kg)</span><input class="girdi" type="number" name="agirlik_kg" min="1" max="60000" value="${esc(s.agirlik_kg)}" required></label>
         <label class="alan"><span>Durum</span><select class="girdi" name="durum">${D.sabit.durumlar.map((d) => `<option value="${d}" ${d === s.durum ? "selected" : ""}>${DURUM_AD[d][0]}</option>`).join("")}</select></label>
       </div>
-      <div class="ipucu"><span>ℹ️</span><span>Taşıma karayoluyla yapılır. Mesafe, planlanan ücret ve planlanan teslim süresi rota ve ağırlığa göre önerilir; kendi değerlerinizi yazabilirsiniz. Hava, yol ve yakıt etkisi analizde eklenir. Tarih önemlidir: hava/yol uyarıları yalnız Ajan 1 veri gününden itibaren ${D.ayar.analiz.tarih_ufku_gun ?? 3} gün içindeki sevkiyatlara uygulanır.</span></div>
+      ${aracTipiAlani(s.arac_tipi)}
+      <div class="ipucu"><span>ℹ️</span><span>Taşıma karayoluyla yapılır. Mesafe, planlanan ücret ve planlanan teslim süresi rota ve ağırlığa göre önerilir; kendi değerlerinizi yazabilirsiniz. Hava, yol ve yakıt etkisi analizde eklenir. ${tarihIpucu()}</span></div>
       <div class="izgara-3">
         <label class="alan"><span>Mesafe (km)</span><input class="girdi" type="number" name="mesafe_km" min="1" value="${esc(s.mesafe_km || "")}"></label>
         <label class="alan"><span>Planlanan ücret (₺)</span><input class="girdi" type="number" step="0.01" min="0.01" name="ucret_tl" value="${esc(s.ucret_tl || "")}"></label>
@@ -519,7 +547,7 @@ const ARSIV_VERI_GUNU = "2026-12-02";
 const isoGun = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 function pencereOnizleme() {
   const a = D.ayar.analiz;
-  const ufuk = Number(a.tarih_ufku_gun ?? 3);
+  const ufuk = ufukGun();
   if (!ufuk) return null;
   const ref = a.arac === "sahte" ? ARSIV_VERI_GUNU : isoGun(new Date());
   const son = isoGun(new Date(new Date(ref + "T12:00:00").getTime() + (ufuk - 1) * 864e5));
@@ -710,6 +738,36 @@ function planTahmin(r) {
     <div><span class="etiket">Teslim süresi · planlanan → tahmini</span><span>${sure}</span></div>
     <div><span class="etiket">Ücret · planlanan → yakıt etkili</span><span>${ucret}</span></div></div>`;
 }
+// Analiz sonrası ayrıntı: sevkiyat/varış günü, hava dayanağı ve güveni, araç ve yakıt, güzergâh fiyatları.
+// Ayrıntılar Ajan 2 paketindeki yüksek riskli kayıtlardan gelir; diğer satırlarda yalnız süre dökümü vardır.
+function analizAyrintisi(r, det) {
+  const satirlar = [];
+  const h = det?.hava;
+  if (h) {
+    satirlar.push(`<div><span class="etiket">Hava tahmini</span><span>Çıkış ${LIN.tarih(h.cikis_gunu)} · varış ${LIN.tarih(h.varis_gunu)}
+      ${rozet(DAYANAK_AD[h.dayanak] || [h.dayanak, ""])} ${rozet(GUVEN_AD[h.guven] || [h.guven, ""])}
+      ${h.yol_verisi_kullanildi ? "" : '<span class="cok-soluk">· yol verisi kullanılmadı</span>'}
+      ${(h.eksik_tahminler || []).length ? `<span class="cok-soluk">· eksik: ${h.eksik_tahminler.map(esc).join(", ")}</span>` : ""}</span></div>`);
+  }
+  const y = det?.yakit;
+  if (y?.tuketim) {
+    const t = y.tuketim;
+    satirlar.push(`<div><span class="etiket">Araç ve yakıt</span><span>${esc(t.arac_tipi)}${t.arac_otomatik_secildi ? ' <span class="cok-soluk">(otomatik seçildi)</span>' : ""} ·
+      toplam ${LIN.sayi(t.toplam_agirlik_kg)} kg · ${LIN.sayi(t.tuketim_l100km, 1)} L/100 km · <b>${LIN.sayi(t.yakit_litre, 1)} L</b> · yakıt maliyeti <b>${LIN.sayi(t.yakit_maliyeti_tl, 2)} ₺</b>
+      ${Math.abs(t.ucrete_eklenen_tl) > 0.004 ? `<span class="rozet ${t.ucrete_eklenen_tl > 0 ? "sari" : "yesil"}">${t.ucrete_eklenen_tl > 0 ? "+" : ""}${LIN.sayi(t.ucrete_eklenen_tl, 2)} ₺ ücrete</span>` : ""}</span></div>`);
+  }
+  if (y?.durum === "hesaplandi") {
+    satirlar.push(`<div><span class="etiket">Güzergâhta motorin · ${LIN.tarih(y.fiyat_tarihi)}</span><span>
+      ${y.iller.map((i) => `${esc(sehirAd(i.il))} ${LIN.sayi(i.fiyat_tl, 2)} ₺ ${i.sinif === "normal" ? "" : rozet(YAKIT_SINIF[i.sinif])}`).join(" → ")}
+      <span class="cok-soluk">· ortalama ${LIN.sayi(y.normal_fiyat_tl, 2)} ₺${y.guzergah_kapsami === "yalniz_cikis_ve_varis" ? " (yalnız çıkış ve varış ili)" : ""}</span></span></div>`);
+  } else if (y?.aciklama) {
+    satirlar.push(`<div><span class="etiket">Yakıt fiyatı</span><span>${esc(y.aciklama)}</span></div>`);
+  }
+  const sure = det?.sure_dokumu?.aciklama || r.sure_aciklamasi;
+  if (sure) satirlar.push(`<div><span class="etiket">Süre dökümü</span><span>${esc(sure)}${r.tahmini_varis ? ` · tahmini varış ${LIN.tarih(r.tahmini_varis, true)}` : ""}</span></div>`);
+  return satirlar.length ? `<div class="analiz-ayrinti">${satirlar.join("")}</div>` : "";
+}
+
 async function gSonuclar(kosu) {
   const s = await sonucGetir(kosu);
   if (!s) { icerik.innerHTML = bosSonuc("Riskli sevkiyatlar"); return; }
@@ -735,6 +793,10 @@ async function gSonuclar(kosu) {
       <div class="kart metrik"><div class="etiket">Yüksek / kritik</div><div class="deger" style="color:var(--kirmizi)">${o.yuksek_ve_kritik_risk_sayisi ?? "—"}</div><div class="alt">puan ≥ 60</div></div>
       <div class="kart metrik"><div class="etiket">Bağımsız denetim</div><div class="deger" style="font-size:20px;color:${bd?.yapildi ? "var(--yesil)" : "var(--yazi-3)"}">${bd?.yapildi ? "✓ Uyumlu" : a3 ? "Yapılmadı" : "—"}</div><div class="alt">${bd?.yapildi ? `${bd.yeniden_hesaplanan_sevkiyat} sevkiyat yeniden hesaplandı` : "Ajan 3 kontrolü"}</div></div>
     </div>
+    ${o.hesap_surumu === "v2" ? `<div class="ipucu" style="margin-bottom:18px"><span>🌦️</span><span><b>10 günlük hava tahmini (v2):</b> her sevkiyat kendi gününün tahminiyle puanlandı. Uzak günlerin tahmini daha belirsizdir; kartlardaki güven düzeyine bakın. Yakıt fiyatı tahmin edilmez, bugünün fiyatı kullanılır.</span></div>` : ""}
+    ${o.yol_verisi_durumu === "alinamadi" ? `<div class="sonuc-serit hata" style="display:block;font-weight:500;margin-bottom:18px"><b>Yol verisi alınamadı:</b> KGM bülteni bu analizde yoktu. Yol kapanması hesaba katılmadı; bu "kapalı yol yok" anlamına gelmez.</div>` : ""}
+    ${(o.reddedilenler || []).length ? `<div class="sonuc-serit hata" style="display:block;font-weight:500;margin-bottom:18px"><b>${o.reddedilenler.length} sevkiyat analize alınmadı:</b>
+      <ul style="margin:6px 0 0;padding-left:20px">${o.reddedilenler.slice(0, 10).map((x) => `<li><span class="mono">${esc(x.sevkiyat_id || "")}</span> ${esc(x.neden || x.gerekce || "")}</li>`).join("")}</ul></div>` : ""}
     ${o.tarih_penceresi && o.tarih_penceresi.ufuk_ici === 0 ? `<div class="sonuc-serit hata" style="display:block;font-weight:500;margin-bottom:18px"><b>Hava/yol riski uygulanmadı:</b> hiçbir sevkiyat ${LIN.tarih(o.tarih_penceresi.referans_tarih)} – ${LIN.tarih(o.tarih_penceresi.son_gecerli_tarih)} tahmin penceresinde değildi (${o.tarih_penceresi.ufuk_disi} ufuk dışında, ${o.tarih_penceresi.gecmis} geçmiş). Puanlar yalnız yakıt ve operasyonel gecikmeden geliyor. Canlı veriyle (Claude/Codex) çalıştırın ya da sevkiyat tarihlerini pencereye alın.</div>` : ""}
     ${o.tarih_penceresi ? `<div class="ipucu" style="margin-bottom:18px"><span>📅</span><span><b>Tarih penceresi:</b> hava/yol uyarıları ${LIN.tarih(o.tarih_penceresi.referans_tarih)} – ${LIN.tarih(o.tarih_penceresi.son_gecerli_tarih)} arasındaki sevkiyatlara uygulandı (${o.tarih_penceresi.ufuk_gun} gün).
       <b>${o.tarih_penceresi.ufuk_ici}</b> sevkiyat pencere içinde · <b>${o.tarih_penceresi.ufuk_disi}</b> ufuk dışında · <b>${o.tarih_penceresi.gecmis}</b> geçmiş tarihli${bd?.tarih_penceresi ? " · Ajan 3 aynı kuralla doğruladı" : ""}.</span></div>` : ""}
@@ -775,6 +837,7 @@ async function gSonuclar(kosu) {
           <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b class="mono">${esc(r.sevkiyat_id)}</b><b>${rotaMetin(r.rota)}</b><span class="cok-soluk">${LIN.tarih(r.tarih)}${r.tasima_modu && r.tasima_modu !== "kara" ? ` · ${esc(eskiModAd(r.tasima_modu))} (eski analiz)` : ""}</span>
             ${kritikIdler.has(r.sevkiyat_id) ? '<span class="rozet kirmizi">Müşteri bildirimi</span>' : ""}</div>
           ${planTahmin(r)}
+          ${analizAyrintisi(r, det)}
           <div class="neden-liste">${r.risk_nedenleri.map((n) => rozet(nedenMetni(n))).join("")}</div>
           ${kaynaklar.length ? `<div style="margin-top:8px;display:flex;gap:12px;flex-wrap:wrap">${[...new Map(kaynaklar.map((k) => [k.kaynak_url + k.detay, k])).values()].slice(0, 4).map((k) => `<a class="kaynak-link" href="${esc(k.kaynak_url)}" target="_blank" rel="noopener noreferrer">↗ ${esc(k.kaynak)}: ${esc(k.detay)}</a>`).join("")}</div>` : ""}
         </div>
@@ -895,6 +958,10 @@ async function gAyarlar(bolum) {
             <label class="alan"><span>Ortalama risk üst sınırı</span><input class="girdi" type="number" name="max_ort_risk" min="0" max="100" step="0.1" value="${an.max_ort_risk ?? ""}" placeholder="kapalı"><small>Aşılırsa Ajan 3 reddeder.</small></label>
             <label class="alan"><span>Geri gönderme sınırı</span><input class="girdi" type="number" name="max_red_turu" min="0" max="5" value="${an.max_red_turu}"><small>Red turu sayısı.</small></label>
           </div>
+          <label class="alan"><span>Hava ve yakıt hesabı</span><select class="girdi" name="hesap_surumu">
+              <option value="v1" ${an.hesap_surumu !== "v2" ? "selected" : ""}>Bugünkü uyarılar (v1): MGM uyarısı + KGM bülteni, tahmin penceresiyle</option>
+              <option value="v2" ${an.hesap_surumu === "v2" ? "selected" : ""}>10 günlük hava tahmini (v2): sevkiyat gününün tahmini, güzergâh yakıt fiyatı, araç ağırlığı</option>
+            </select><small>v2'de tahmin penceresi bugün + 10 gündür ve aşağıdaki pencere ayarı kullanılmaz. Ajan 3 v2 kurallarını bağımsız hesaplayana kadar denetim v2 paketini reddedebilir (#129).</small></label>
           <div class="izgara-2">
             <label class="alan"><span>Tahmin penceresi (gün)</span><input class="girdi" type="number" name="tarih_ufku_gun" min="0" max="14" value="${an.tarih_ufku_gun ?? 3}"><small>Hava/yol uyarıları Ajan 1 veri gününden itibaren bu kadar gün içindeki sevkiyatlara uygulanır. 0 = kapalı.</small></label>
             <label class="alan"><span>Ajan 2 paketi en fazla kaç günlük olabilir?</span><input class="girdi" type="number" name="max_yas_gun" min="1" max="30" value="${an.max_yas_gun}"></label>
@@ -937,7 +1004,7 @@ async function gAyarlar(bolum) {
   formu("#sehirForm", (fd) => kaydet({ sehirler: fd.getAll("sehirler") }, "Hizmet bölgesi kaydedildi"));
   formu("#analizForm", (fd) => kaydet({ analiz: {
     arac: fd.get("arac"), izin_modu: fd.get("izin_modu"), kritik_esik: fd.get("kritik_esik"), max_ort_risk: fd.get("max_ort_risk"),
-    max_red_turu: fd.get("max_red_turu"), max_yas_gun: fd.get("max_yas_gun"), tarih_ufku_gun: fd.get("tarih_ufku_gun"), zorunlu_kaynaklar: fd.getAll("zorunlu_kaynaklar"),
+    max_red_turu: fd.get("max_red_turu"), max_yas_gun: fd.get("max_yas_gun"), tarih_ufku_gun: fd.get("tarih_ufku_gun"), hesap_surumu: fd.get("hesap_surumu"), zorunlu_kaynaklar: fd.getAll("zorunlu_kaynaklar"),
   } }, "Analiz ayarları kaydedildi"));
   if ($("#sifreForm")) formu("#sifreForm", async (fd) => {
     await LIN.api("sifre", { yontem: "POST", govde: Object.fromEntries(fd) });
