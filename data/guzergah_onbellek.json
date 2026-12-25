@@ -2,104 +2,104 @@
  "Adana>Ankara": {
   "cikis": "Adana",
   "varis": "Ankara",
-  "mesafe_km": 497,
-  "surus_dk": 310,
+  "mesafe_km": 496,
+  "surus_dk": 395,
   "kaynak_url": "https://valhalla1.openstreetmap.de/route",
   "erisim_tarihi": "2026-12-25"
  },
  "Adana>Antalya": {
   "cikis": "Adana",
   "varis": "Antalya",
-  "mesafe_km": 618,
-  "surus_dk": 439,
+  "mesafe_km": 529,
+  "surus_dk": 509,
   "kaynak_url": "https://valhalla1.openstreetmap.de/route",
   "erisim_tarihi": "2026-12-25"
  },
  "Adana>Bursa": {
   "cikis": "Adana",
   "varis": "Bursa",
-  "mesafe_km": 845,
-  "surus_dk": 565,
+  "mesafe_km": 868,
+  "surus_dk": 676,
   "kaynak_url": "https://valhalla1.openstreetmap.de/route",
   "erisim_tarihi": "2026-12-25"
  },
  "Adana>Gaziantep": {
   "cikis": "Adana",
   "varis": "Gaziantep",
-  "mesafe_km": 222,
-  "surus_dk": 141,
+  "mesafe_km": 215,
+  "surus_dk": 192,
   "kaynak_url": "https://valhalla1.openstreetmap.de/route",
   "erisim_tarihi": "2026-12-25"
  },
  "Adana>Istanbul": {
   "cikis": "Adana",
   "varis": "Istanbul",
-  "mesafe_km": 987,
-  "surus_dk": 600,
+  "mesafe_km": 952,
+  "surus_dk": 806,
   "kaynak_url": "https://valhalla1.openstreetmap.de/route",
   "erisim_tarihi": "2026-12-25"
  },
  "Adana>Izmir": {
   "cikis": "Adana",
   "varis": "Izmir",
-  "mesafe_km": 908,
-  "surus_dk": 599,
+  "mesafe_km": 906,
+  "surus_dk": 700,
   "kaynak_url": "https://valhalla1.openstreetmap.de/route",
   "erisim_tarihi": "2026-12-25"
  },
  "Adana>Trabzon": {
   "cikis": "Adana",
   "varis": "Trabzon",
-  "mesafe_km": 949,
-  "surus_dk": 642,
+  "mesafe_km": 883,
+  "surus_dk": 683,
   "kaynak_url": "https://valhalla1.openstreetmap.de/route",
   "erisim_tarihi": "2026-12-25"
  },
  "Ankara>Adana": {
   "cikis": "Ankara",
   "varis": "Adana",
-  "mesafe_km": 494,
-  "surus_dk": 304,
+  "mesafe_km": 493,
+  "surus_dk": 395,
   "kaynak_url": "https://valhalla1.openstreetmap.de/route",
   "erisim_tarihi": "2026-12-25"
  },
  "Ankara>Antalya": {
   "cikis": "Ankara",
   "varis": "Antalya",
-  "mesafe_km": 544,
-  "surus_dk": 383,
+  "mesafe_km": 508,
+  "surus_dk": 420,
   "kaynak_url": "https://valhalla1.openstreetmap.de/route",
   "erisim_tarihi": "2026-12-25"
  },
  "Ankara>Bursa": {
   "cikis": "Ankara",
   "varis": "Bursa",
-  "mesafe_km": 488,
-  "surus_dk": 299,
+  "mesafe_km": 386,
+  "surus_dk": 306,
   "kaynak_url": "https://valhalla1.openstreetmap.de/route",
   "erisim_tarihi": "2026-12-25"
  },
  "Ankara>Gaziantep": {
   "cikis": "Ankara",
   "varis": "Gaziantep",
-  "mesafe_km": 708,
-  "surus_dk": 428,
+  "mesafe_km": 650,
+  "surus_dk": 482,
   "kaynak_url": "https://valhalla1.openstreetmap.de/route",
   "erisim_tarihi": "2026-12-25"
  },
  "Ankara>Istanbul": {
   "cikis": "Ankara",
   "varis": "Istanbul",
-  "mesafe_km": 504,
-  "surus_dk": 326,
+  "mesafe_km": 468,
+  "surus_dk": 429,
   "kaynak_url": "https://valhalla1.openstreetmap.de/route",
   "erisim_tarihi": "2026-12-25"
  },
  "Ankara>Izmir": {
   "cikis": "Ankara",
   "varis": "Izmir",
-  "mesafe_km": 583,
-  "surus_dk": 411,
+  "mesafe_km": 582,
+  "surus_dk": 430,
   "kaynak_url": "https://valhalla1.openstreetmap.de/route",
   "erisim_tarihi": "2026-12-25"
  },
@@ -107,23 +107,23 @@
   "cikis": "Ankara",
   "varis": "Trabzon",
   "mesafe_km": 743,
-  "surus_dk": 545,
+  "surus_dk": 553,
   "kaynak_url": "https://valhalla1.openstreetmap.de/route",
   "erisim_tarihi": "2026-12-25"
  },
  "Antalya>Adana": {
   "cikis": "Antalya",
   "varis": "Adana",
-  "mesafe_km": 617,
-  "surus_dk": 435,
+  "mesafe_km": 532,
+  "surus_dk": 514,
   "kaynak_url": "https://valhalla1.openstreetmap.de/route",
   "erisim_tarihi": "2026-12-25"
  },
  "Antalya>Ankara": {
   "cikis": "Antalya",
   "varis": "Ankara",
-  "mesafe_km": 537,
-  "surus_dk": 393,
+  "mesafe_km": 509,
+  "surus_dk": 420,
   "kaynak_url": "https://valhalla1.openstreetmap.de/route",
   "erisim_tarihi": "2026-12-25"
  },
@@ -131,55 +131,55 @@
   "cikis": "Antalya",
   "varis": "Bursa",
   "mesafe_km": 550,
-  "surus_dk": 405,
+  "surus_dk": 422,
   "kaynak_url": "https://valhalla1.openstreetmap.de/route",
   "erisim_tarihi": "2026-12-25"
  },
  "Antalya>Gaziantep": {
   "cikis": "Antalya",
   "varis": "Gaziantep",
-  "mesafe_km": 831,
-  "surus_dk": 559,
+  "mesafe_km": 762,
+  "surus_dk": 701,
   "kaynak_url": "https://valhalla1.openstreetmap.de/route",
   "erisim_tarihi": "2026-12-25"
  },
  "Antalya>Istanbul": {
   "cikis": "Antalya",
   "varis": "Istanbul",
-  "mesafe_km": 767,
-  "surus_dk": 543,
+  "mesafe_km": 688,
+  "surus_dk": 595,
   "kaynak_url": "https://valhalla1.openstreetmap.de/route",
   "erisim_tarihi": "2026-12-25"
  },
  "Antalya>Izmir": {
   "cikis": "Antalya",
   "varis": "Izmir",
-  "mesafe_km": 467,
-  "surus_dk": 320,
+  "mesafe_km": 470,
+  "surus_dk": 388,
   "kaynak_url": "https://valhalla1.openstreetmap.de/route",
   "erisim_tarihi": "2026-12-25"
  },
  "Antalya>Trabzon": {
   "cikis": "Antalya",
   "varis": "Trabzon",
-  "mesafe_km": 1217,
-  "surus_dk": 883,
+  "mesafe_km": 1244,
+  "surus_dk": 955,
   "kaynak_url": "https://valhalla1.openstreetmap.de/route",
   "erisim_tarihi": "2026-12-25"
  },
  "Bursa>Adana": {
   "cikis": "Bursa",
   "varis": "Adana",
-  "mesafe_km": 843,
-  "surus_dk": 562,
+  "mesafe_km": 853,
+  "surus_dk": 665,
   "kaynak_url": "https://valhalla1.openstreetmap.de/route",
   "erisim_tarihi": "2026-12-25"
  },
  "Bursa>Ankara": {
   "cikis": "Bursa",
   "varis": "Ankara",
-  "mesafe_km": 489,
-  "surus_dk": 299,
+  "mesafe_km": 385,
+  "surus_dk": 304,
   "kaynak_url": "https://valhalla1.openstreetmap.de/route",
   "erisim_tarihi": "2026-12-25"
  },
@@ -187,87 +187,87 @@
   "cikis": "Bursa",
   "varis": "Antalya",
   "mesafe_km": 547,
-  "surus_dk": 398,
+  "surus_dk": 415,
   "kaynak_url": "https://valhalla1.openstreetmap.de/route",
   "erisim_tarihi": "2026-12-25"
  },
  "Bursa>Gaziantep": {
   "cikis": "Bursa",
   "varis": "Gaziantep",
-  "mesafe_km": 1057,
-  "surus_dk": 686,
+  "mesafe_km": 1021,
+  "surus_dk": 758,
   "kaynak_url": "https://valhalla1.openstreetmap.de/route",
   "erisim_tarihi": "2026-12-25"
  },
  "Bursa>Istanbul": {
   "cikis": "Bursa",
   "varis": "Istanbul",
-  "mesafe_km": 228,
-  "surus_dk": 175,
+  "mesafe_km": 152,
+  "surus_dk": 190,
   "kaynak_url": "https://valhalla1.openstreetmap.de/route",
   "erisim_tarihi": "2026-12-25"
  },
  "Bursa>Izmir": {
   "cikis": "Bursa",
   "varis": "Izmir",
-  "mesafe_km": 333,
-  "surus_dk": 260,
+  "mesafe_km": 332,
+  "surus_dk": 277,
   "kaynak_url": "https://valhalla1.openstreetmap.de/route",
   "erisim_tarihi": "2026-12-25"
  },
  "Bursa>Trabzon": {
   "cikis": "Bursa",
   "varis": "Trabzon",
-  "mesafe_km": 1099,
-  "surus_dk": 750,
+  "mesafe_km": 1068,
+  "surus_dk": 804,
   "kaynak_url": "https://valhalla1.openstreetmap.de/route",
   "erisim_tarihi": "2026-12-25"
  },
  "Gaziantep>Adana": {
   "cikis": "Gaziantep",
   "varis": "Adana",
-  "mesafe_km": 223,
-  "surus_dk": 143,
+  "mesafe_km": 217,
+  "surus_dk": 196,
   "kaynak_url": "https://valhalla1.openstreetmap.de/route",
   "erisim_tarihi": "2026-12-25"
  },
  "Gaziantep>Ankara": {
   "cikis": "Gaziantep",
   "varis": "Ankara",
-  "mesafe_km": 710,
-  "surus_dk": 434,
+  "mesafe_km": 652,
+  "surus_dk": 482,
   "kaynak_url": "https://valhalla1.openstreetmap.de/route",
   "erisim_tarihi": "2026-12-25"
  },
  "Gaziantep>Antalya": {
   "cikis": "Gaziantep",
   "varis": "Antalya",
-  "mesafe_km": 831,
-  "surus_dk": 563,
+  "mesafe_km": 750,
+  "surus_dk": 702,
   "kaynak_url": "https://valhalla1.openstreetmap.de/route",
   "erisim_tarihi": "2026-12-25"
  },
  "Gaziantep>Bursa": {
   "cikis": "Gaziantep",
   "varis": "Bursa",
-  "mesafe_km": 1058,
-  "surus_dk": 689,
+  "mesafe_km": 1024,
+  "surus_dk": 763,
   "kaynak_url": "https://valhalla1.openstreetmap.de/route",
   "erisim_tarihi": "2026-12-25"
  },
  "Gaziantep>Istanbul": {
   "cikis": "Gaziantep",
   "varis": "Istanbul",
-  "mesafe_km": 1200,
-  "surus_dk": 724,
+  "mesafe_km": 1108,
+  "surus_dk": 893,
   "kaynak_url": "https://valhalla1.openstreetmap.de/route",
   "erisim_tarihi": "2026-12-25"
  },
  "Gaziantep>Izmir": {
   "cikis": "Gaziantep",
   "varis": "Izmir",
-  "mesafe_km": 1121,
-  "surus_dk": 723,
+  "mesafe_km": 1220,
+  "surus_dk": 886,
   "kaynak_url": "https://valhalla1.openstreetmap.de/route",
   "erisim_tarihi": "2026-12-25"
  },
@@ -275,127 +275,127 @@
   "cikis": "Gaziantep",
   "varis": "Trabzon",
   "mesafe_km": 853,
-  "surus_dk": 615,
+  "surus_dk": 622,
   "kaynak_url": "https://valhalla1.openstreetmap.de/route",
   "erisim_tarihi": "2026-12-25"
  },
  "Istanbul>Adana": {
   "cikis": "Istanbul",
   "varis": "Adana",
-  "mesafe_km": 984,
-  "surus_dk": 596,
+  "mesafe_km": 965,
+  "surus_dk": 822,
   "kaynak_url": "https://valhalla1.openstreetmap.de/route",
   "erisim_tarihi": "2026-12-25"
  },
  "Istanbul>Ankara": {
   "cikis": "Istanbul",
   "varis": "Ankara",
-  "mesafe_km": 506,
-  "surus_dk": 325,
+  "mesafe_km": 479,
+  "surus_dk": 440,
   "kaynak_url": "https://valhalla1.openstreetmap.de/route",
   "erisim_tarihi": "2026-12-25"
  },
  "Istanbul>Antalya": {
   "cikis": "Istanbul",
   "varis": "Antalya",
-  "mesafe_km": 767,
-  "surus_dk": 542,
+  "mesafe_km": 666,
+  "surus_dk": 584,
   "kaynak_url": "https://valhalla1.openstreetmap.de/route",
   "erisim_tarihi": "2026-12-25"
  },
  "Istanbul>Bursa": {
   "cikis": "Istanbul",
   "varis": "Bursa",
-  "mesafe_km": 227,
-  "surus_dk": 174,
+  "mesafe_km": 130,
+  "surus_dk": 177,
   "kaynak_url": "https://valhalla1.openstreetmap.de/route",
   "erisim_tarihi": "2026-12-25"
  },
  "Istanbul>Gaziantep": {
   "cikis": "Istanbul",
   "varis": "Gaziantep",
-  "mesafe_km": 1198,
-  "surus_dk": 720,
+  "mesafe_km": 1122,
+  "surus_dk": 909,
   "kaynak_url": "https://valhalla1.openstreetmap.de/route",
   "erisim_tarihi": "2026-12-25"
  },
  "Istanbul>Izmir": {
   "cikis": "Istanbul",
   "varis": "Izmir",
-  "mesafe_km": 530,
-  "surus_dk": 389,
+  "mesafe_km": 453,
+  "surus_dk": 430,
   "kaynak_url": "https://valhalla1.openstreetmap.de/route",
   "erisim_tarihi": "2026-12-25"
  },
  "Istanbul>Trabzon": {
   "cikis": "Istanbul",
   "varis": "Trabzon",
-  "mesafe_km": 1115,
-  "surus_dk": 776,
+  "mesafe_km": 1080,
+  "surus_dk": 872,
   "kaynak_url": "https://valhalla1.openstreetmap.de/route",
   "erisim_tarihi": "2026-12-25"
  },
  "Izmir>Adana": {
   "cikis": "Izmir",
   "varis": "Adana",
-  "mesafe_km": 911,
-  "surus_dk": 595,
+  "mesafe_km": 906,
+  "surus_dk": 705,
   "kaynak_url": "https://valhalla1.openstreetmap.de/route",
   "erisim_tarihi": "2026-12-25"
  },
  "Izmir>Ankara": {
   "cikis": "Izmir",
   "varis": "Ankara",
-  "mesafe_km": 586,
-  "surus_dk": 410,
+  "mesafe_km": 583,
+  "surus_dk": 433,
   "kaynak_url": "https://valhalla1.openstreetmap.de/route",
   "erisim_tarihi": "2026-12-25"
  },
  "Izmir>Antalya": {
   "cikis": "Izmir",
   "varis": "Antalya",
-  "mesafe_km": 463,
-  "surus_dk": 315,
+  "mesafe_km": 452,
+  "surus_dk": 353,
   "kaynak_url": "https://valhalla1.openstreetmap.de/route",
   "erisim_tarihi": "2026-12-25"
  },
  "Izmir>Bursa": {
   "cikis": "Izmir",
   "varis": "Bursa",
-  "mesafe_km": 336,
-  "surus_dk": 268,
+  "mesafe_km": 331,
+  "surus_dk": 277,
   "kaynak_url": "https://valhalla1.openstreetmap.de/route",
   "erisim_tarihi": "2026-12-25"
  },
  "Izmir>Gaziantep": {
   "cikis": "Izmir",
   "varis": "Gaziantep",
-  "mesafe_km": 1125,
-  "surus_dk": 719,
+  "mesafe_km": 1219,
+  "surus_dk": 887,
   "kaynak_url": "https://valhalla1.openstreetmap.de/route",
   "erisim_tarihi": "2026-12-25"
  },
  "Izmir>Istanbul": {
   "cikis": "Izmir",
   "varis": "Istanbul",
-  "mesafe_km": 534,
-  "surus_dk": 400,
+  "mesafe_km": 473,
+  "surus_dk": 439,
   "kaynak_url": "https://valhalla1.openstreetmap.de/route",
   "erisim_tarihi": "2026-12-25"
  },
  "Izmir>Trabzon": {
   "cikis": "Izmir",
   "varis": "Trabzon",
-  "mesafe_km": 1331,
-  "surus_dk": 930,
+  "mesafe_km": 1318,
+  "surus_dk": 969,
   "kaynak_url": "https://valhalla1.openstreetmap.de/route",
   "erisim_tarihi": "2026-12-25"
  },
  "Trabzon>Adana": {
   "cikis": "Trabzon",
   "varis": "Adana",
-  "mesafe_km": 948,
-  "surus_dk": 639,
+  "mesafe_km": 880,
+  "surus_dk": 681,
   "kaynak_url": "https://valhalla1.openstreetmap.de/route",
   "erisim_tarihi": "2026-12-25"
  },
@@ -403,47 +403,47 @@
   "cikis": "Trabzon",
   "varis": "Ankara",
   "mesafe_km": 733,
-  "surus_dk": 536,
+  "surus_dk": 544,
   "kaynak_url": "https://valhalla1.openstreetmap.de/route",
   "erisim_tarihi": "2026-12-25"
  },
  "Trabzon>Antalya": {
   "cikis": "Trabzon",
   "varis": "Antalya",
-  "mesafe_km": 1211,
-  "surus_dk": 881,
+  "mesafe_km": 1245,
+  "surus_dk": 956,
   "kaynak_url": "https://valhalla1.openstreetmap.de/route",
   "erisim_tarihi": "2026-12-25"
  },
  "Trabzon>Bursa": {
   "cikis": "Trabzon",
   "varis": "Bursa",
-  "mesafe_km": 1099,
-  "surus_dk": 745,
+  "mesafe_km": 1081,
+  "surus_dk": 805,
   "kaynak_url": "https://valhalla1.openstreetmap.de/route",
   "erisim_tarihi": "2026-12-25"
  },
  "Trabzon>Gaziantep": {
   "cikis": "Trabzon",
   "varis": "Gaziantep",
-  "mesafe_km": 853,
-  "surus_dk": 614,
+  "mesafe_km": 836,
+  "surus_dk": 646,
   "kaynak_url": "https://valhalla1.openstreetmap.de/route",
   "erisim_tarihi": "2026-12-25"
  },
  "Trabzon>Istanbul": {
   "cikis": "Trabzon",
   "varis": "Istanbul",
-  "mesafe_km": 1115,
-  "surus_dk": 773,
+  "mesafe_km": 1068,
+  "surus_dk": 856,
   "kaynak_url": "https://valhalla1.openstreetmap.de/route",
   "erisim_tarihi": "2026-12-25"
  },
  "Trabzon>Izmir": {
   "cikis": "Trabzon",
   "varis": "Izmir",
-  "mesafe_km": 1330,
-  "surus_dk": 931,
+  "mesafe_km": 1319,
+  "surus_dk": 966,
   "kaynak_url": "https://valhalla1.openstreetmap.de/route",
   "erisim_tarihi": "2026-12-25"
  }

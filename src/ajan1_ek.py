@@ -13,6 +13,7 @@ ONBELLEK = KOK / "data" / "guzergah_onbellek.json"
 HAVA_URL = "https://api.open-meteo.com/v1/forecast"
 ROTA_URL = "https://valhalla1.openstreetmap.de/route"
 TAHMIN_GUNU = 11  # bugün + sonraki 10 gün
+AZAMI_HIZ_KMH = 90  # kamyon için üst hız sınırı
 ROTA_BEKLEME_SN = 1.1  # ortak sunucuya saniyede birden fazla istek gönderilmez
 
 # Yaklaşık il merkezi koordinatları (enlem, boylam)
@@ -90,6 +91,7 @@ def guzergah_sureleri_topla(bugun_str, onbellek=ONBELLEK, iste=_json_iste, bekle
                 ozet = iste(ROTA_URL, {
                     "locations": [{"lat": a[0], "lon": a[1]}, {"lat": b[0], "lon": b[1]}],
                     "costing": "truck",
+                    "costing_options": {"truck": {"top_speed": AZAMI_HIZ_KMH}},
                     "units": "kilometers",
                 })["trip"]["summary"]
                 mesafe, dakika = round(ozet["length"]), round(ozet["time"] / 60)

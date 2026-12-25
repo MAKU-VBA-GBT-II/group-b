@@ -51,6 +51,24 @@ class Ajan1EkTestleri(unittest.TestCase):
         self.assertEqual(sonra, ilk)
         self.assertEqual((sonra[0]["surus_dk"], sonra[0]["erisim_tarihi"]), (360, "2026-12-24"))
 
+    def test_rota_istegi_azami_hizi_90_gonderir(self):
+        govdeler = []
+
+        def kaydet(url, govde=None):
+            govdeler.append(govde)
+            return _rota(url)
+
+        with tempfile.TemporaryDirectory() as d:
+            ajan1_ek.guzergah_sureleri_topla("2026-12-25", Path(d) / "o.json", kaydet, 0)
+        self.assertEqual(govdeler[0]["costing_options"]["truck"]["top_speed"], 90)
+
+    def test_kayitli_guzergahlarda_ortalama_hiz_90i_gecmez(self):
+        kayitli = json.loads(ajan1_ek.ONBELLEK.read_text(encoding="utf-8"))
+        self.assertEqual(len(kayitli), 56)
+        for ad, k in kayitli.items():
+            with self.subTest(guzergah=ad):
+                self.assertLessEqual(k["mesafe_km"] / (k["surus_dk"] / 60), 90)
+
     def test_yol_verisi_yoksa_paket_reddedilmez_ve_isaretlenir(self):
         def toplayici(hedefler, bugun_str, **_):
             return {"mgm_uyarilari": [], "kgm_yol_durumu": [], "yol_verisi_durumu": "alinamadi",
