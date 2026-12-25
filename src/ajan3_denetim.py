@@ -831,6 +831,11 @@ def denetim_raporu_markdown_olustur(mesaj_paketi, cikti_json_yolu=None):
         "",
         "---",
         "",
+        *(
+            ["> **Bugünkü yakıt fiyatı alınamadı.** Ücretlere yakıt farkı ve yakıt risk puanı eklenmedi.", ""]
+            if ozet.get("yakit_verisi_durumu") == "alinamadi"
+            else []
+        ),
         "## 1. Genel Denetim ve Kalite Kontrol Özeti",
         "",
         "| Metrik | Değer | Açıklama |",
@@ -1024,6 +1029,9 @@ def calistir(
     nihai_paket = teslim_paketi_olustur(
         ajan2_paketi, denetim_sonucu, musteri_bildirimleri, bagimsiz_dogrulama=bagimsiz_dogrulama
     )
+
+    if (ajan2_paketi.get("ozet") or {}).get("yakit_verisi_durumu") == "alinamadi":
+        nihai_paket["denetim_ozeti"]["yakit_verisi_durumu"] = "alinamadi"
 
     cikti_json_yol.parent.mkdir(parents=True, exist_ok=True)
     with cikti_json_yol.open("w", encoding="utf-8") as f:

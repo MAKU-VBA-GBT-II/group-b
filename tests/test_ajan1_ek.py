@@ -1,0 +1,124 @@
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+KOK = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(KOK / "src"))
+
+import ajan1_alma  # noqa: E402
+import ajan1_ek  # noqa: E402
+
+
+def _hava(url, govde=None):
+    return {"daily": {
+        "time": ["2026-12-25", "2026-12-26"],
+        "precipitation_sum": [1.0, None],
+        "snowfall_sum": [0.0, 0.0],
+        "wind_gusts_10m_max": [30.0, 30.0],
+        "temperature_2m_min": [-2.0, -2.0],
+    }}
+
+
+def _rota(url, govde=None):
+    # "_p~iF~ps|U_ulLnnqC": polyline biçiminin bilinen örneği (iki nokta)
+    return {"trip": {"summary": {"length": 450.4, "time": 21600}, "legs": [{"shape": "_p~iF~ps|U_ulLnnqC"}]}}
+
+
+def _kapali(url, govde=None):
+    raise OSError("kapalı")
+
+
+def _yakit_listesi():
+    return [{"il": "Ankara", "urun": "motorin", "fiyat_tl": 80.0, "birim": "TL/LT", "kaynak": "AKARYAKIT",
+             "kaynak_url": "https://ornek.test", "erisim_tarihi": "2026-12-25"}]
+
+
+class Ajan1EkTestleri(unittest.TestCase):
+    def test_hava_eksik_olcumlu_gunu_yazmaz(self):
+        kayitlar = ajan1_ek.hava_tahmini_topla("2026-12-25", iste=_hava)
+        self.assertEqual(len(kayitlar), 8)
+        self.assertEqual(kayitlar[0]["en_dusuk_sicaklik_c"], -2.0)
+
+    def test_guzergah_kaydi_servis_kapaliyken_eski_tarihiyle_kullanilir(self):
+        with tempfile.TemporaryDirectory() as d:
+            yol = Path(d) / "onbellek.json"
+            ilk = ajan1_ek.guzergah_sureleri_topla("2026-12-24", yol, _rota, 0)
+            sonra = ajan1_ek.guzergah_sureleri_topla("2026-12-25", yol, _kapali, 0)
+        self.assertEqual(len(ilk), 56)
+        self.assertEqual(sonra, ilk)
+        self.assertEqual((sonra[0]["surus_dk"], sonra[0]["erisim_tarihi"]), (360, "2026-12-24"))
+
+    def test_rota_istegi_kamyon_ayarlarini_gonderir(self):
+        govdeler = []
+
+        def kaydet(url, govde=None):
+            govdeler.append(govde)
+            return _rota(url)
+
+        with tempfile.TemporaryDirectory() as d:
+            ajan1_ek.guzergah_sureleri_topla("2026-12-25", Path(d) / "o.json", kaydet, 0)
+        self.assertEqual(govdeler[0]["costing_options"]["truck"],
+                         {"top_speed": 90, "weight": 16, "height": 3.8, "length": 10, "width": 2.5})
+
+    def test_kayitli_guzergahlarda_ortalama_hiz_90i_gecmez(self):
+        kayitli = json.loads(ajan1_ek.ONBELLEK.read_text(encoding="utf-8"))
+        self.assertEqual(len(kayitli), 56)
+        for ad, k in kayitli.items():
+            with self.subTest(guzergah=ad):
+                self.assertLessEqual(k["mesafe_km"] / (k["surus_dk"] / 60), 90)
+
+    def test_rota_cizgisi_cozulur(self):
+        self.assertEqual(ajan1_ek.cizgi_coz("_p~iF~ps|U_ulLnnqC"), [[3.85, -12.02], [4.07, -12.095]])
+
+    def test_kayitli_guzergahlarda_rota_cizgisi_var(self):
+        kayitli = json.loads(ajan1_ek.ONBELLEK.read_text(encoding="utf-8"))
+        for ad, k in kayitli.items():
+            with self.subTest(guzergah=ad):
+                cizgi = k.get("rota_cizgisi", [])
+                self.assertGreater(len(cizgi), 2)
+                # uçlar il merkezlerine yakın olmalı (yanlış ölçekli çözümü yakalar)
+                for nokta, il in ((cizgi[0], k["cikis"]), (cizgi[-1], k["varis"])):
+                    self.assertLess(abs(nokta[0] - ajan1_ek.MERKEZLER[il][0]), 0.1)
+                    self.assertLess(abs(nokta[1] - ajan1_ek.MERKEZLER[il][1]), 0.1)
+
+    def test_yol_verisi_yoksa_paket_reddedilmez_ve_isaretlenir(self):
+        def toplayici(hedefler, bugun_str, **_):
+            return {"mgm_uyarilari": [], "kgm_yol_durumu": [], "yol_verisi_durumu": "alinamadi",
+                    "akaryakit_fiyatlari": _yakit_listesi()}, {}
+
+        with tempfile.TemporaryDirectory() as d:
+            cikti = Path(d) / "a1.json"
+            kod, _ = ajan1_alma.calistir(cikti, ham_cikti_yolu=None, toplayici_fn=toplayici,
+                                         ek_toplayici_fn=lambda t: {"hava_tahmini": []})
+            paket = json.loads(cikti.read_text(encoding="utf-8"))
+        self.assertEqual(kod, 0)
+        self.assertEqual(paket["veri"]["yol_verisi_durumu"], "alinamadi")
+
+    def test_yakit_alinamazsa_rapor_bunu_yazar(self):
+        def toplayici(hedefler, bugun_str, **_):
+            return {"mgm_uyarilari": [], "kgm_yol_durumu": [], "akaryakit_fiyatlari": [],
+                    "yakit_verisi_durumu": "alinamadi"}, {}
+
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            kod, _ = ajan1_alma.calistir(d / "a1.json", ham_cikti_yolu=None, toplayici_fn=toplayici)
+            self.assertEqual(kod, 0)
+            for komut in (
+                ["src/ajan2_risk.py", "--ajan1-json", str(d / "a1.json"), "--cikti-json", str(d / "a2.json"),
+                 "--cikti-csv", str(d / "a2.csv")],
+                ["src/ajan3_denetim.py", "--ajan2-json", str(d / "a2.json"), "--ajan1-json", str(d / "a1.json"),
+                 "--cikti", str(d / "a3.json")],
+            ):
+                sonuc = subprocess.run([sys.executable, *komut], cwd=KOK, capture_output=True, text=True,
+                                       encoding="utf-8", env={**os.environ, "PYTHONIOENCODING": "utf-8"})
+                self.assertEqual(sonuc.returncode, 0, msg=sonuc.stdout + sonuc.stderr)
+            rapor = (d / "ajan3_rapor.md").read_text(encoding="utf-8")
+        self.assertIn("Bugünkü yakıt fiyatı alınamadı", rapor)
+
+
+if __name__ == "__main__":
+    unittest.main()
