@@ -92,7 +92,7 @@ Bu bölümler yoksa paket geçerliliğini korur; varsa Ajan 2 bunları doğrular
 ```
 
 - `yol_verisi_durumu`: yalnız KGM alınamadığında `"alinamadi"`; bu durumda `kgm_yol_durumu` boş ya da yoktur. "Kapalı yol yok" için alan yazılmaz, liste boş bırakılır.
-- `guzergah_sureleri[]`: yalnız **net sürüş** dakikası; mola ve dinlenmeyi Ajan 2 ekler. `iller` isteğe bağlıdır, yoksa `data/guzergah_illeri.csv` kullanılır.
+- `guzergah_sureleri[]`: yalnız **net sürüş** dakikası; mola ve dinlenmeyi Ajan 2 ekler. `iller` isteğe bağlıdır, yoksa `data/guzergah_illeri.csv` kullanılır. `rota_cizgisi` (#141, isteğe bağlı): sırayla `[enlem, boylam]` noktaları, yaklaşık 1 km aralıkla; kapalı yol kontrolü için gereklidir.
 - `hava_tahmini[]`: il ve gün başına bir kayıt; dört ölçüm de zorunludur (yoksa `0` değil, kayıt hiç yazılmaz).
 
 ---
@@ -167,7 +167,7 @@ Ajan 2 (Risk Analiz Motoru), Ajan 1 dış verilerini şirket içi sentetik sevki
 
 ### 3.1 Ek Alanlar
 - `sure_dokumu` (#133): `yontem` (`harita`|`planlanan_sure`), `surus_dk`, `mola_dk`, `dinlenme_dk`, `yukleme_bosaltma_dk`, `gecikme_dk`, `toplam_dk`, `tahmini_varis`, `aciklama`. `tahmini_teslim_suresi_saat` = `toplam_dk ÷ 60`.
-- Yalnız `--hesap v2` ile: `hava` (`dayanak`, `guven`, `cikis_gunu`, `varis_gunu`, `eksik_tahminler`), `yakit` (`normal_fiyat_tl`, `iller[]`, `en_ucuz`, `en_pahali`, `fiyat_tarihi`, `tuketim`), `ozet.hesap_surumu`, `ozet.reddedilen_sevkiyat`, `ozet.reddedilenler`. `ozet.toplam_sevkiyat` reddedilen kayıtları içermez. Kurallar: `skills/ajan2-isleme/SKILL.md`.
+- Yalnız `--hesap v2` ile: `hava` (`dayanak`, `guven`, `cikis_gunu`, `varis_gunu`, `eksik_tahminler`), `yakit` (`normal_fiyat_tl`, `iller[]`, `en_ucuz`, `en_pahali`, `fiyat_tarihi`, `tuketim`), `ozet.hesap_surumu`, `ozet.reddedilen_sevkiyat`, `ozet.reddedilenler`. `yol_kontrolu` (#141: `yontem` `rota_cizgisi`|`rota_cizgisi_yok`, `esik_km`, `hesaplanamayan[]`) ve `ozet.etkisi_hesaplanamayan_yollar[]` (`guzergah`, `neden`; raporda gösterilmelidir). `ozet.toplam_sevkiyat` reddedilen kayıtları içermez. Kurallar: `skills/ajan2-isleme/SKILL.md`.
 
 ---
 

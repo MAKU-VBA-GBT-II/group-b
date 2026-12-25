@@ -23,6 +23,8 @@ VERI_DIZINI = KOK_DIZIN / "data"
 # #131 ve #132 tabloları; dosya yoksa ilgili hesap yapılmaz ve çıktıda belirtilir.
 VARSAYILAN_GUZERGAH_ILLERI = VERI_DIZINI / "guzergah_illeri.csv"
 VARSAYILAN_ARAC_TABLOSU = VERI_DIZINI / "arac_tipleri.csv"
+# #141: bültende geçen yolların koordinatları (v2 kapalı yol kontrolü).
+VARSAYILAN_YOL_KONUMLARI = VERI_DIZINI / "kgm_yol_koordinatlari.csv"
 HESAP_SURUMLERI = ("v1", "v2")
 
 BEKLENEN_SEVKIYAT_SUTUNLARI = [
@@ -52,6 +54,7 @@ KGM_ETKI = {
     "tek_serit": {"risk": 15, "gecikme_saat": 4.0},
 }
 
+# Yalnız v1; v2 rota çizgisine uzaklığı kullanır (#141).
 # KGM bültenlerindeki bilinen geçit/otoyol koridorlarının etkilediği lojistik merkezler
 KORIDOR_SEHIR_HARITASI = {
     "pozanti": {"Ankara", "Adana", "Gaziantep"},
@@ -324,6 +327,50 @@ def _ek_bolumleri_dogrula(veri):
                 _tarih_cozumle(k[alan])
             if not _url_gecerli_mi(k.get("kaynak_url")):
                 raise GeriGonderimHatasi(f"{yer} geçerli 'kaynak_url' içermiyor.", [f"{yer}.kaynak_url"])
+            if bolum == "guzergah_sureleri" and k.get("rota_cizgisi") is not None:
+                _rota_cizgisi_dogrula(k["rota_cizgisi"], f"{yer}.rota_cizgisi")
+
+
+def _rota_cizgisi_dogrula(cizgi, yer):
+    """Rota çizgisi (#141): en az iki [enlem, boylam] noktası."""
+    gecerli = isinstance(cizgi, list) and len(cizgi) >= 2 and all(
+        isinstance(n, (list, tuple)) and len(n) == 2
+        and all(isinstance(x, (int, float)) and math.isfinite(x) for x in n)
+        and abs(n[0]) <= 90 and abs(n[1]) <= 180
+        for n in cizgi
+    )
+    if not gecerli:
+        raise GeriGonderimHatasi(f"{yer} en az iki [enlem, boylam] noktası içermelidir.", [yer])
+
+
+def _kapali_yollar_v2(kgm_yollari, guzergah):
+    """
+    v2 kapalı yol kontrolü (#141): bültendeki her yolun rota çizgisine uzaklığına bakar.
+    `kgm_yollari`: (KGM kaydı, tablo kaydı veya None). Koordinatı olmayan yol için tahmin
+    yapılmaz. Dönüş: (etkileyen kayıtlar, puanlananlar, çıktıya yazılacak özet).
+    """
+    cizgi = (guzergah or {}).get("rota_cizgisi")
+    bilgi = {"yontem": "rota_cizgisi", "esik_km": hesap.YOL_YAKINLIK_KM, "hesaplanamayan": []}
+    if not cizgi:
+        bilgi["yontem"] = "rota_cizgisi_yok"
+        return [], [], bilgi
+    etkileyen, yol_basina, sonuclar = [], {}, {}
+    for kayit, konum in kgm_yollari:
+        if konum is None:
+            continue  # özet.etkisi_hesaplanamayan_yollar içinde bir kez yazılır
+        yol = konum["yol"]
+        if yol not in sonuclar:
+            sonuclar[yol] = hesap.kapali_yol_etkisi(konum["noktalar"], cizgi)[0]
+        if sonuclar[yol] == "belirsiz":
+            if kayit["guzergah"] not in bilgi["hesaplanamayan"]:
+                bilgi["hesaplanamayan"].append(kayit["guzergah"])
+        elif sonuclar[yol] == "etkilenir":
+            etkileyen.append(kayit)
+            # Aynı yolun iki kesimi tek engeldir: yol başına en ağır kayıt puanlanır.
+            onceki = yol_basina.get(yol)
+            if onceki is None or _kgm_etkisi(kayit)["risk"] > _kgm_etkisi(onceki)["risk"]:
+                yol_basina[yol] = kayit
+    return etkileyen, list(yol_basina.values()), bilgi
 
 
 def _kgm_etkilenen_sehirler(guzergah_metni):
@@ -457,6 +504,7 @@ def isle_risk_analizi(
     analiz_gunu=None,
     guzergah_illeri=None,
     araclar=None,
+    yol_konumlari=None,
 ):
     """
     İşleme Skill'i: Ajan 1 dış verilerini şirket içi sentetik sevkiyatlarla birleştirir,
@@ -506,6 +554,14 @@ def isle_risk_analizi(
     for k in veri["kgm_yol_durumu"]:
         etkilenen = _kgm_etkilenen_sehirler(k["guzergah"])
         kgm_kayitlari.append((k, {metin_normallestir(s) for s in etkilenen}))
+    kgm_yollari, yol_onbellegi = [], {}
+    if v2:
+        if yol_konumlari is None:
+            yol_konumlari = hesap.yol_konumlari_oku(VARSAYILAN_YOL_KONUMLARI)
+        kgm_yollari = [
+            (k, hesap.yol_konumu_bul(k["guzergah"], yol_konumlari, metin_normallestir))
+            for k in veri["kgm_yol_durumu"]
+        ]
 
     sevkiyat_sonuclari = []
     rota_istatistik = defaultdict(lambda: {"adet": 0, "toplam_risk": 0, "yuksek_risk_adet": 0})
@@ -656,18 +712,26 @@ def isle_risk_analizi(
         # Aynı şehre bağlanan kapanışlar alternatif güzergahlardır, gecikmeleri üst üste
         # binmez: rotanın her ucu için yalnızca en ağır kayıt puanlanır; iki ucu birden
         # etkileyen tek kayıt bir kez sayılır. Eşleşen tüm kayıtlar dayanak olarak kalır.
+        # v2 şehir eşleşmesi yerine rota çizgisine uzaklığı kullanır (#141).
+        yol_kontrolu = None
         if mod == "kara" and uyari_uygula and yol_gecerli:
-            eslesenler = [
-                k for k, etkilenen_normlar in kgm_kayitlari
-                if cikis_norm in etkilenen_normlar or varis_norm in etkilenen_normlar
-            ]
-            sayilanlar = []
-            for sehir_norm in dict.fromkeys((cikis_norm, varis_norm)):
-                uc_kayitlari = [k for k, normlar in kgm_kayitlari if sehir_norm in normlar]
-                if uc_kayitlari:
-                    en_agir = max(uc_kayitlari, key=lambda k: _kgm_etkisi(k)["risk"])
-                    if not any(en_agir is k for k in sayilanlar):
-                        sayilanlar.append(en_agir)
+            if v2:
+                rota_anahtari = (cikis_norm, varis_norm)
+                if rota_anahtari not in yol_onbellegi:
+                    yol_onbellegi[rota_anahtari] = _kapali_yollar_v2(kgm_yollari, guzergah)
+                eslesenler, sayilanlar, yol_kontrolu = yol_onbellegi[rota_anahtari]
+            else:
+                eslesenler = [
+                    k for k, etkilenen_normlar in kgm_kayitlari
+                    if cikis_norm in etkilenen_normlar or varis_norm in etkilenen_normlar
+                ]
+                sayilanlar = []
+                for sehir_norm in dict.fromkeys((cikis_norm, varis_norm)):
+                    uc_kayitlari = [k for k, normlar in kgm_kayitlari if sehir_norm in normlar]
+                    if uc_kayitlari:
+                        en_agir = max(uc_kayitlari, key=lambda k: _kgm_etkisi(k)["risk"])
+                        if not any(en_agir is k for k in sayilanlar):
+                            sayilanlar.append(en_agir)
             for k in sayilanlar:
                 yol_durumu = metin_normallestir(k.get("durum", ""))
                 etki = _kgm_etkisi(k)
@@ -723,6 +787,8 @@ def isle_risk_analizi(
             sonuc["yakit"] = yakit_bilgisi
         if hava_bilgisi:
             sonuc["hava"] = hava_bilgisi
+        if yol_kontrolu:
+            sonuc["yol_kontrolu"] = yol_kontrolu
         sevkiyat_sonuclari.append(sonuc)
 
     aktifler = [r for r in sevkiyat_sonuclari if r["durum"] != "iptal"]
@@ -766,6 +832,10 @@ def isle_risk_analizi(
         ozet["hesap_surumu"] = "v2"
         ozet["reddedilen_sevkiyat"] = len(reddedilenler)
         ozet["reddedilenler"] = reddedilenler
+        ozet["etkisi_hesaplanamayan_yollar"] = [
+            {"guzergah": g, "neden": "Yolun koordinatı bilinmiyor; bu yolun etkisi hesaplanamadı."}
+            for g in dict.fromkeys(k["guzergah"] for k, konum in kgm_yollari if konum is None)
+        ]
         # Sabit baz fiyat v2'de kullanılmaz; ona dayanan çarpan özette yer almaz.
         del ozet["genel_yakit_carpani"]
 
