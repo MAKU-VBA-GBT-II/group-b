@@ -354,6 +354,10 @@ class KapaliYolTestleri(unittest.TestCase):
             with self.subTest(bozuk=bozuk), self.assertRaises(ajan2_risk.GeriGonderimHatasi):
                 ajan2_risk._rota_cizgisi_dogrula(bozuk, "rota_cizgisi")
 
+    def test_ekli_yol_adi_da_bulunur(self):
+        kayit = h.yol_konumu_bul("Aydın-Denizli Otoyolunun 0-1 ile 16-17.km.leri", self.TABLO, norm)
+        self.assertEqual(kayit["yol"], "Aydın-Denizli Otoyolu")
+
     def test_tablodaki_yollar_kendi_adiyla_bulunur(self):
         for satir in self.TABLO:
             with self.subTest(yol=satir["yol"]):
