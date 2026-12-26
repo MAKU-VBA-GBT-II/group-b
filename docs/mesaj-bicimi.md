@@ -93,6 +93,7 @@ Bu bölümler yoksa paket geçerliliğini korur; varsa Ajan 2 bunları doğrular
 
 - `yol_verisi_durumu`: yalnız KGM alınamadığında `"alinamadi"`; bu durumda `kgm_yol_durumu` boş ya da yoktur. "Kapalı yol yok" için alan yazılmaz, liste boş bırakılır.
 - `guzergah_sureleri[]`: yalnız **net sürüş** dakikası; mola ve dinlenmeyi Ajan 2 ekler. `iller` isteğe bağlıdır, yoksa `data/guzergah_illeri.csv` kullanılır. `rota_cizgisi` (#141, isteğe bağlı): sırayla `[enlem, boylam]` noktaları, yaklaşık 1 km aralıkla; kapalı yol kontrolü için gereklidir.
+- `feribotlu_guzergahlar[]` (#143, isteğe bağlı): İstanbul'un 14 güzergâhının Eskihisar-Topçular üzerinden olan hâli. Alanlar `guzergah_sureleri[]` ile aynıdır; `mesafe_km`, `surus_dk` ve `rota_cizgisi` iki kara parçasının toplamıdır. Feribot geçişi ve ücreti **eklenmez**, onları Ajan 2 ekler. `mesafe_km` bir ondalıkla yazılırsa maliyet farkı daha doğru çıkar.
 - `hava_tahmini[]`: il ve gün başına bir kayıt; dört ölçüm de zorunludur (yoksa `0` değil, kayıt hiç yazılmaz).
 
 ---
@@ -168,6 +169,12 @@ Ajan 2 (Risk Analiz Motoru), Ajan 1 dış verilerini şirket içi sentetik sevki
 ### 3.1 Ek Alanlar
 - `sure_dokumu` (#133): `yontem` (`harita`|`planlanan_sure`), `surus_dk`, `mola_dk`, `dinlenme_dk`, `yukleme_bosaltma_dk`, `gecikme_dk`, `toplam_dk`, `tahmini_varis`, `aciklama`. `tahmini_teslim_suresi_saat` = `toplam_dk ÷ 60`.
 - Yalnız `--hesap v2` ile: `hava` (`dayanak`, `guven`, `cikis_gunu`, `varis_gunu`, `eksik_tahminler`), `yakit` (`normal_fiyat_tl`, `iller[]`, `en_ucuz`, `en_pahali`, `fiyat_tarihi`, `tuketim`), `ozet.hesap_surumu`, `ozet.reddedilen_sevkiyat`, `ozet.reddedilenler`. `yol_kontrolu` (#141: `yontem` `rota_cizgisi`|`rota_cizgisi_yok`, `esik_km`, `hesaplanamayan[]`) ve `ozet.etkisi_hesaplanamayan_yollar[]` (`guzergah`, `neden`; raporda gösterilmelidir). `ozet.toplam_sevkiyat` reddedilen kayıtları içermez. Kurallar: `skills/ajan2-isleme/SKILL.md`.
+
+- `gecis_karsilastirma` (#143, yalnız v2 ve bir ucu İstanbul olan karayolu seferleri; şirket içidir, müşteri mesajına konmaz):
+  - `kara` / `feribot`: `mesafe_km`, `yakit_litre`, `yakit_tl`, `gecis_ucreti_tl`, `gecisler[]`, `toplam_tl`, `sure_dk` (sürüş + feribotta 34 dk geçiş; bekleme, mola ve dinlenme hariç).
+  - `kar_farki_tl` = kara − feribot toplamı, `sure_farki_dk` = feribot − kara süresi, `oneri` (`kara`|`feribot`; eşitlikte `kara`), `oneri_aciklamasi`, `arac_sinifi`, `ucret_tarihi`, `ucret_kaynaklari[]`.
+  - Bir taraf hesaplanamazsa o taraf, `kar_farki_tl`, `sure_farki_dk` ve `oneri` `null` olur; neden `eksik` alanındadır.
+  - `oneri: "feribot"` ise `sure_dokumu`, `hava.varis_gunu`, `yakit.tuketim` ve `yol_kontrolu` feribotlu güzergâhla hesaplanır; `sure_dokumu` içine `feribot_gecis_dk` eklenir ve toplama girer.
 
 ---
 

@@ -23,6 +23,8 @@ VERI_DIZINI = KOK_DIZIN / "data"
 # #131 ve #132 tabloları; dosya yoksa ilgili hesap yapılmaz ve çıktıda belirtilir.
 VARSAYILAN_GUZERGAH_ILLERI = VERI_DIZINI / "guzergah_illeri.csv"
 VARSAYILAN_ARAC_TABLOSU = VERI_DIZINI / "arac_tipleri.csv"
+# #143: köprü ve feribot ücretleri (v2 feribot/kara karşılaştırması).
+VARSAYILAN_GECIS_UCRETLERI = VERI_DIZINI / "gecis_ucretleri.csv"
 # #141: bültende geçen yolların koordinatları (v2 kapalı yol kontrolü).
 VARSAYILAN_YOL_KONUMLARI = VERI_DIZINI / "kgm_yol_koordinatlari.csv"
 HESAP_SURUMLERI = ("v1", "v2")
@@ -291,6 +293,7 @@ YOL_VERISI_ALINAMADI = "alinamadi"
 # Ajan 1'in isteğe bağlı bölümleri: (zorunlu metin alanları, sayısal alanlar, tarih alanları)
 EK_BOLUMLER = {
     "guzergah_sureleri": (("cikis", "varis"), ("mesafe_km", "surus_dk"), ("erisim_tarihi",)),
+    "feribotlu_guzergahlar": (("cikis", "varis"), ("mesafe_km", "surus_dk"), ("erisim_tarihi",)),
     "hava_tahmini": (
         ("il",),
         ("yagis_mm", "kar_cm", "ruzgar_hamle_kmh", "en_dusuk_sicaklik_c"),
@@ -299,8 +302,11 @@ EK_BOLUMLER = {
 }
 
 
+GUZERGAH_BOLUMLERI = ("guzergah_sureleri", "feribotlu_guzergahlar")
+
+
 def _ek_bolumleri_dogrula(veri):
-    """Güzergâh süreleri (#133) ve hava tahmini (#129) bölümlerini, varsa, doğrular."""
+    """Güzergâh süreleri (#133), feribotlu güzergâh (#143) ve hava tahmini (#129) bölümlerini, varsa, doğrular."""
     for bolum, (metinler, sayilar, tarihler) in EK_BOLUMLER.items():
         kayitlar = veri.get(bolum)
         if kayitlar is None:
@@ -320,14 +326,14 @@ def _ek_bolumleri_dogrula(veri):
                 except (TypeError, ValueError) as exc:
                     raise GeriGonderimHatasi(f"{yer}.{alan} sayı değil: {k[alan]!r}", [f"{yer}.{alan}"]) from exc
                 if not math.isfinite(deger) or (deger < 0 and alan != "en_dusuk_sicaklik_c") or (
-                    bolum == "guzergah_sureleri" and deger == 0
+                    bolum in GUZERGAH_BOLUMLERI and deger == 0
                 ):
                     raise GeriGonderimHatasi(f"{yer}.{alan} geçersiz değer: {deger}", [f"{yer}.{alan}"])
             for alan in tarihler:
                 _tarih_cozumle(k[alan])
             if not _url_gecerli_mi(k.get("kaynak_url")):
                 raise GeriGonderimHatasi(f"{yer} geçerli 'kaynak_url' içermiyor.", [f"{yer}.kaynak_url"])
-            if bolum == "guzergah_sureleri" and k.get("rota_cizgisi") is not None:
+            if bolum in GUZERGAH_BOLUMLERI and k.get("rota_cizgisi") is not None:
                 _rota_cizgisi_dogrula(k["rota_cizgisi"], f"{yer}.rota_cizgisi")
 
 
@@ -462,6 +468,33 @@ def _yakit_hesabi_v2(sevkiyat, veri, guzergah, guzergah_illeri, araclar, analiz_
     return bilgi, bool(cikis_satiri and cikis_satiri["sinif"] == "pahali"), eklenen, None
 
 
+def _gecis_karsilastirma_v2(sevkiyat, veri, guzergah, araclar, gecis_ucretleri, analiz_gunu, genel_erisim):
+    """
+    İstanbul karayolu seferinde feribot/kara karşılaştırması (#143). Feribot önerilirse sefer
+    feribotlu güzergâhla planlanır. Dönüş: (karşılaştırma veya None, planlanan güzergâh).
+    """
+    cikis, varis = metin_normallestir(sevkiyat["cikis_sehri"]), metin_normallestir(sevkiyat["varis_sehri"])
+    if sevkiyat["tasima_modu"] != "kara" or (cikis == hesap.FERIBOT_SEHRI) == (varis == hesap.FERIBOT_SEHRI):
+        return None, guzergah
+    yuk = float(sevkiyat["agirlik_kg"])
+    arac = hesap.arac_sec(yuk, araclar, sevkiyat.get("arac_tipi", ""))[0] if araclar else None
+    fiyat = next(
+        (float(y["fiyat_tl"]) for y in veri["akaryakit_fiyatlari"]
+         if metin_normallestir(y["il"]) == cikis
+         and _tarih_cozumle(y.get("erisim_tarihi", genel_erisim)) == analiz_gunu),
+        None,
+    )
+    feribotlu, _ = hesap.guzergah_bul(
+        veri.get("feribotlu_guzergahlar"), sevkiyat["cikis_sehri"], sevkiyat["varis_sehri"], metin_normallestir
+    )
+    sonuc = hesap.gecis_karsilastir(
+        guzergah, feribotlu, arac, yuk, fiyat, gecis_ucretleri, _tarih_cozumle(sevkiyat["tarih"])
+    )
+    if sonuc["oneri"] == "feribot":
+        guzergah = {**feribotlu, "feribot_gecis_dk": hesap.FERIBOT_GECIS_DK}
+    return sonuc, guzergah
+
+
 def _hava_etkisi_v2(il, gun, referans_gunu, mgm_il_uyarilari, tahminler, genel_erisim):
     """
     Bir ilin belirli bir gündeki hava riski (#129). MGM uyarısı ile tahmin aynı havayı
@@ -505,6 +538,7 @@ def isle_risk_analizi(
     guzergah_illeri=None,
     araclar=None,
     yol_konumlari=None,
+    gecis_ucretleri=None,
 ):
     """
     İşleme Skill'i: Ajan 1 dış verilerini şirket içi sentetik sevkiyatlarla birleştirir,
@@ -588,6 +622,11 @@ def isle_risk_analizi(
             hesap.guzergah_bul(veri.get("guzergah_sureleri"), cikis, varis, metin_normallestir)
             if mod == "kara" else (None, False)
         )
+        gecis_bilgisi = None
+        if v2 and durum != "iptal":
+            gecis_bilgisi, guzergah = _gecis_karsilastirma_v2(
+                s, veri, guzergah, araclar or [], gecis_ucretleri or [], analiz_gunu, genel_erisim
+            )
         yakit_bilgisi = None
         if v2 and durum == "iptal":
             guncel_ucret = baz_ucret
@@ -716,7 +755,7 @@ def isle_risk_analizi(
         yol_kontrolu = None
         if mod == "kara" and uyari_uygula and yol_gecerli:
             if v2:
-                rota_anahtari = (cikis_norm, varis_norm)
+                rota_anahtari = (cikis_norm, varis_norm, bool((guzergah or {}).get("feribot_gecis_dk")))
                 if rota_anahtari not in yol_onbellegi:
                     yol_onbellegi[rota_anahtari] = _kapali_yollar_v2(kgm_yollari, guzergah)
                 eslesenler, sayilanlar, yol_kontrolu = yol_onbellegi[rota_anahtari]
@@ -787,6 +826,8 @@ def isle_risk_analizi(
             sonuc["yakit"] = yakit_bilgisi
         if hava_bilgisi:
             sonuc["hava"] = hava_bilgisi
+        if gecis_bilgisi:
+            sonuc["gecis_karsilastirma"] = gecis_bilgisi
         if yol_kontrolu:
             sonuc["yol_kontrolu"] = yol_kontrolu
         sevkiyat_sonuclari.append(sonuc)
@@ -967,6 +1008,7 @@ def teslim_paketi_hazirla(
         "gecikme_dk",
         "tahmini_varis",
         "sure_aciklamasi",
+        "gecis_onerisi",
     ]
     with cikti_csv_yolu.open("w", newline="", encoding="utf-8") as f:
         yazici = csv.DictWriter(f, fieldnames=csv_alanlari)
@@ -997,6 +1039,7 @@ def teslim_paketi_hazirla(
                     "surus_dk", "mola_dk", "dinlenme_dk", "yukleme_bosaltma_dk", "gecikme_dk", "tahmini_varis",
                 )},
                 "sure_aciklamasi": sure.get("aciklama", ""),
+                "gecis_onerisi": (r.get("gecis_karsilastirma") or {}).get("oneri_aciklamasi", ""),
             })
 
     return paket
@@ -1052,6 +1095,7 @@ def calistir(
     hesap_surumu="v1",
     guzergah_illeri_csv=VARSAYILAN_GUZERGAH_ILLERI,
     arac_csv=VARSAYILAN_ARAC_TABLOSU,
+    gecis_ucretleri_csv=VARSAYILAN_GECIS_UCRETLERI,
 ):
     """
     Ajan 2'nin Çekirdek akışı: alma → işleme → teslim.
@@ -1090,6 +1134,7 @@ def calistir(
             analiz_gunu=referans_tarih or date.today(),
             guzergah_illeri=hesap.guzergah_illeri_oku(guzergah_illeri_csv, metin_normallestir),
             araclar=hesap.arac_tablosu_oku(arac_csv),
+            gecis_ucretleri=hesap.gecis_ucretleri_oku(gecis_ucretleri_csv),
         )
         geri_gonderme = None
         if gelen_red:

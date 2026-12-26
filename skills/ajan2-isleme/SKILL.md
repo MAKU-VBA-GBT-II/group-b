@@ -54,6 +54,13 @@ Varsayılan `v1`'dir. `v2` yukarıdaki 1, 2, 3 ve 6. maddelerin yerine aşağıd
 5. **Araç ağırlığı (#131):** tüketim = boş + (dolu − boş) × yük ÷ kapasite; ücrete yalnız `litre × (çıkış ili fiyatı − normal fiyat)` eklenir. Araç tipi yazılmamışsa yükü taşıyan en küçük araç seçilir. Kapasiteyi aşan kayıt analize alınmaz, `ozet.reddedilenler` içinde nedeniyle listelenir.
 
 Tablolar: `data/guzergah_illeri.csv` (`cikis,varis,iller`; iller `;` ile) ve `data/arac_tipleri.csv` (`arac_tipi,bos_agirlik_kg,kapasite_kg,bos_tuketim_l100km,dolu_tuketim_l100km`; ek sütun olabilir). Dosya yoksa ortalama yalnız çıkış ve varış ilinden alınır, litre hesaplanmaz.
+6. **Feribot mu kara mı (#143, `gecis_karsilastirma`):** Bir ucu İstanbul olan karayolu seferinde iki seçeneğin maliyeti karşılaştırılır; ucuz olan önerilir.
+   - Maliyet = yakıt (çıkış ilinin o günkü fiyatı × araç ağırlığına göre litre) + geçiş ücreti. Müşteri ücreti iki seçenekte aynı olduğundan maliyet farkı kâr farkıdır; mutlak kâr ve saatlik maliyet yazılmaz.
+   - Kara yolunun Osmangazi Köprüsü'nden geçtiği **rota çizgisinden** bulunur (köprü ortasına en çok 1,5 km); köprüden geçiyorsa köprü ve Altınova çıkışı ücreti eklenir. Kuzey Marmara, Yavuz Sultan Selim Köprüsü ve Anadolu Otoyolu ücretleri hesapta yoktur.
+   - Feribot, Eskihisar-Topçular hattıdır: süreye 34 dk geçiş eklenir. İskelede bekleme bilinmediği için "en az" denir. Geçiş süresi mola sayılmaz.
+   - Ücretler `data/gecis_ucretleri.csv`'den, sevkiyat gününde geçerli en yeni tarifeyle alınır. Sütunlar: `gecis` (`osmangazi_koprusu`, `altinova_cikisi`, `eskihisar_topcular`), `arac_sinifi`, `aks_sayisi`, `ucret_tl`, `gecerlilik_tarihi`, `kaynak_url`; aynı aks sayısında farklı sınıf varsa isteğe bağlı `arac_tipi`. Araç tablosunda da `aks_sayisi` gerekir.
+   - Ücret, güzergâh ya da aks sayısı eksikse sayı uydurulmaz: o taraf `null`, neden `eksik` alanında, öneri yoktur ve sefer kara güzergâhıyla hesaplanır.
+   - Feribot önerilirse süre, mola, varış günü havası, yakıt ve kapalı yol kontrolü feribotlu güzergâhla yapılır.
 
 ## Örnek Kullanım
 > **Çapraz-OS:** Komutlar Windows, macOS ve Linux'ta aynıdır. `python`, etkin `.venv` ortamının Python'udur (Çekirdek ajanı `.venv` `PATH` önceliği ve `PYTHONUTF8=1` ile çalıştırır; `.venv` dışında macOS/Linux'ta `python3` gerekebilir). Yollar repo köküne göre ve `/` ile yazılır; betik bunları `pathlib.Path` ile çözer, sabit makine yolu kullanılmaz. JSON çıktıları UTF-8 BOM'suz yazılır.
