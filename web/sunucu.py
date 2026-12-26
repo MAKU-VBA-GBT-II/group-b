@@ -47,6 +47,7 @@ ARAC_TABLOSU = KOK / "data" / "arac_tipleri.csv"  # #131: Ajan 2 ile aynı tablo
 VENV_BIN = KOK / ".venv" / ("Scripts" if os.name == "nt" else "bin")
 
 sys.path.insert(0, str(KOK / "src"))
+import csv_oku  # noqa: E402
 from simulasyon import MESAFE_MATRISI, MOD_CARPANI, MOD_HIZ_KMH, VARSAYILAN_SEHIRLER, mesafe_getir  # noqa: E402
 
 SEHIRLER = list(VARSAYILAN_SEHIRLER)
@@ -184,11 +185,8 @@ def sablon_csv():
 
 
 def csv_okuyucu(metin):
-    """Virgüllü ya da noktalı virgüllü CSV'yi okur; ayraç başlık satırından seçilir."""
-    metin = metin.lstrip("﻿")
-    baslik = metin.split("\n", 1)[0]
-    ayrac = ";" if baslik.count(";") > baslik.count(",") else ","
-    return csv.DictReader(io.StringIO(metin), delimiter=ayrac)
+    """Virgüllü ya da noktalı virgüllü CSV okuyucusu (asıl okuma: web/csv_oku.py)."""
+    return csv_oku.okuyucu_olustur(metin)
 
 
 def sevkiyatlar_yaz(sid, satirlar):
@@ -275,7 +273,7 @@ def sevkiyat_dogrula(g, kod, mevcut_idler, sevkiyat_id=None):
     try:
         date.fromisoformat(tarih)
     except ValueError:
-        hatalar.append("tarih YYYY-AA-GG olmalı")
+        hatalar.append("tarih YYYY-AA-GG (2026-12-28) ya da GG.AA.YYYY (28.12.2026) biçiminde olmalı")
     cikis, varis, durum = al("cikis_sehri"), al("varis_sehri"), al("durum") or "zamaninda"
     mod = al("tasima_modu") or KARAYOLU  # sütun yoksa ya da boşsa kayıt karayolu sayılır
     if mod != KARAYOLU:
@@ -1166,7 +1164,7 @@ class Isleyici(BaseHTTPRequestHandler):
                 sevkiyatlar_yaz(sid, liste + yeni)
                 return self._gonder(201, {"eklenen": len(yeni)})
             if yontem == "POST" and alt == "ice-aktar":
-                okuyucu = csv_okuyucu(str(g.get("csv", "")))
+                okuyucu = csv_oku.okuyucu_olustur(g.get("csv", ""))
                 eksik = [s for s in ZORUNLU_SUTUNLAR if s not in (okuyucu.fieldnames or [])]
                 if eksik:
                     raise IstekHatasi(
@@ -1177,7 +1175,7 @@ class Isleyici(BaseHTTPRequestHandler):
                 eklenen, hatalar = [], []
                 for no, satir in enumerate(okuyucu, start=2):
                     try:
-                        eklenen.append(sevkiyat_dogrula(satir, kod, idler))
+                        eklenen.append(sevkiyat_dogrula(csv_oku.satir_duzelt(satir, SEHIRLER), kod, idler))
                         idler.add(eklenen[-1]["sevkiyat_id"])
                     except IstekHatasi as h:
                         hatalar.append(f"satır {no}: {h}")
