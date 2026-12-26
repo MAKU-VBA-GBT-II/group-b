@@ -657,7 +657,7 @@ def bagimsiz_risk_hesapla(
     veri = ajan1_paketi["veri"]
     genel_erisim = str(ajan1_paketi.get("uretim_zamani", ""))[:10]
     referans_gunu_tum = _tarih_cozumle(ajan1_paketi.get("uretim_zamani"))
-    analiz_gunu = analiz_gunu or referans_gunu_tum
+    analiz_gunu = analiz_gunu or date.today()
     yol_verisi_var = veri.get("yol_verisi_durumu") != "alinamadi"
     guzergahlar = veri.get("guzergah_sureleri") or []
     guzergah_illeri = guzergah_illeri or {}
@@ -1439,6 +1439,7 @@ def calistir(
     cikti_md_yolu=None,
     kritik_esik=65,
     referans_tarih=None,
+    analiz_tarihi=None,
     max_yas_gun=7,
     zorunlu_kaynaklar=None,
     max_ort_risk=None,
@@ -1523,7 +1524,7 @@ def calistir(
             sevkiyat_kayitlari,
             ufuk_gun=ufuk_gun,
             hesap_surumu=hesap_surumu,
-            analiz_gunu=referans_tarih,
+            analiz_gunu=analiz_tarihi or referans_tarih,
             guzergah_illeri=guzergah_tablo,
             araclar=arac_tablo,
         )
@@ -1641,6 +1642,13 @@ def main():
         help="Tazelik denetimi için referans tarih YYYY-MM-DD (varsayılan: bugün)",
     )
     parser.add_argument(
+        "--analiz-tarihi",
+        type=str,
+        default=None,
+        help="Bağımsız v2 yakıt denetimi için analiz günü YYYY-MM-DD "
+        "(varsayılan: bugün; --referans-tarih tazelik kontrolünden ayrıdır)",
+    )
+    parser.add_argument(
         "--max-ort-risk",
         type=float,
         default=None,
@@ -1660,6 +1668,7 @@ def main():
         return
 
     ref_tarih = date.fromisoformat(args.referans_tarih) if args.referans_tarih else None
+    analiz_tarihi = date.fromisoformat(args.analiz_tarihi) if args.analiz_tarihi else None
     zorunlu_kaynaklar = (
         [k.strip() for k in args.zorunlu_kaynaklar.split(",") if k.strip()]
         if args.zorunlu_kaynaklar
@@ -1685,6 +1694,7 @@ def main():
             cikti_md_yolu=args.cikti_md,
             kritik_esik=args.esik,
             referans_tarih=ref_tarih,
+            analiz_tarihi=analiz_tarihi,
             max_yas_gun=args.max_yas_gun,
             zorunlu_kaynaklar=zorunlu_kaynaklar,
             max_ort_risk=args.max_ort_risk,

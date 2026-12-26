@@ -706,6 +706,54 @@ class TestAjan3V2BagimsizDenetim(unittest.TestCase):
             )
         self.assertEqual(ctx.exception.hata_kodu, "ERR_RECOMPUTE_MISMATCH")
 
+    def test_36_v2_analiz_tarihi_ve_ajan1_uretim_gunu_farkli(self):
+        """PR #142 inceleme: Ajan 1 uretim_zamani ile analiz günü farklıyken v2 denetimi geçmelidir."""
+        # 1. Varsayılan analiz_gunu (None) Ajan 2'deki gibi date.today() olmalıdır.
+        bugun = date.today()
+        ajan1, sevkiyatlar, araclar = self._v2_fixture()
+        # Ajan 1 uretim_zamani geçmiş bir gün (2026-12-24), analiz günü ise bugün:
+        import ajan2_risk
+        analiz = ajan2_risk.isle_risk_analizi(
+            ajan1, sevkiyatlar, hesap_surumu="v2", analiz_gunu=bugun, araclar=araclar,
+        )
+        paket = {
+            "mesaj_id": f"MSG-G3-{bugun.isoformat().replace('-', '')}-A2-001",
+            "uretim_zamani": f"{bugun.isoformat()}T09:30:00Z",
+            "kaynak_ajan": "Ajan_2_RiskAnaliz",
+            "hedef_ajan": "Ajan_3_Denetim",
+            "referans_mesaj_id": ajan1["mesaj_id"],
+            "durum": "onay",
+            "kaynaklar": ajan2_risk._benzersiz_kaynaklar_cikar(ajan1),
+            "ozet": analiz["ozet"],
+            "yuksek_riskli_sevkiyatlar": analiz["yuksek_riskli_sevkiyatlar"],
+        }
+        sonuc = ajan3_denetim.bagimsiz_yeniden_denetle(paket, ajan1, sevkiyatlar, araclar=araclar)
+        self.assertEqual(sonuc["uyusmazlik_sayisi"], 0)
+
+        # 2. CLI: Ajan 1 (2026-12-02) + Ajan 2 (--hesap v2 --referans-tarih 2026-12-03) ->
+        #    Ajan 3 --analiz-tarihi 2026-12-03 ile tazelik kontrolünü bozmadan geçmelidir.
+        ajan1_yol = KOK_DIZIN / "data" / AJAN1_GERCEK_DOSYALAR[0]
+        with tempfile.TemporaryDirectory() as tmpdir:
+            kosu = Path(tmpdir)
+            a2 = subprocess.run(
+                [sys.executable, str(KOK_DIZIN / "src" / "ajan2_risk.py"),
+                 "--ajan1-json", str(ajan1_yol), "--hesap", "v2",
+                 "--referans-tarih", "2026-12-03", "--cikti", str(kosu / "ajan2.json")],
+                capture_output=True, text=True,
+            )
+            self.assertEqual(a2.returncode, 0, msg=a2.stderr)
+            a3 = subprocess.run(
+                [sys.executable, str(KOK_DIZIN / "src" / "ajan3_denetim.py"),
+                 "--ajan2-json", str(kosu / "ajan2.json"), "--ajan1-json", str(ajan1_yol),
+                 "--analiz-tarihi", "2026-12-03", "--cikti", str(kosu / "ajan3.json")],
+                capture_output=True, text=True,
+            )
+            self.assertEqual(a3.returncode, 0, msg=a3.stderr)
+            cikti = json.loads((kosu / "ajan3.json").read_text(encoding="utf-8"))
+            self.assertTrue(cikti["bagimsiz_dogrulama"]["yapildi"])
+            self.assertEqual(cikti["bagimsiz_dogrulama"]["hesap_surumu"], "v2")
+            self.assertEqual(cikti["bagimsiz_dogrulama"]["uyusmazlik_sayisi"], 0)
+
 
 if __name__ == "__main__":
     unittest.main()
