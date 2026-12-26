@@ -47,7 +47,7 @@ YOL_YAKINLIK_KM = 5.0  # yolun noktası rota çizgisine bu kadar yakınsa sefer 
 
 # --- Feribot mu kara mı (#143) ------------------------------------------------------
 FERIBOT_SEHRI = "istanbul"
-FERIBOT_GECIS_DK = 34  # Eskihisar-Topçular geçişi; iskelede bekleme bilinmediği için eklenmez
+FERIBOT_GECIS_DK = 34  # Eskihisar-Topçular geçişi, kayıtta `gecis_dk` yoksa; iskelede bekleme bilinmediği için eklenmez
 OSMANGAZI_KOPRUSU = (40.7560, 29.5161)  # OpenStreetMap way 618599081
 KOPRU_YAKINLIK_KM = 1.5  # köprüden geçen rotalar < 0,3 km, geçmeyenler > 3 km uzakta
 KOPRU_GECISLERI = ("osmangazi_koprusu", "altinova_cikisi")
@@ -389,6 +389,11 @@ def gecis_ucreti_bul(ucretler, gecis, arac, gun):
     return max(adaylar, key=lambda u: (u["arac_tipi"] != "", u["gecerlilik_tarihi"]), default=None)
 
 
+def feribot_gecis_dk(guzergah):
+    """Geçiş süresi Ajan 1 kaydındaki `gecis_dk`, yoksa varsayılan."""
+    return int(round(float(guzergah.get("gecis_dk") or FERIBOT_GECIS_DK)))
+
+
 def kopruden_gecer(cizgi):
     """Rota Osmangazi Köprüsü'nden geçiyor mu? Elle liste yok, rota çizgisine bakılır."""
     return cizgiye_uzaklik_km(OSMANGAZI_KOPRUSU, cizgi) <= KOPRU_YAKINLIK_KM
@@ -420,7 +425,7 @@ def _gecis_secenegi(guzergah, feribot, arac, yuk_kg, yakit_fiyati, ucretler, gun
         "gecis_ucreti_tl": ucret,
         "gecisler": [GECIS_ADLARI[g] for g in gecisler],
         "toplam_tl": round(yakit["yakit_maliyeti_tl"] + ucret, 2),
-        "sure_dk": int(round(float(guzergah["surus_dk"]))) + (FERIBOT_GECIS_DK if feribot else 0),
+        "sure_dk": int(round(float(guzergah["surus_dk"]))) + (feribot_gecis_dk(guzergah) if feribot else 0),
     }, satirlar, None
 
 

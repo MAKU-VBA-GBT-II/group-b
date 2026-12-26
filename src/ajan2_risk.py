@@ -293,7 +293,7 @@ YOL_VERISI_ALINAMADI = "alinamadi"
 # Ajan 1'in isteğe bağlı bölümleri: (zorunlu metin alanları, sayısal alanlar, tarih alanları)
 EK_BOLUMLER = {
     "guzergah_sureleri": (("cikis", "varis"), ("mesafe_km", "surus_dk"), ("erisim_tarihi",)),
-    "feribotlu_guzergahlar": (("cikis", "varis"), ("mesafe_km", "surus_dk"), ("erisim_tarihi",)),
+    "feribot_guzergahlari": (("cikis", "varis"), ("mesafe_km", "surus_dk"), ("erisim_tarihi",)),
     "hava_tahmini": (
         ("il",),
         ("yagis_mm", "kar_cm", "ruzgar_hamle_kmh", "en_dusuk_sicaklik_c"),
@@ -302,7 +302,7 @@ EK_BOLUMLER = {
 }
 
 
-GUZERGAH_BOLUMLERI = ("guzergah_sureleri", "feribotlu_guzergahlar")
+GUZERGAH_BOLUMLERI = ("guzergah_sureleri", "feribot_guzergahlari")
 
 
 def _ek_bolumleri_dogrula(veri):
@@ -485,13 +485,13 @@ def _gecis_karsilastirma_v2(sevkiyat, veri, guzergah, araclar, gecis_ucretleri, 
         None,
     )
     feribotlu, _ = hesap.guzergah_bul(
-        veri.get("feribotlu_guzergahlar"), sevkiyat["cikis_sehri"], sevkiyat["varis_sehri"], metin_normallestir
+        veri.get("feribot_guzergahlari"), sevkiyat["cikis_sehri"], sevkiyat["varis_sehri"], metin_normallestir
     )
     sonuc = hesap.gecis_karsilastir(
         guzergah, feribotlu, arac, yuk, fiyat, gecis_ucretleri, _tarih_cozumle(sevkiyat["tarih"])
     )
     if sonuc["oneri"] == "feribot":
-        guzergah = {**feribotlu, "feribot_gecis_dk": hesap.FERIBOT_GECIS_DK}
+        guzergah = {**feribotlu, "feribot_gecis_dk": hesap.feribot_gecis_dk(feribotlu)}
     return sonuc, guzergah
 
 

@@ -389,7 +389,7 @@ eskihisar_topcular,Tır,5,2250,2026-07-01,https://example.org/ido
     def _sonuc(self, varis, ucretler=None, araclar=None, feribot=True, kgm=(), cikis="Istanbul", **ek):
         bolumler = {"guzergah_sureleri": self.ROTALAR["kara"]}
         if feribot:
-            bolumler["feribotlu_guzergahlar"] = self.ROTALAR["feribot"]
+            bolumler["feribot_guzergahlari"] = self.ROTALAR["feribot"]
         p = paket(kgm=kgm, hava_tahmini=acik_hava("Istanbul", "Ankara", varis), **bolumler)
         return tek(p, sevkiyat(cikis=cikis, varis=varis, **ek), analiz_gunu=BUGUN,
                    araclar=self.ARACLAR if araclar is None else araclar,
@@ -431,12 +431,18 @@ eskihisar_topcular,Tır,5,2250,2026-07-01,https://example.org/ido
         self.assertIn("feribot geçişi", sure["aciklama"])
         self.assertNotIn("feribot_gecis_dk", self._sonuc("Antalya")["sure_dokumu"])
 
+    def test_gecis_suresi_ajan1_kaydindan_alinir(self):
+        feribot = {**self.ROTALAR["feribot"][0], "gecis_dk": 50}
+        kara = next(k for k in self.ROTALAR["kara"] if k["varis"] == feribot["varis"])
+        g = h.gecis_karsilastir(kara, feribot, self.ARACLAR[0], 8000, 89.2, self.UCRETLER, BUGUN)
+        self.assertEqual(g["feribot"]["sure_dk"], feribot["surus_dk"] + 50)
+
     def test_kapali_yol_onerilen_guzergaha_gore_kontrol_edilir(self):
         kopru = {"guzergah": "Osmangazi Köprüsü", "durum": "kapali", "kaynak_url": URL,
                  "erisim_tarihi": BUGUN.isoformat()}
         yol = [{"yol": "Köprü", "anahtarlar": [frozenset({"osmangazi"})], "noktalar": [h.OSMANGAZI_KOPRUSU]}]
         p = paket(kgm=[kopru], hava_tahmini=acik_hava("Istanbul", "Bursa"), guzergah_sureleri=self.ROTALAR["kara"],
-                  feribotlu_guzergahlar=self.ROTALAR["feribot"])
+                  feribot_guzergahlari=self.ROTALAR["feribot"])
         ortak = {"analiz_gunu": BUGUN, "araclar": self.ARACLAR, "yol_konumlari": yol}
         self.assertEqual(tek(p, sevkiyat(varis="Bursa"), gecis_ucretleri=self.UCRETLER, **ortak)["ek_gecikme_saat"], 0)
         self.assertEqual(tek(p, sevkiyat(varis="Bursa"), **ortak)["ek_gecikme_saat"], 12)
@@ -453,7 +459,7 @@ eskihisar_topcular,Tır,5,2250,2026-07-01,https://example.org/ido
 
     def test_istanbul_disinda_ve_v1de_alan_yok(self):
         self.assertNotIn("gecis_karsilastirma", self._sonuc("Antalya", cikis="Ankara"))
-        p = paket(guzergah_sureleri=self.ROTALAR["kara"], feribotlu_guzergahlar=self.ROTALAR["feribot"])
+        p = paket(guzergah_sureleri=self.ROTALAR["kara"], feribot_guzergahlari=self.ROTALAR["feribot"])
         r = ajan2_risk.isle_risk_analizi(p, [sevkiyat(varis="Bursa")])["sevkiyat_riskleri"][0]
         self.assertNotIn("gecis_karsilastirma", r)
 
