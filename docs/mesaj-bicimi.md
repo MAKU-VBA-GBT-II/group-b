@@ -92,6 +92,7 @@ Bu bölümler yoksa paket geçerliliğini korur; varsa Ajan 2 bunları doğrular
 ```
 
 - `yol_verisi_durumu`: yalnız KGM alınamadığında `"alinamadi"`; bu durumda `kgm_yol_durumu` boş ya da yoktur. "Kapalı yol yok" için alan yazılmaz, liste boş bırakılır.
+- `feribot_guzergahlari[]` (#143, isteğe bağlı): yalnız İstanbul güzergâhları. `mesafe_km` ve `surus_dk` iki kara parçasının toplamıdır; `sure_dk` = `surus_dk` + `gecis_dk` (34). Bekleme, mola ve ücret dahil değildir.
 - `guzergah_sureleri[]`: yalnız **net sürüş** dakikası; mola ve dinlenmeyi Ajan 2 ekler. `iller` isteğe bağlıdır, yoksa `data/guzergah_illeri.csv` kullanılır.
 - `hava_tahmini[]`: il ve gün başına bir kayıt; dört ölçüm de zorunludur (yoksa `0` değil, kayıt hiç yazılmaz).
 

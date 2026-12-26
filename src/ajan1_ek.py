@@ -13,6 +13,10 @@ KOK = Path(__file__).resolve().parent.parent
 ONBELLEK = KOK / "data" / "guzergah_onbellek.json"
 HAVA_URL = "https://api.open-meteo.com/v1/forecast"
 ROTA_URL = "https://valhalla1.openstreetmap.de/route"
+# Feribotlu seçenek (#143): yol iki parça istenir, geçiş süresi ayrıca eklenir.
+FERIBOT_ONBELLEK = KOK / "data" / "feribot_guzergah_onbellek.json"
+ISKELELER = {"Eskihisar": (40.7662, 29.4229), "Topcular": (40.6913, 29.4342)}
+FERIBOT_GECIS_DK = 34  # #143'teki geçiş süresi; bekleme hariç
 TAHMIN_GUNU = 11  # bugün + sonraki 10 gün
 # Kamyon: hız (km/s), ağırlık (ton), yükseklik, uzunluk, genişlik (m). Araç tablosu (#131) gelince ağırlık oradan alınır.
 KAMYON_AYARLARI = {"top_speed": 90, "weight": 16, "height": 3.8, "length": 10, "width": 2.5, "use_ferry": 0}
@@ -151,9 +155,67 @@ def guzergah_sureleri_topla(bugun_str, onbellek=ONBELLEK, iste=_json_iste, bekle
     return list(kayitli.values())
 
 
+def _kara_parcasi(a, b, iste):
+    """İki nokta arasında feribotsuz kamyon yolu: (km, saniye, çizgi)."""
+    yolculuk = iste(ROTA_URL, {
+        "locations": [{"lat": a[0], "lon": a[1]}, {"lat": b[0], "lon": b[1]}],
+        "costing": "truck",
+        "costing_options": {"truck": KAMYON_AYARLARI},
+        "units": "kilometers",
+    })["trip"]
+    ozet = yolculuk["summary"]
+    if ozet["has_ferry"]:
+        raise ValueError("yol parçasında feribot var")
+    if ozet["length"] <= 0 or ozet["time"] <= 0:
+        raise ValueError("sıfır mesafe/süre")
+    cizgi = seyrekles([n for ayak in yolculuk["legs"] for n in cizgi_coz(ayak["shape"])])
+    return ozet["length"], ozet["time"], cizgi
+
+
+def feribot_guzergahlari_topla(bugun_str, onbellek=FERIBOT_ONBELLEK, iste=_json_iste, bekleme_sn=ROTA_BEKLEME_SN):
+    """İstanbul'un 14 güzergâhının Eskihisar-Topçular arabalı vapurlu hali."""
+    onbellek = Path(onbellek)
+    try:
+        kayitli = json.loads(onbellek.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        kayitli = {}
+
+    servis_acik, yeni = True, False
+    for cikis, a in MERKEZLER.items():
+        for varis, b in MERKEZLER.items():
+            anahtar = f"{cikis}>{varis}"
+            if cikis == varis or "Istanbul" not in (cikis, varis) or anahtar in kayitli or not servis_acik:
+                continue
+            ilk, son = ISKELELER["Eskihisar"], ISKELELER["Topcular"]
+            if varis == "Istanbul":
+                ilk, son = son, ilk
+            try:
+                km1, sn1, cizgi1 = _kara_parcasi(a, ilk, iste)
+                time.sleep(bekleme_sn)
+                km2, sn2, cizgi2 = _kara_parcasi(son, b, iste)
+                surus_dk = round((sn1 + sn2) / 60)
+                kayitli[anahtar] = {
+                    "cikis": cikis, "varis": varis, "mesafe_km": round(km1 + km2), "surus_dk": surus_dk,
+                    "gecis_dk": FERIBOT_GECIS_DK, "sure_dk": surus_dk + FERIBOT_GECIS_DK,
+                    "feribot_hatti": "Eskihisar-Topçular", "kaynak_url": ROTA_URL,
+                    "erisim_tarihi": bugun_str, "rota_cizgisi": cizgi1 + cizgi2,
+                }
+                yeni = True
+            except (OSError, ValueError, KeyError, IndexError, TypeError) as hata:
+                print(f"[UYARI - AJAN 1] Feribotlu güzergâh alınamadı ({anahtar}): {hata}", file=sys.stderr)
+                servis_acik = False
+            time.sleep(bekleme_sn)
+
+    if yeni:
+        onbellek.parent.mkdir(parents=True, exist_ok=True)
+        onbellek.write_text(json.dumps(kayitli, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    return list(kayitli.values())
+
+
 def ek_bolumleri_topla(bugun_str):
     bolumler = {
         "hava_tahmini": hava_tahmini_topla(bugun_str),
         "guzergah_sureleri": guzergah_sureleri_topla(bugun_str),
+        "feribot_guzergahlari": feribot_guzergahlari_topla(bugun_str),
     }
     return {ad: liste for ad, liste in bolumler.items() if liste}

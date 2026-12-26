@@ -78,6 +78,33 @@ class Ajan1EkTestleri(unittest.TestCase):
             with self.subTest(guzergah=ad):
                 self.assertIs(k.get("has_ferry"), False)
 
+    def test_feribot_istekleri_iki_parcali_ve_gecis_suresi_ekli(self):
+        istekler = []
+
+        def kaydet(url, govde=None):
+            istekler.append(govde["locations"])
+            return _rota(url)
+
+        with tempfile.TemporaryDirectory() as d:
+            kayitlar = ajan1_ek.feribot_guzergahlari_topla("2026-12-26", Path(d) / "f.json", kaydet, 0)
+        self.assertEqual((len(kayitlar), len(istekler)), (14, 28))
+        for k in kayitlar:
+            self.assertIn("Istanbul", (k["cikis"], k["varis"]))
+            self.assertEqual((k["mesafe_km"], k["surus_dk"], k["sure_dk"]), (901, 720, 754))
+        iskele = ajan1_ek.ISKELELER
+        for i, k in enumerate(kayitlar):
+            ilk, son = istekler[2 * i][1], istekler[2 * i + 1][0]
+            beklenen = ("Topcular", "Eskihisar") if k["varis"] == "Istanbul" else ("Eskihisar", "Topcular")
+            self.assertEqual((ilk["lat"], son["lat"]), (iskele[beklenen[0]][0], iskele[beklenen[1]][0]))
+
+    def test_kayitli_feribot_guzergahlari_14_tane(self):
+        kayitli = json.loads(ajan1_ek.FERIBOT_ONBELLEK.read_text(encoding="utf-8"))
+        self.assertEqual(len(kayitli), 14)
+        for ad, k in kayitli.items():
+            with self.subTest(guzergah=ad):
+                self.assertEqual(k["sure_dk"], k["surus_dk"] + 34)
+                self.assertGreater(len(k["rota_cizgisi"]), 2)
+
     def test_rota_cizgisi_cozulur(self):
         self.assertEqual(ajan1_ek.cizgi_coz("_p~iF~ps|U_ulLnnqC"), [[3.85, -12.02], [4.07, -12.095]])
 
