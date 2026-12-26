@@ -2,12 +2,14 @@
 Logistics Intelligence Network (LIN) - Ajan 2 açıklanabilir hesaplar
 Sorumlu: Aykut Çakıcı (@Aykuutt)
 
-Süre (#133), yakıt (#131, #132) ve hava tahmini (#129) hesapları. Her fonksiyon yalnız
+Süre (#133), yakıt (#131, #132), hava tahmini (#129) ve kapalı yol (#141) hesapları. Her fonksiyon yalnız
 sonucu değil, sonucun hangi parçalardan oluştuğunu da döndürür. Dosya erişimi yalnız
 `*_oku` fonksiyonlarındadır; hesaplar saf fonksiyondur. `src/ajan2_risk.py` kullanır.
 """
 
 import csv
+import math
+import re
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -38,6 +40,9 @@ BUZLANMA_PUANI = 25  # en düşük sıcaklık <= 0 °C ve o gün en az 1 mm yağ
 DON_PUANI = 10  # yağışsız don
 HAVA_UFUK_GUN = 11  # bugün + sonraki 10 gün
 KGM_GECERLI_GUN = 1  # günlük bülten yalnız yayımlandığı gün için geçerli sayılır
+
+# --- Kapalı yol (#141) -------------------------------------------------------------
+YOL_YAKINLIK_KM = 5.0  # yolun noktası rota çizgisine bu kadar yakınsa sefer o yolu kullanıyor
 
 ARAC_SUTUNLARI = (
     "arac_tipi", "bos_agirlik_kg", "kapasite_kg", "bos_tuketim_l100km", "dolu_tuketim_l100km",
@@ -275,3 +280,56 @@ def mgm_uyarisi_gecerli(uyari, gun_farki):
     if tur.endswith("_yarin"):
         return gun_farki == 1
     return 0 <= gun_farki <= 1
+
+
+# ------------------------------------------------------------------- kapalı yol (#141)
+def yol_konumlari_oku(yol):
+    """
+    data/kgm_yol_koordinatlari.csv -> [{"yol", "anahtarlar", "noktalar"}].
+    `anahtarlar`: '|' seçenekleri, '+' birlikte geçmesi gereken sözcükleri ayırır.
+    `noktalar`: yolun içinden 'enlem boylam' çiftleri, ';' ile ayrılır.
+    """
+    tablo = []
+    for r in _csv_oku(yol):
+        noktalar = [tuple(float(x) for x in n.split()) for n in r["noktalar"].split(";")]
+        if any(len(n) != 2 for n in noktalar):
+            raise ValueError(f"Yol koordinatı okunamadı: {r['yol']}")
+        anahtarlar = [frozenset(a.split("+")) for a in r["anahtarlar"].split("|")]
+        tablo.append({"yol": r["yol"], "anahtarlar": anahtarlar, "noktalar": noktalar})
+    return tablo
+
+
+def yol_konumu_bul(metin, tablo, normallestir):
+    """Bülten metnindeki yolu tabloda arar: önce KGM yol numarası/sözcükler; yoksa None."""
+    norm = normallestir(metin)
+    sozcukler = set(re.findall(r"[a-z]+", norm)) | set(re.findall(r"\b\d{2,3}-\d{2}\b", norm))
+    for kayit in tablo:
+        if any(anahtar <= sozcukler for anahtar in kayit["anahtarlar"]):
+            return kayit
+    return None
+
+
+def cizgiye_uzaklik_km(nokta, cizgi):
+    """Noktanın rota çizgisine (parçalarına, yalnız köşelerine değil) en kısa uzaklığı."""
+    enlem, boylam = nokta
+    kx, ky = 111.32 * math.cos(math.radians(enlem)), 110.57
+    en_kisa = math.inf
+    for (e1, b1), (e2, b2) in zip(cizgi, cizgi[1:]):
+        x1, y1 = (b1 - boylam) * kx, (e1 - enlem) * ky
+        dx, dy = (b2 - b1) * kx, (e2 - e1) * ky
+        boy = dx * dx + dy * dy
+        t = max(0.0, min(1.0, -(x1 * dx + y1 * dy) / boy)) if boy else 0.0
+        en_kisa = min(en_kisa, math.hypot(x1 + t * dx, y1 + t * dy))
+    return en_kisa
+
+
+def kapali_yol_etkisi(noktalar, cizgi, esik_km=YOL_YAKINLIK_KM):
+    """
+    Sefer kapalı yolu kullanıyor mu? Dönüş: (sonuc, en_yakin_km).
+    'etkilenir': yolun bütün noktaları rotaya yakın. 'etkilenmez': hiçbiri yakın değil.
+    'belirsiz': yalnız bir kısmı yakın; kapalı kesimin rotada olup olmadığı bilinmiyor.
+    """
+    uzakliklar = [cizgiye_uzaklik_km(n, cizgi) for n in noktalar]
+    yakin = [u <= esik_km for u in uzakliklar]
+    sonuc = "etkilenir" if all(yakin) else "belirsiz" if any(yakin) else "etkilenmez"
+    return sonuc, round(min(uzakliklar), 1)
