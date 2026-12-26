@@ -15,7 +15,7 @@ HAVA_URL = "https://api.open-meteo.com/v1/forecast"
 ROTA_URL = "https://valhalla1.openstreetmap.de/route"
 TAHMIN_GUNU = 11  # bugün + sonraki 10 gün
 # Kamyon: hız (km/s), ağırlık (ton), yükseklik, uzunluk, genişlik (m). Araç tablosu (#131) gelince ağırlık oradan alınır.
-KAMYON_AYARLARI = {"top_speed": 90, "weight": 16, "height": 3.8, "length": 10, "width": 2.5}
+KAMYON_AYARLARI = {"top_speed": 90, "weight": 16, "height": 3.8, "length": 10, "width": 2.5, "use_ferry": 0}
 NOKTA_ARALIGI_KM = 1.0  # rota çizgisi dosya büyümesin diye seyrekleştirilir (#141)
 ROTA_BEKLEME_SN = 1.1  # ortak sunucuya saniyede birden fazla istek gönderilmez
 
@@ -137,6 +137,7 @@ def guzergah_sureleri_topla(bugun_str, onbellek=ONBELLEK, iste=_json_iste, bekle
                 kayitli[anahtar] = {
                     "cikis": cikis, "varis": varis, "mesafe_km": mesafe, "surus_dk": dakika,
                     "kaynak_url": ROTA_URL, "erisim_tarihi": bugun_str, "rota_cizgisi": cizgi,
+                    "has_ferry": bool(ozet["has_ferry"]),
                 }
                 yeni = True
             except (OSError, ValueError, KeyError, IndexError, TypeError) as hata:

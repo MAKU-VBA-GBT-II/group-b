@@ -25,7 +25,7 @@ def _hava(url, govde=None):
 
 def _rota(url, govde=None):
     # "_p~iF~ps|U_ulLnnqC": polyline biçiminin bilinen örneği (iki nokta)
-    return {"trip": {"summary": {"length": 450.4, "time": 21600}, "legs": [{"shape": "_p~iF~ps|U_ulLnnqC"}]}}
+    return {"trip": {"summary": {"length": 450.4, "time": 21600, "has_ferry": False}, "legs": [{"shape": "_p~iF~ps|U_ulLnnqC"}]}}
 
 
 def _kapali(url, govde=None):
@@ -62,7 +62,7 @@ class Ajan1EkTestleri(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             ajan1_ek.guzergah_sureleri_topla("2026-12-25", Path(d) / "o.json", kaydet, 0)
         self.assertEqual(govdeler[0]["costing_options"]["truck"],
-                         {"top_speed": 90, "weight": 16, "height": 3.8, "length": 10, "width": 2.5})
+                         {"top_speed": 90, "weight": 16, "height": 3.8, "length": 10, "width": 2.5, "use_ferry": 0})
 
     def test_kayitli_guzergahlarda_ortalama_hiz_90i_gecmez(self):
         kayitli = json.loads(ajan1_ek.ONBELLEK.read_text(encoding="utf-8"))
@@ -70,6 +70,13 @@ class Ajan1EkTestleri(unittest.TestCase):
         for ad, k in kayitli.items():
             with self.subTest(guzergah=ad):
                 self.assertLessEqual(k["mesafe_km"] / (k["surus_dk"] / 60), 90)
+
+    def test_kayitli_guzergahlarda_feribot_yok(self):
+        kayitli = json.loads(ajan1_ek.ONBELLEK.read_text(encoding="utf-8"))
+        self.assertEqual(len(kayitli), 56)
+        for ad, k in kayitli.items():
+            with self.subTest(guzergah=ad):
+                self.assertIs(k.get("has_ferry"), False)
 
     def test_rota_cizgisi_cozulur(self):
         self.assertEqual(ajan1_ek.cizgi_coz("_p~iF~ps|U_ulLnnqC"), [[3.85, -12.02], [4.07, -12.095]])
