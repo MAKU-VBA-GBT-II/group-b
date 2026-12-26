@@ -410,5 +410,56 @@ class TestPanelHTTP(unittest.TestCase):
         self.assertEqual(durum, 400)
 
 
+class TestGecisKarsilastirmaPaneli(unittest.TestCase):
+    """#143: kara ve feribot yan yana; sayılar Ajan 2'den gelir, panel yalnız gösterir."""
+
+    BETIK = r"""
+const fs = require("fs");
+const js = fs.readFileSync(process.argv[1], "utf8");
+const parca = js.slice(js.indexOf("const GECIS_SECENEK"), js.indexOf("function analizAyrintisi"));
+const LIN = {
+  esc: (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]),
+  sayi: (v, b = 0) => Number(v).toLocaleString("tr-TR", { minimumFractionDigits: b, maximumFractionDigits: b }),
+  tarih: (t) => String(t),
+};
+const esc = LIN.esc;
+const rozet = ([m, r]) => `<span class="rozet ${r}">${esc(m)}</span>`;
+const gecisKarsilastirma = new Function("LIN", "esc", "rozet", parca + "; return gecisKarsilastirma;")(LIN, esc, rozet);
+const girdiler = JSON.parse(fs.readFileSync(0, "utf8"));
+process.stdout.write(JSON.stringify(girdiler.map((g) => gecisKarsilastirma(g).replace(/\s+/g, " "))));
+"""
+
+    def _ciz(self, girdiler):
+        import shutil
+        import subprocess
+
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("node yok")
+        sonuc = subprocess.run(
+            [node, "-e", self.BETIK, str(KOK_DIZIN / "web" / "statik" / "panel.js")],
+            input=json.dumps(girdiler), capture_output=True, text=True, encoding="utf-8", check=True,
+        )
+        return json.loads(sonuc.stdout)
+
+    def test_feribot_ve_kara_onerisi(self):
+        kara = {"mesafe_km": 227, "yakit_tl": 5347, "gecis_ucreti_tl": 1975, "toplam_tl": 7322, "sure_dk": 170}
+        feribot = {"mesafe_km": 213, "yakit_tl": 5010, "gecis_ucreti_tl": 1610, "toplam_tl": 6620, "sure_dk": 202}
+        bursa, antalya, eksik = self._ciz([
+            {"kara": kara, "feribot": feribot, "kar_farki_tl": 702, "sure_farki_dk": 32, "oneri": "feribot",
+             "ucret_tarihi": "2026-07-01"},
+            {"kara": kara, "feribot": feribot, "kar_farki_tl": -891, "sure_farki_dk": 44, "oneri": "kara"},
+            {"kara": kara, "feribot": None, "eksik": "tır sınıfı <yok>", "oneri": "kara"},
+        ])
+        self.assertIn("Feribot 702 ₺ ucuz, ancak en az 32 dk daha geç.", bursa)
+        self.assertIn('class="gecis-oneri"> <div><b>Feribot</b>', bursa)
+        self.assertIn("2026-07-01 tarihli", bursa)
+        self.assertIn("Kara 891 ₺ ucuz ve 44 dk daha erken.", antalya)
+        self.assertIn("hesaplanamadı: tır sınıfı &lt;yok&gt;", eksik)
+        self.assertNotIn("ucuz", eksik)
+        for html in (bursa, antalya, eksik):
+            self.assertIn("müşteriye gönderilmez", html)
+
+
 if __name__ == "__main__":
     unittest.main()

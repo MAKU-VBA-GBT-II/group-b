@@ -740,6 +740,44 @@ function planTahmin(r) {
 }
 // Analiz sonrası ayrıntı: sevkiyat/varış günü, hava dayanağı ve güveni, araç ve yakıt, güzergâh fiyatları.
 // Ayrıntılar Ajan 2 paketindeki yüksek riskli kayıtlardan gelir; diğer satırlarda yalnız süre dökümü vardır.
+// #143: İstanbul seferlerinde kara ve feribot yan yana. Sayılar Ajan 2'den gelir, panel hesaplamaz.
+const GECIS_SECENEK = { kara: "Kara (köprü)", feribot: "Feribot" };
+function sureMetni(dk) {
+  if (dk == null || Number.isNaN(Number(dk))) return "—";
+  const m = Math.round(Math.abs(Number(dk)));
+  return m < 60 ? `${m} dk` : `${Math.floor(m / 60)} sa ${String(m % 60).padStart(2, "0")} dk`;
+}
+function gecisKarsilastirma(gk) {
+  const tl = (v) => (v == null ? "—" : `${LIN.sayi(v, 0)} ₺`);
+  const sutun = (ad) => {
+    const x = gk[ad];
+    const secili = gk.oneri === ad;
+    if (!x) return `<td class="cok-soluk">hesaplanamadı${gk.eksik ? `: ${esc(gk.eksik)}` : ""}</td>`;
+    return `<td class="${secili ? "gecis-oneri" : ""}">
+      <div><b>${GECIS_SECENEK[ad]}</b>${secili ? ` ${rozet(["önerilen", "yesil"])}` : ""}</div>
+      <div>${LIN.sayi(x.mesafe_km, 0)} km · ${sureMetni(x.sure_dk)}</div>
+      <div>Yakıt ${tl(x.yakit_tl)}${x.yakit_litre != null ? ` <span class="cok-soluk">(${LIN.sayi(x.yakit_litre, 1)} L)</span>` : ""}</div>
+      <div>Geçiş ${tl(x.gecis_ucreti_tl)}${(x.gecisler || []).length ? ` <span class="cok-soluk">(${x.gecisler.map(esc).join(", ")})</span>` : ""}</div>
+      <div><b>Toplam ${tl(x.toplam_tl)}</b></div></td>`;
+  };
+  const fark = Number(gk.kar_farki_tl);
+  const sureFark = Number(gk.sure_farki_dk);
+  // Ucuz olan daha yavaşsa "ancak ... daha geç", değilse "ve ... daha erken" (#143: saatlik maliyet uydurulmaz).
+  const ucuzFeribot = fark >= 0;
+  const ucuzYavas = ucuzFeribot ? sureFark > 0 : sureFark < 0;
+  const varsayilanCumle = gk.kara && gk.feribot && !Number.isNaN(fark)
+    ? `${ucuzFeribot ? "Feribot" : "Kara"} ${LIN.sayi(Math.abs(fark), 0)} ₺ ucuz${!Number.isNaN(sureFark) && sureFark !== 0 ? (ucuzYavas ? `, ancak en az ${sureMetni(sureFark)} daha geç` : ` ve ${sureMetni(sureFark)} daha erken`) : ""}.`
+    : "";
+  const cumle = gk.oneri_aciklamasi || varsayilanCumle;
+  const sinif = gk.arac_sinifi ? ` · araç sınıfı: köprü ${esc(gk.arac_sinifi.kopru || "—")}, feribot ${esc(gk.arac_sinifi.feribot || "—")}` : "";
+  const kaynak = (gk.ucret_kaynaklari || []).map((u, i) => `<a class="kaynak-link" href="${esc(u)}" target="_blank" rel="noopener noreferrer">kaynak ${i + 1}</a>`).join(" ");
+  return `<div><span class="etiket">Kara mı feribot mu</span><span>
+    <table class="gecis-tablo"><tr>${sutun("kara")}${sutun("feribot")}</tr></table>
+    ${cumle ? `<div><b>${esc(cumle)}</b></div>` : ""}
+    <div class="cok-soluk">Ücretler ${gk.ucret_tarihi ? `${LIN.tarih(gk.ucret_tarihi)} tarihli` : "tarihi belirtilmemiş"}${sinif}${kaynak ? ` · ${kaynak}` : ""}. Şirket içi bilgidir, müşteriye gönderilmez.</div>
+  </span></div>`;
+}
+
 function analizAyrintisi(r, det) {
   const satirlar = [];
   const h = det?.hava;
@@ -763,6 +801,8 @@ function analizAyrintisi(r, det) {
   } else if (y?.aciklama) {
     satirlar.push(`<div><span class="etiket">Yakıt fiyatı</span><span>${esc(y.aciklama)}</span></div>`);
   }
+  const gk = det?.gecis_karsilastirma;
+  if (gk) satirlar.push(gecisKarsilastirma(gk));
   const sure = det?.sure_dokumu?.aciklama || r.sure_aciklamasi;
   if (sure) satirlar.push(`<div><span class="etiket">Süre dökümü</span><span>${esc(sure)}${r.tahmini_varis ? ` · tahmini varış ${LIN.tarih(r.tahmini_varis, true)}` : ""}</span></div>`);
   return satirlar.length ? `<div class="analiz-ayrinti">${satirlar.join("")}</div>` : "";
