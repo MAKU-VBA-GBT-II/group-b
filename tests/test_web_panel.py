@@ -224,7 +224,18 @@ class TestAracTipiVeHesapSurumu(unittest.TestCase):
         self.assertIn("--hesap v2", ek2)
         self.assertIn(f"--ufuk-gun {sunucu.V2_UFUK_GUN}", ek2)
         self.assertIn(f"--ufuk-gun {sunucu.V2_UFUK_GUN}", ek3)
-        self.assertNotIn("--hesap", ek3)  # Ajan 3'te bu bayrak yok
+        self.assertNotIn("--hesap", ek3)  # Ajan 3 sürümü Ajan 2 paketinden okur
+
+    def test_sahte_kosuda_analiz_gunu_iki_ajana_ayni_gecer(self):
+        """#142: Ajan 2'nin --referans-tarih'i Ajan 3'e --analiz-tarihi olarak gider; canlı koşuda ikisi de bugün."""
+        a = sunucu.varsayilan_ayarlar("Test")["analiz"]
+        ek2, ek3 = sunucu.ajan_ek_argumanlari({**a, "arac": "sahte", "hesap_surumu": "v2"}, "panel_veri/x.csv")
+        self.assertIn(f"--referans-tarih {sunucu.ARSIV_REFERANS_TARIHI}", ek2)
+        self.assertIn(f"--analiz-tarihi {sunucu.ARSIV_REFERANS_TARIHI}", ek3)
+        self.assertNotIn("--referans-tarih", ek3)  # Ajan 3'ün tazelik kontrolü bugüne göre kalır
+        ek2, ek3 = sunucu.ajan_ek_argumanlari({**a, "arac": "claude", "hesap_surumu": "v2"}, "panel_veri/x.csv")
+        self.assertNotIn("--referans-tarih", ek2)
+        self.assertNotIn("--analiz-tarihi", ek3)
 
 
 class TestPanelHTTP(unittest.TestCase):
