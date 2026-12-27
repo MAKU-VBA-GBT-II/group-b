@@ -2,7 +2,8 @@
 Logistics Intelligence Network (LIN) - Ajan 2 açıklanabilir hesaplar
 Sorumlu: Aykut Çakıcı (@Aykuutt)
 
-Süre (#133), yakıt (#131, #132), hava tahmini (#129) ve kapalı yol (#141) hesapları. Her fonksiyon yalnız
+Süre (#133), yakıt (#131, #132), hava tahmini (#129), kapalı yol (#141) ve feribot/kara
+karşılaştırması (#143) hesapları. Her fonksiyon yalnız
 sonucu değil, sonucun hangi parçalardan oluştuğunu da döndürür. Dosya erişimi yalnız
 `*_oku` fonksiyonlarındadır; hesaplar saf fonksiyondur. `src/ajan2_risk.py` kullanır.
 """
@@ -43,6 +44,19 @@ KGM_GECERLI_GUN = 1  # günlük bülten yalnız yayımlandığı gün için geç
 
 # --- Kapalı yol (#141) -------------------------------------------------------------
 YOL_YAKINLIK_KM = 5.0  # yolun noktası rota çizgisine bu kadar yakınsa sefer o yolu kullanıyor
+
+# --- Feribot mu kara mı (#143) ------------------------------------------------------
+FERIBOT_SEHRI = "istanbul"
+FERIBOT_GECIS_DK = 34  # Eskihisar-Topçular geçişi, kayıtta `gecis_dk` yoksa; iskelede bekleme bilinmediği için eklenmez
+OSMANGAZI_KOPRUSU = (40.7560, 29.5161)  # OpenStreetMap way 618599081
+KOPRU_YAKINLIK_KM = 1.5  # köprüden geçen rotalar < 0,3 km, geçmeyenler > 3 km uzakta
+KOPRU_GECISLERI = ("osmangazi_koprusu", "altinova_cikisi")
+FERIBOT_GECISLERI = ("eskihisar_topcular",)
+GECIS_ADLARI = {
+    "osmangazi_koprusu": "Osmangazi Köprüsü",
+    "altinova_cikisi": "Altınova çıkışı",
+    "eskihisar_topcular": "Eskihisar-Topçular",
+}
 
 ARAC_SUTUNLARI = (
     "arac_tipi", "bos_agirlik_kg", "kapasite_kg", "bos_tuketim_l100km", "dolu_tuketim_l100km",
@@ -112,13 +126,16 @@ def sure_dokumu(tarih, guzergah, gecikme_saat, planlanan_saat, ters_yon=False, z
 
     surus = int(round(float(guzergah["surus_dk"])))
     mola, dinlenme = mola_ve_dinlenme(surus)
-    toplam = surus + mola + dinlenme + YUKLEME_BOSALTMA_DK + gecikme_dk
+    gecis = int(guzergah.get("feribot_gecis_dk") or 0)  # yalnız feribot önerildiyse (#143)
+    toplam = surus + mola + dinlenme + gecis + YUKLEME_BOSALTMA_DK + gecikme_dk
     baslangic = datetime.fromisoformat(tarih[:10]) + timedelta(hours=KALKIS_SAATI)
     parcalar = [f"sürüş {dakika_metni(surus)} ({sayi_metni(float(guzergah['mesafe_km']), 0)} km)"]
     if mola:
         parcalar.append(f"zorunlu mola {dakika_metni(mola)}")
     if dinlenme:
         parcalar.append(f"günlük dinlenme {dakika_metni(dinlenme)}")
+    if gecis:
+        parcalar.append(f"feribot geçişi {dakika_metni(gecis)} (bekleme hariç)")
     parcalar.append(f"yükleme ve boşaltma {dakika_metni(YUKLEME_BOSALTMA_DK)} (varsayım)")
     if gecikme_dk:
         parcalar.append(f"hava/yol gecikmesi {dakika_metni(gecikme_dk)}")
@@ -136,7 +153,8 @@ def sure_dokumu(tarih, guzergah, gecikme_saat, planlanan_saat, ters_yon=False, z
         "dinlenme_dk": dinlenme,
         "yukleme_bosaltma_dk": YUKLEME_BOSALTMA_DK,
         "gecikme_dk": gecikme_dk,
-        "yolda_gecen_dk": surus + mola + dinlenme,
+        **({"feribot_gecis_dk": gecis} if gecis else {}),
+        "yolda_gecen_dk": surus + mola + dinlenme + gecis,
         "toplam_dk": toplam,
         "varsayilan_baslangic": baslangic.isoformat(timespec="minutes"),
         "tahmini_varis": (baslangic + timedelta(minutes=toplam)).isoformat(timespec="minutes"),
@@ -173,6 +191,8 @@ def arac_tablosu_oku(yol):
     for r in _csv_oku(yol):
         arac = {"arac_tipi": r["arac_tipi"].strip()}
         arac.update({k: float(r[k]) for k in ARAC_SUTUNLARI[1:]})
+        if (r.get("aks_sayisi") or "").strip():  # #143; yoksa geçiş ücreti hesaplanamaz
+            arac["aks_sayisi"] = int(r["aks_sayisi"])
         if arac["kapasite_kg"] <= 0 or arac["dolu_tuketim_l100km"] < arac["bos_tuketim_l100km"]:
             raise ValueError(f"Araç tablosunda tutarsız değer: {arac}")
         araclar.append(arac)
@@ -333,3 +353,129 @@ def kapali_yol_etkisi(noktalar, cizgi, esik_km=YOL_YAKINLIK_KM):
     yakin = [u <= esik_km for u in uzakliklar]
     sonuc = "etkilenir" if all(yakin) else "belirsiz" if any(yakin) else "etkilenmez"
     return sonuc, round(min(uzakliklar), 1)
+
+
+# ----------------------------------------------------------- feribot mu kara mı (#143)
+def gecis_ucretleri_oku(yol):
+    """
+    data/gecis_ucretleri.csv -> satır listesi. Sütunlar: gecis, arac_sinifi, aks_sayisi,
+    ucret_tl, gecerlilik_tarihi, kaynak_url ve isteğe bağlı arac_tipi (aynı aks sayısında
+    farklı sınıf varsa, ör. kamyonet).
+    """
+    satirlar = []
+    for r in _csv_oku(yol):
+        gecis, ucret = r["gecis"].strip(), float(r["ucret_tl"])
+        if gecis not in GECIS_ADLARI or not math.isfinite(ucret) or ucret <= 0:
+            raise ValueError(f"Geçiş ücreti tablosunda geçersiz satır: {r}")
+        satirlar.append({
+            "gecis": gecis,
+            "arac_sinifi": r["arac_sinifi"].strip(),
+            "aks_sayisi": int(r["aks_sayisi"]),
+            "arac_tipi": (r.get("arac_tipi") or "").strip().lower(),
+            "ucret_tl": ucret,
+            "gecerlilik_tarihi": datetime.fromisoformat(r["gecerlilik_tarihi"].strip()).date(),
+            "kaynak_url": r["kaynak_url"].strip(),
+        })
+    return satirlar
+
+
+def gecis_ucreti_bul(ucretler, gecis, arac, gun):
+    """Aracın o gün geçerli en yeni tarifesi; araç tipine özel satır genel satırdan önce gelir."""
+    adaylar = [
+        u for u in ucretler
+        if u["gecis"] == gecis and u["aks_sayisi"] == arac.get("aks_sayisi")
+        and u["arac_tipi"] in ("", arac["arac_tipi"].lower()) and u["gecerlilik_tarihi"] <= gun
+    ]
+    return max(adaylar, key=lambda u: (u["arac_tipi"] != "", u["gecerlilik_tarihi"]), default=None)
+
+
+def feribot_gecis_dk(guzergah):
+    """Geçiş süresi Ajan 1 kaydındaki `gecis_dk`, yoksa varsayılan."""
+    return int(round(float(guzergah.get("gecis_dk") or FERIBOT_GECIS_DK)))
+
+
+def kopruden_gecer(cizgi):
+    """Rota Osmangazi Köprüsü'nden geçiyor mu? Elle liste yok, rota çizgisine bakılır."""
+    return cizgiye_uzaklik_km(OSMANGAZI_KOPRUSU, cizgi) <= KOPRU_YAKINLIK_KM
+
+
+def _gecis_secenegi(guzergah, feribot, arac, yuk_kg, yakit_fiyati, ucretler, gun):
+    """Bir seçeneğin maliyeti. Dönüş: (seçenek veya None, kullanılan ücretler, eksik nedeni)."""
+    ad = "Feribot" if feribot else "Kara"
+    if guzergah is None:
+        return None, [], f"{ad} güzergâhı Ajan 1 paketinde yok"
+    if not guzergah.get("rota_cizgisi"):
+        return None, [], f"{ad} güzergâhının rota çizgisi yok, köprü geçişi bilinemiyor"
+    gecisler = (FERIBOT_GECISLERI if feribot else ()) + (
+        KOPRU_GECISLERI if kopruden_gecer(guzergah["rota_cizgisi"]) else ()
+    )
+    satirlar = []
+    for g in gecisler:
+        satir = gecis_ucreti_bul(ucretler, g, arac, gun)
+        if satir is None:
+            return None, [], f"{GECIS_ADLARI[g]} ücreti {arac['arac_tipi']} için tabloda yok"
+        satirlar.append(satir)
+    mesafe = float(guzergah["mesafe_km"])
+    yakit = yakit_tuketimi(yuk_kg, mesafe, arac, yakit_fiyati, yakit_fiyati)
+    ucret = round(sum(s["ucret_tl"] for s in satirlar), 2)
+    return {
+        "mesafe_km": mesafe,
+        "yakit_litre": yakit["yakit_litre"],
+        "yakit_tl": yakit["yakit_maliyeti_tl"],
+        "gecis_ucreti_tl": ucret,
+        "gecisler": [GECIS_ADLARI[g] for g in gecisler],
+        "toplam_tl": round(yakit["yakit_maliyeti_tl"] + ucret, 2),
+        "sure_dk": int(round(float(guzergah["surus_dk"]))) + (feribot_gecis_dk(guzergah) if feribot else 0),
+    }, satirlar, None
+
+
+def _oneri_cumlesi(kar_farki, sure_farki):
+    tutar = f"{abs(kar_farki):,.0f}".replace(",", ".")
+    dakika = abs(sure_farki)
+    if kar_farki > 0:
+        if sure_farki > 0:
+            return f"Feribot {tutar} TL ucuz, ancak en az {dakika} dakika daha geç."
+        return f"Feribot {tutar} TL ucuz ve iskelede bekleme hariç {dakika} dakika daha erken."
+    bas = f"Kara {tutar} TL ucuz" if kar_farki else "Maliyetler eşit; bekleme olmadığı için kara önerildi"
+    if sure_farki >= 0:
+        return f"{bas} ve feribot en az {dakika} dakika daha geç."
+    return f"{bas}, ancak feribot iskelede bekleme hariç {dakika} dakika daha erken."
+
+
+def gecis_karsilastir(kara, feribot, arac, yuk_kg, yakit_fiyati, ucretler, gun):
+    """
+    Kara ve feribot maliyetini (yakıt + geçiş ücreti) karşılaştırır (#143). Müşteri ücreti iki
+    seçenekte aynı olduğundan maliyet farkı kâr farkıdır; mutlak kâr ve saatlik maliyet yazılmaz.
+    Bir taraf hesaplanamazsa o taraf None olur, neden `eksik` alanına yazılır, öneri yapılmaz.
+    """
+    sonuc = {"kara": None, "feribot": None, "kar_farki_tl": None, "sure_farki_dk": None, "oneri": None}
+    if arac is None:
+        return {**sonuc, "eksik": "Araç tablosu yok, tüketim ve araç sınıfı bilinmiyor"}
+    if yakit_fiyati is None:
+        return {**sonuc, "eksik": "Çıkış şehrinin bugünkü yakıt fiyatı yok"}
+    if not arac.get("aks_sayisi"):
+        return {**sonuc, "eksik": f"Araç tablosunda {arac['arac_tipi']} için aks sayısı yok"}
+    ortak = (arac, yuk_kg, yakit_fiyati, ucretler, gun)
+    sonuc["kara"], kara_ucret, eksik_kara = _gecis_secenegi(kara, False, *ortak)
+    sonuc["feribot"], feribot_ucret, eksik_feribot = _gecis_secenegi(feribot, True, *ortak)
+    kullanilan = kara_ucret + feribot_ucret
+    siniflar = {u["gecis"]: u["arac_sinifi"] for u in kullanilan}
+    sonuc["arac_sinifi"] = {
+        "kopru": siniflar.get("osmangazi_koprusu"), "feribot": siniflar.get("eskihisar_topcular"),
+    }
+    sonuc["ucret_tarihi"] = max((u["gecerlilik_tarihi"] for u in kullanilan), default=None)
+    if sonuc["ucret_tarihi"]:
+        sonuc["ucret_tarihi"] = sonuc["ucret_tarihi"].isoformat()
+    sonuc["ucret_kaynaklari"] = list(dict.fromkeys(u["kaynak_url"] for u in kullanilan))
+    eksikler = [e for e in (eksik_kara, eksik_feribot) if e]
+    if eksikler:
+        return {**sonuc, "eksik": "; ".join(eksikler)}
+    fark = round(sonuc["kara"]["toplam_tl"] - sonuc["feribot"]["toplam_tl"], 2)
+    sure = sonuc["feribot"]["sure_dk"] - sonuc["kara"]["sure_dk"]
+    return {
+        **sonuc,
+        "kar_farki_tl": fark,
+        "sure_farki_dk": sure,
+        "oneri": "feribot" if fark > 0 else "kara",
+        "oneri_aciklamasi": _oneri_cumlesi(fark, sure),
+    }
