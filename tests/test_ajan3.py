@@ -3,6 +3,7 @@ Görev 3: src/ajan3_denetim.py Birim ve Entegrasyon Testleri
 Sorumlu: Ajan 3 — Ece Naz Aktürk (@ece-naz)
 """
 
+import copy
 import json
 import subprocess
 import sys
@@ -495,6 +496,442 @@ class TestAjan3TarihPenceresi(unittest.TestCase):
         )
         md = ajan3_denetim.denetim_raporu_markdown_olustur(teslim)
         self.assertIn("| Tarih Penceresi | 3 gün (2026-12-06'den itibaren) | 5 sevkiyat pencere içinde", md)
+
+
+class TestAjan3V2BagimsizDenetim(unittest.TestCase):
+    """#129, #131, #132, #133: Ajan 3 v2 bağımsız denetim ve müşteri mesajı testleri."""
+
+    def _v2_fixture(self, yol_verisi_yok=False):
+        ajan1 = {
+            "mesaj_id": "MSG-G3-20261224-A1-001",
+            "uretim_zamani": "2026-12-24T09:00:00Z",
+            "kaynak_ajan": "Ajan_1_WebToplayici",
+            "hedef_ajan": "Ajan_2_RiskAnaliz",
+            "durum": "onay",
+            "veri": {
+                "mgm_uyarilari": [],
+                "kgm_yol_durumu": [],
+                "akaryakit_fiyatlari": [
+                    {"il": "Istanbul", "urun": "motorin", "fiyat_tl": 89.20, "birim": "TL/LT",
+                     "kaynak_url": "https://www.petrolofisi.com.tr/akaryakit-fiyatlari", "erisim_tarihi": "2026-12-24"},
+                    {"il": "Kocaeli", "urun": "motorin", "fiyat_tl": 89.50, "birim": "TL/LT",
+                     "kaynak_url": "https://www.petrolofisi.com.tr/akaryakit-fiyatlari", "erisim_tarihi": "2026-12-24"},
+                    {"il": "Sakarya", "urun": "motorin", "fiyat_tl": 89.80, "birim": "TL/LT",
+                     "kaynak_url": "https://www.petrolofisi.com.tr/akaryakit-fiyatlari", "erisim_tarihi": "2026-12-24"},
+                    {"il": "Duzce", "urun": "motorin", "fiyat_tl": 90.00, "birim": "TL/LT",
+                     "kaynak_url": "https://www.petrolofisi.com.tr/akaryakit-fiyatlari", "erisim_tarihi": "2026-12-24"},
+                    {"il": "Bolu", "urun": "motorin", "fiyat_tl": 90.20, "birim": "TL/LT",
+                     "kaynak_url": "https://www.petrolofisi.com.tr/akaryakit-fiyatlari", "erisim_tarihi": "2026-12-24"},
+                    {"il": "Ankara", "urun": "motorin", "fiyat_tl": 90.30, "birim": "TL/LT",
+                     "kaynak_url": "https://www.petrolofisi.com.tr/akaryakit-fiyatlari", "erisim_tarihi": "2026-12-24"},
+                    {"il": "Trabzon", "urun": "motorin", "fiyat_tl": 91.50, "birim": "TL/LT",
+                     "kaynak_url": "https://www.petrolofisi.com.tr/akaryakit-fiyatlari", "erisim_tarihi": "2026-12-24"},
+                    {"il": "Antalya", "urun": "motorin", "fiyat_tl": 89.00, "birim": "TL/LT",
+                     "kaynak_url": "https://www.petrolofisi.com.tr/akaryakit-fiyatlari", "erisim_tarihi": "2026-12-24"},
+                ],
+                "guzergah_sureleri": [
+                    {
+                        "cikis": "Istanbul", "varis": "Ankara", "mesafe_km": 476, "surus_dk": 437,
+                        "iller": ["Istanbul", "Kocaeli", "Sakarya", "Duzce", "Bolu", "Ankara"],
+                        "kaynak_url": "https://valhalla1.openstreetmap.de/route", "erisim_tarihi": "2026-12-24",
+                    },
+                    {
+                        "cikis": "Trabzon", "varis": "Antalya", "mesafe_km": 1245, "surus_dk": 956,
+                        "iller": ["Trabzon", "Ankara", "Antalya"],
+                        "kaynak_url": "https://valhalla1.openstreetmap.de/route", "erisim_tarihi": "2026-12-24",
+                    },
+                ],
+                "hava_tahmini": [
+                    {"il": "Istanbul", "tarih": "2026-12-28", "yagis_mm": 0.0, "kar_cm": 0.0,
+                     "ruzgar_hamle_kmh": 20.0, "en_dusuk_sicaklik_c": 5.0,
+                     "kaynak_url": "https://api.open-meteo.com/v1/forecast", "erisim_tarihi": "2026-12-24"},
+                    {"il": "Ankara", "tarih": "2026-12-28", "yagis_mm": 0.0, "kar_cm": 16.0,
+                     "ruzgar_hamle_kmh": 30.0, "en_dusuk_sicaklik_c": -4.0,
+                     "kaynak_url": "https://api.open-meteo.com/v1/forecast", "erisim_tarihi": "2026-12-24"},
+                    {"il": "Trabzon", "tarih": "2026-12-29", "yagis_mm": 80.0, "kar_cm": 0.0,
+                     "ruzgar_hamle_kmh": 35.0, "en_dusuk_sicaklik_c": 4.0,
+                     "kaynak_url": "https://api.open-meteo.com/v1/forecast", "erisim_tarihi": "2026-12-24"},
+                    {"il": "Antalya", "tarih": "2026-12-30", "yagis_mm": 0.0, "kar_cm": 0.0,
+                     "ruzgar_hamle_kmh": 25.0, "en_dusuk_sicaklik_c": 10.0,
+                     "kaynak_url": "https://api.open-meteo.com/v1/forecast", "erisim_tarihi": "2026-12-24"},
+                ],
+            },
+        }
+        if yol_verisi_yok:
+            ajan1["veri"]["yol_verisi_durumu"] = "alinamadi"
+        araclar = [
+            {"arac_tipi": "kamyon", "bos_agirlik_kg": 8000.0, "kapasite_kg": 10000.0,
+             "bos_tuketim_l100km": 20.0, "dolu_tuketim_l100km": 28.0},
+        ]
+        sevkiyatlar = [
+            {
+                "sevkiyat_id": "SVK-V2-0001", "tarih": "2026-12-28",
+                "cikis_sehri": "Istanbul", "varis_sehri": "Ankara",
+                "tasima_modu": "kara", "agirlik_kg": "8000", "mesafe_km": "450",
+                "ucret_tl": "15000.00", "teslim_suresi_saat": "7.0", "durum": "zamaninda",
+                "arac_tipi": "kamyon",
+            },
+            {
+                "sevkiyat_id": "SVK-V2-0002", "tarih": "2026-12-29",
+                "cikis_sehri": "Trabzon", "varis_sehri": "Antalya",
+                "tasima_modu": "kara", "agirlik_kg": "5000", "mesafe_km": "1200",
+                "ucret_tl": "28000.00", "teslim_suresi_saat": "18.5", "durum": "zamaninda",
+                "arac_tipi": "kamyon",
+            },
+            {
+                "sevkiyat_id": "SVK-V2-0003", "tarih": "2026-12-28",
+                "cikis_sehri": "Istanbul", "varis_sehri": "Ankara",
+                "tasima_modu": "kara", "agirlik_kg": "15000", "mesafe_km": "450",
+                "ucret_tl": "18000.00", "teslim_suresi_saat": "7.0", "durum": "zamaninda",
+                "arac_tipi": "kamyon",
+            },
+        ]
+        return ajan1, sevkiyatlar, araclar
+
+    def _ajan2_v2_paket(self, ajan1, sevkiyatlar, araclar):
+        import ajan2_risk
+        analiz = ajan2_risk.isle_risk_analizi(
+            ajan1, sevkiyatlar, hesap_surumu="v2",
+            analiz_gunu=date(2026, 12, 24), araclar=araclar,
+        )
+        return {
+            "mesaj_id": "MSG-G3-20261224-A2-001",
+            "uretim_zamani": "2026-12-24T09:30:00Z",
+            "kaynak_ajan": "Ajan_2_RiskAnaliz",
+            "hedef_ajan": "Ajan_3_Denetim",
+            "referans_mesaj_id": ajan1["mesaj_id"],
+            "durum": "onay",
+            "kaynaklar": ajan2_risk._benzersiz_kaynaklar_cikar(ajan1),
+            "ozet": analiz["ozet"],
+            "yuksek_riskli_sevkiyatlar": analiz["yuksek_riskli_sevkiyatlar"],
+        }
+
+    def test_30_ajan3_ajan2_hesap_import_etmez(self):
+        """Bağımsızlık: ajan3_denetim.py, ajan2_risk ve ajan2_hesap modüllerini import etmemelidir."""
+        kaynak = (KOK_DIZIN / "src" / "ajan3_denetim.py").read_text(encoding="utf-8")
+        self.assertNotIn("import ajan2_risk", kaynak)
+        self.assertNotIn("from ajan2_risk", kaynak)
+        self.assertNotIn("import ajan2_hesap", kaynak)
+        self.assertNotIn("from ajan2_hesap", kaynak)
+
+    def test_31_v2_tam_uyum_129_131_132_133(self):
+        """v2 paketinde #129, #131, #132 ve #133 hesapları Ajan 3 bağımsız denetiminden geçmelidir."""
+        ajan1, sevkiyatlar, araclar = self._v2_fixture(yol_verisi_yok=True)
+        paket = self._ajan2_v2_paket(ajan1, sevkiyatlar, araclar)
+        sonuc = ajan3_denetim.bagimsiz_yeniden_denetle(
+            paket, ajan1, sevkiyatlar, analiz_gunu=date(2026, 12, 24), araclar=araclar,
+        )
+        self.assertTrue(sonuc["yapildi"])
+        self.assertEqual(sonuc["hesap_surumu"], "v2")
+        self.assertEqual(sonuc["uyusmazlik_sayisi"], 0)
+        self.assertEqual(paket["ozet"]["reddedilen_sevkiyat"], 1)
+
+    def test_32_129_yanlis_gun_tahmini_red_ve_musteri_mesaji(self):
+        """#129: Yanlış gün tahmini reddedilir; müşteri mesajı tahmin olduğunu yazar ve yol ifadesi kullanmaz."""
+        ajan1, sevkiyatlar, araclar = self._v2_fixture(yol_verisi_yok=True)
+        paket = self._ajan2_v2_paket(ajan1, sevkiyatlar, araclar)
+        # Müşteri mesajı: tahmin notu olmalı, yol/karayolları ifadesi olmamalı
+        mesaj = ajan3_denetim.musteri_mesaji_hazirla(paket["yuksek_riskli_sevkiyatlar"][0])
+        metin = mesaj["musteri_mesaji_metni"].lower()
+        self.assertIn("tahmin", metin)
+        self.assertNotIn("karayolları", metin)
+        self.assertNotIn("kgm", metin)
+        # Yanlış varış günü tahmini -> red
+        bozuk = copy.deepcopy(paket)
+        bozuk["yuksek_riskli_sevkiyatlar"][0]["hava"]["varis_gunu"] = "2026-12-24"
+        with self.assertRaises(ajan3_denetim.GeriGonderimHatasi) as ctx:
+            ajan3_denetim.bagimsiz_yeniden_denetle(
+                bozuk, ajan1, sevkiyatlar, analiz_gunu=date(2026, 12, 24), araclar=araclar,
+            )
+        self.assertEqual(ctx.exception.hata_kodu, "ERR_RECOMPUTE_MISMATCH")
+
+    def test_33_131_bozuk_yakit_litresi_ve_ucret_red(self):
+        """#131: Ajan 2'nin yakıt litresi veya yakıt etkili ücreti bozulursa Ajan 3 red vermelidir."""
+        ajan1, sevkiyatlar, araclar = self._v2_fixture()
+        paket = self._ajan2_v2_paket(ajan1, sevkiyatlar, araclar)
+        bozuk_litre = copy.deepcopy(paket)
+        bozuk_litre["yuksek_riskli_sevkiyatlar"][0]["yakit"]["tuketim"]["yakit_litre"] += 15.0
+        with self.assertRaises(ajan3_denetim.GeriGonderimHatasi) as ctx:
+            ajan3_denetim.bagimsiz_yeniden_denetle(
+                bozuk_litre, ajan1, sevkiyatlar, analiz_gunu=date(2026, 12, 24), araclar=araclar,
+            )
+        self.assertEqual(ctx.exception.hata_kodu, "ERR_RECOMPUTE_MISMATCH")
+
+        bozuk_ucret = copy.deepcopy(paket)
+        bozuk_ucret["yuksek_riskli_sevkiyatlar"][0]["yakit_etkili_ucret_tl"] = "19999.00"
+        with self.assertRaises(ajan3_denetim.GeriGonderimHatasi) as ctx2:
+            ajan3_denetim.bagimsiz_yeniden_denetle(
+                bozuk_ucret, ajan1, sevkiyatlar, analiz_gunu=date(2026, 12, 24), araclar=araclar,
+            )
+        self.assertEqual(ctx2.exception.hata_kodu, "ERR_RECOMPUTE_MISMATCH")
+
+    def test_34_132_bozuk_yakit_ortalamasi_red_ve_mesajda_sizinti_yok(self):
+        """#132: Güzergâh yakıt ortalaması/ucuz-pahalı ayrımı bozulursa red; bilgi müşteri mesajına sızmaz."""
+        ajan1, sevkiyatlar, araclar = self._v2_fixture()
+        paket = self._ajan2_v2_paket(ajan1, sevkiyatlar, araclar)
+        # Şirket içi yakıt fiyatı müşteri mesajında yer almamalı
+        mesaj = ajan3_denetim.musteri_mesaji_hazirla(paket["yuksek_riskli_sevkiyatlar"][0])
+        metin = mesaj["musteri_mesaji_metni"].lower()
+        self.assertNotIn("akaryakit", metin)
+        self.assertNotIn("motorin", metin)
+        self.assertNotIn("ucuz", metin)
+        self.assertNotIn("pahalı", metin)
+        # Bozuk ortalama -> red
+        bozuk = copy.deepcopy(paket)
+        bozuk["yuksek_riskli_sevkiyatlar"][0]["yakit"]["normal_fiyat_tl"] = 85.0
+        with self.assertRaises(ajan3_denetim.GeriGonderimHatasi) as ctx:
+            ajan3_denetim.bagimsiz_yeniden_denetle(
+                bozuk, ajan1, sevkiyatlar, analiz_gunu=date(2026, 12, 24), araclar=araclar,
+            )
+        self.assertEqual(ctx.exception.hata_kodu, "ERR_RECOMPUTE_MISMATCH")
+
+    def test_35_133_mola_dinlenme_ve_bozuk_sure_red(self):
+        """#133: Mola/dinlenme kuralları doğrulanır, bozuk süre reddedilir, müşteri mesajı bu süreyi kullanır."""
+        self.assertEqual(ajan3_denetim._denetim_mola_dinlenme(240), (0, 0))    # 4 sa: mola yok
+        self.assertEqual(ajan3_denetim._denetim_mola_dinlenme(300), (45, 0))   # 5 sa: 45 dk mola
+        self.assertEqual(ajan3_denetim._denetim_mola_dinlenme(956), (90, 660)) # >9 sa: 11 sa dinlenme + 2x45 dk mola
+
+        ajan1, sevkiyatlar, araclar = self._v2_fixture()
+        paket = self._ajan2_v2_paket(ajan1, sevkiyatlar, araclar)
+        uzun_sev = next(s for s in paket["yuksek_riskli_sevkiyatlar"] if s["sevkiyat_id"] == "SVK-V2-0002")
+        mesaj = ajan3_denetim.musteri_mesaji_hazirla(uzun_sev)
+        self.assertIn("32 sa 26 dk", mesaj["musteri_mesaji_metni"])
+        self.assertIn(uzun_sev["sure_dokumu"]["tahmini_varis"], mesaj["musteri_mesaji_metni"])
+
+        bozuk = copy.deepcopy(paket)
+        bozuk["yuksek_riskli_sevkiyatlar"][0]["sure_dokumu"]["mola_dk"] = 0
+        with self.assertRaises(ajan3_denetim.GeriGonderimHatasi) as ctx:
+            ajan3_denetim.bagimsiz_yeniden_denetle(
+                bozuk, ajan1, sevkiyatlar, analiz_gunu=date(2026, 12, 24), araclar=araclar,
+            )
+        self.assertEqual(ctx.exception.hata_kodu, "ERR_RECOMPUTE_MISMATCH")
+
+    def test_36_v2_analiz_tarihi_ve_ajan1_uretim_gunu_farkli(self):
+        """PR #142 inceleme: Ajan 1 uretim_zamani ile analiz günü farklıyken v2 denetimi geçmelidir."""
+        # 1. Varsayılan analiz_gunu (None) Ajan 2'deki gibi date.today() olmalıdır.
+        bugun = date.today()
+        ajan1, sevkiyatlar, araclar = self._v2_fixture()
+        # Ajan 1 uretim_zamani geçmiş bir gün (2026-12-24), analiz günü ise bugün:
+        import ajan2_risk
+        analiz = ajan2_risk.isle_risk_analizi(
+            ajan1, sevkiyatlar, hesap_surumu="v2", analiz_gunu=bugun, araclar=araclar,
+        )
+        paket = {
+            "mesaj_id": f"MSG-G3-{bugun.isoformat().replace('-', '')}-A2-001",
+            "uretim_zamani": f"{bugun.isoformat()}T09:30:00Z",
+            "kaynak_ajan": "Ajan_2_RiskAnaliz",
+            "hedef_ajan": "Ajan_3_Denetim",
+            "referans_mesaj_id": ajan1["mesaj_id"],
+            "durum": "onay",
+            "kaynaklar": ajan2_risk._benzersiz_kaynaklar_cikar(ajan1),
+            "ozet": analiz["ozet"],
+            "yuksek_riskli_sevkiyatlar": analiz["yuksek_riskli_sevkiyatlar"],
+        }
+        sonuc = ajan3_denetim.bagimsiz_yeniden_denetle(paket, ajan1, sevkiyatlar, araclar=araclar)
+        self.assertEqual(sonuc["uyusmazlik_sayisi"], 0)
+
+        # 2. CLI: Ajan 1 (2026-12-02) + Ajan 2 (--hesap v2 --referans-tarih 2026-12-03) ->
+        #    Ajan 3 --analiz-tarihi 2026-12-03 ile tazelik kontrolünü bozmadan geçmelidir.
+        ajan1_yol = KOK_DIZIN / "data" / AJAN1_GERCEK_DOSYALAR[0]
+        with tempfile.TemporaryDirectory() as tmpdir:
+            kosu = Path(tmpdir)
+            a2 = subprocess.run(
+                [sys.executable, str(KOK_DIZIN / "src" / "ajan2_risk.py"),
+                 "--ajan1-json", str(ajan1_yol), "--hesap", "v2",
+                 "--referans-tarih", "2026-12-03", "--cikti", str(kosu / "ajan2.json")],
+                capture_output=True, text=True,
+            )
+            self.assertEqual(a2.returncode, 0, msg=a2.stderr)
+            a3 = subprocess.run(
+                [sys.executable, str(KOK_DIZIN / "src" / "ajan3_denetim.py"),
+                 "--ajan2-json", str(kosu / "ajan2.json"), "--ajan1-json", str(ajan1_yol),
+                 "--analiz-tarihi", "2026-12-03", "--cikti", str(kosu / "ajan3.json")],
+                capture_output=True, text=True,
+            )
+            self.assertEqual(a3.returncode, 0, msg=a3.stderr)
+            cikti = json.loads((kosu / "ajan3.json").read_text(encoding="utf-8"))
+            self.assertTrue(cikti["bagimsiz_dogrulama"]["yapildi"])
+            self.assertEqual(cikti["bagimsiz_dogrulama"]["hesap_surumu"], "v2")
+            self.assertEqual(cikti["bagimsiz_dogrulama"]["uyusmazlik_sayisi"], 0)
+
+    def test_37_141_kapali_yol_rota_cizgisi_uzaklik_ve_rapor(self):
+        """#141: Hadim-Alanya/Pozantı/bilinmeyen yol bağımsız uzaklık denetimi ve raporda gösterim."""
+        import ajan2_risk
+        cizgiler = json.loads((KOK_DIZIN / "tests" / "rota_cizgileri_ornek.json").read_text(encoding="utf-8"))
+        ajan1 = {
+            "mesaj_id": "MSG-G3-20261224-A1-141",
+            "uretim_zamani": "2026-12-24T09:00:00Z",
+            "kaynak_ajan": "Ajan_1_WebToplayici",
+            "hedef_ajan": "Ajan_2_RiskAnaliz",
+            "durum": "onay",
+            "veri": {
+                "mgm_uyarilari": [],
+                "kgm_yol_durumu": [
+                    {"guzergah": "Hadim-Alanya yolu", "durum": "kapali", "neden": "kar_ve_tipi",
+                     "kaynak_url": "https://www.kgm.gov.tr/bulten", "erisim_tarihi": "2026-12-24"},
+                    {"guzergah": "Pozantı-Adana Otoyolu", "durum": "kapali", "neden": "heyelan",
+                     "kaynak_url": "https://www.kgm.gov.tr/bulten", "erisim_tarihi": "2026-12-24"},
+                    {"guzergah": "Bilinmeyen Yayla Yolu", "durum": "kapali", "neden": "kar_ve_tipi",
+                     "kaynak_url": "https://www.kgm.gov.tr/bulten", "erisim_tarihi": "2026-12-24"},
+                ],
+                "akaryakit_fiyatlari": [
+                    {"il": il, "urun": "motorin", "fiyat_tl": 90.0, "birim": "TL/LT",
+                     "kaynak_url": "https://www.petrolofisi.com.tr/akaryakit-fiyatlari", "erisim_tarihi": "2026-12-24"}
+                    for il in ("Istanbul", "Ankara", "Izmir", "Antalya", "Adana", "Trabzon")
+                ],
+                "guzergah_sureleri": [
+                    {"cikis": c, "varis": v, "mesafe_km": 500, "surus_dk": 360, "rota_cizgisi": cizgiler[f"{c}>{v}"]["rota_cizgisi"],
+                     "kaynak_url": "https://valhalla1.openstreetmap.de/route", "erisim_tarihi": "2026-12-24"}
+                    for c, v in (("Izmir", "Antalya"), ("Trabzon", "Antalya"), ("Ankara", "Adana"), ("Istanbul", "Izmir"))
+                ],
+                "hava_tahmini": [
+                    {"il": il, "tarih": gun, "yagis_mm": 0.0, "kar_cm": 5.0 if il == "Adana" else 0.0,
+                     "ruzgar_hamle_kmh": 20.0, "en_dusuk_sicaklik_c": 5.0,
+                     "kaynak_url": "https://api.open-meteo.com/v1/forecast", "erisim_tarihi": "2026-12-24"}
+                    for il in ("Istanbul", "Ankara", "Izmir", "Antalya", "Adana", "Trabzon")
+                    for gun in ("2026-12-24", "2026-12-25")
+                ],
+            },
+        }
+        sevkiyatlar = [
+            {"sevkiyat_id": "SVK-R-0001", "tarih": "2026-12-24", "cikis_sehri": "Izmir", "varis_sehri": "Antalya",
+             "tasima_modu": "kara", "agirlik_kg": "3000", "mesafe_km": "460", "ucret_tl": "12000.00",
+             "teslim_suresi_saat": "7.0", "durum": "zamaninda"},
+            {"sevkiyat_id": "SVK-R-0002", "tarih": "2026-12-24", "cikis_sehri": "Trabzon", "varis_sehri": "Antalya",
+             "tasima_modu": "kara", "agirlik_kg": "3000", "mesafe_km": "1200", "ucret_tl": "24000.00",
+             "teslim_suresi_saat": "18.0", "durum": "zamaninda"},
+            {"sevkiyat_id": "SVK-R-0003", "tarih": "2026-12-24", "cikis_sehri": "Ankara", "varis_sehri": "Adana",
+             "tasima_modu": "kara", "agirlik_kg": "3000", "mesafe_km": "490", "ucret_tl": "14000.00",
+             "teslim_suresi_saat": "7.5", "durum": "zamaninda"},
+            {"sevkiyat_id": "SVK-R-0004", "tarih": "2026-12-24", "cikis_sehri": "Istanbul", "varis_sehri": "Izmir",
+             "tasima_modu": "kara", "agirlik_kg": "3000", "mesafe_km": "480", "ucret_tl": "13000.00",
+             "teslim_suresi_saat": "7.5", "durum": "zamaninda"},
+        ]
+        analiz = ajan2_risk.isle_risk_analizi(ajan1, sevkiyatlar, hesap_surumu="v2", analiz_gunu=date(2026, 12, 24))
+        paket = {
+            "mesaj_id": "MSG-G3-20261224-A2-141", "uretim_zamani": "2026-12-24T09:30:00Z",
+            "kaynak_ajan": "Ajan_2_RiskAnaliz", "hedef_ajan": "Ajan_3_Denetim",
+            "referans_mesaj_id": ajan1["mesaj_id"], "durum": "onay",
+            "kaynaklar": ajan2_risk._benzersiz_kaynaklar_cikar(ajan1),
+            "ozet": analiz["ozet"], "yuksek_riskli_sevkiyatlar": analiz["yuksek_riskli_sevkiyatlar"],
+        }
+        # Bağımsız denetim geçmeli: yalnız Ankara -> Adana (Pozantı) yüksek riskli
+        sonuc = ajan3_denetim.bagimsiz_yeniden_denetle(paket, ajan1, sevkiyatlar, analiz_gunu=date(2026, 12, 24))
+        self.assertEqual(sonuc["uyusmazlik_sayisi"], 0)
+        self.assertEqual([s["sevkiyat_id"] for s in paket["yuksek_riskli_sevkiyatlar"]], ["SVK-R-0003"])
+        # Raporda "bu yolun etkisi hesaplanamadı" satırı yer almalı
+        denetim = ajan3_denetim.denetle_ve_suz(paket)
+        teslim = ajan3_denetim.teslim_paketi_olustur(paket, denetim, [], zaman_damgasi="2026-12-24T10:00:00Z", bagimsiz_dogrulama=sonuc)
+        md = ajan3_denetim.denetim_raporu_markdown_olustur(teslim)
+        self.assertIn("Bilinmeyen Yayla Yolu", md)
+        self.assertIn("bu yolun etkisi hesaplanamadı", md)
+        # Yanlış ceza eklenmiş paket (eski şehir listesi hatası gibi) -> red
+        bozuk = copy.deepcopy(paket)
+        bozuk["yuksek_riskli_sevkiyatlar"][0]["risk_puani"] -= 35
+        with self.assertRaises(ajan3_denetim.GeriGonderimHatasi) as ctx:
+            ajan3_denetim.bagimsiz_yeniden_denetle(bozuk, ajan1, sevkiyatlar, analiz_gunu=date(2026, 12, 24))
+        self.assertEqual(ctx.exception.hata_kodu, "ERR_RECOMPUTE_MISMATCH")
+
+    def test_38_143_feribot_kara_bagimsiz_denetim_ve_ters_oneri_red(self):
+        """#143: Feribot/kara iki toplam ve öneri bağımsız doğrulanır; ters öneri reddedilir; mesaja sızmaz."""
+        import ajan2_risk
+        rotalar = json.loads((KOK_DIZIN / "tests" / "feribot_rotalari_ornek.json").read_text(encoding="utf-8"))
+        araclar = [
+            {"arac_tipi": "kamyon", "bos_agirlik_kg": 8000.0, "kapasite_kg": 10000.0,
+             "bos_tuketim_l100km": 20.0, "dolu_tuketim_l100km": 28.0, "aks_sayisi": 2},
+        ]
+        ucret_csv = (
+            "gecis,arac_sinifi,aks_sayisi,ucret_tl,gecerlilik_tarihi,kaynak_url\n"
+            "osmangazi_koprusu,2. sınıf,2,1870,2026-07-01,https://example.org/kgm\n"
+            "altinova_cikisi,2. sınıf,2,105,2026-07-01,https://example.org/kgm\n"
+            "eskihisar_topcular,Kamyon 2 Aks,2,1610,2026-07-01,https://example.org/ido\n"
+        )
+        with tempfile.TemporaryDirectory() as d:
+            uyol = Path(d) / "gecis_ucretleri.csv"
+            uyol.write_text(ucret_csv, encoding="utf-8")
+            ucretler = ajan3_denetim._denetim_gecis_ucretleri_oku(uyol)
+
+        ajan1 = {
+            "mesaj_id": "MSG-G3-20261224-A1-143",
+            "uretim_zamani": "2026-12-24T09:00:00Z",
+            "kaynak_ajan": "Ajan_1_WebToplayici",
+            "hedef_ajan": "Ajan_2_RiskAnaliz",
+            "durum": "onay",
+            "veri": {
+                "mgm_uyarilari": [],
+                "kgm_yol_durumu": [],
+                "akaryakit_fiyatlari": [
+                    {"il": il, "urun": "motorin", "fiyat_tl": 89.20, "birim": "TL/LT",
+                     "kaynak_url": "https://www.petrolofisi.com.tr/akaryakit-fiyatlari", "erisim_tarihi": "2026-12-24"}
+                    for il in ("Istanbul", "Bursa", "Antalya")
+                ],
+                "guzergah_sureleri": rotalar["kara"],
+                "feribot_guzergahlari": rotalar["feribot"],
+                "hava_tahmini": [
+                    {"il": il, "tarih": gun, "yagis_mm": 0.0, "kar_cm": 16.0 if il in ("Bursa", "Antalya") else 0.0,
+                     "ruzgar_hamle_kmh": 20.0, "en_dusuk_sicaklik_c": -2.0,
+                     "kaynak_url": "https://api.open-meteo.com/v1/forecast", "erisim_tarihi": "2026-12-24"}
+                    for il in ("Istanbul", "Bursa", "Antalya")
+                    for gun in ("2026-12-24", "2026-12-25")
+                ],
+            },
+        }
+        sevkiyatlar = [
+            {"sevkiyat_id": "SVK-F-0001", "tarih": "2026-12-24", "cikis_sehri": "Istanbul", "varis_sehri": "Bursa",
+             "tasima_modu": "kara", "agirlik_kg": "8000", "mesafe_km": "227", "ucret_tl": "15000.00",
+             "teslim_suresi_saat": "4.0", "durum": "zamaninda", "arac_tipi": "kamyon"},
+            {"sevkiyat_id": "SVK-F-0002", "tarih": "2026-12-24", "cikis_sehri": "Istanbul", "varis_sehri": "Antalya",
+             "tasima_modu": "kara", "agirlik_kg": "8000", "mesafe_km": "778", "ucret_tl": "25000.00",
+             "teslim_suresi_saat": "12.0", "durum": "zamaninda", "arac_tipi": "kamyon"},
+        ]
+        analiz = ajan2_risk.isle_risk_analizi(
+            ajan1, sevkiyatlar, hesap_surumu="v2", analiz_gunu=date(2026, 12, 24),
+            araclar=araclar, gecis_ucretleri=ucretler,
+        )
+        paket = {
+            "mesaj_id": "MSG-G3-20261224-A2-143", "uretim_zamani": "2026-12-24T09:30:00Z",
+            "kaynak_ajan": "Ajan_2_RiskAnaliz", "hedef_ajan": "Ajan_3_Denetim",
+            "referans_mesaj_id": ajan1["mesaj_id"], "durum": "onay",
+            "kaynaklar": ajan2_risk._benzersiz_kaynaklar_cikar(ajan1),
+            "ozet": analiz["ozet"], "yuksek_riskli_sevkiyatlar": analiz["yuksek_riskli_sevkiyatlar"],
+        }
+        # Doğru paket geçmeli (Bursa -> feribot + feribot_gecis_dk, Antalya -> kara)
+        sonuc = ajan3_denetim.bagimsiz_yeniden_denetle(
+            paket, ajan1, sevkiyatlar, analiz_gunu=date(2026, 12, 24),
+            araclar=araclar, gecis_ucretleri=ucretler,
+        )
+        self.assertEqual(sonuc["uyusmazlik_sayisi"], 0)
+        bursa = next(s for s in paket["yuksek_riskli_sevkiyatlar"] if s["sevkiyat_id"] == "SVK-F-0001")
+        self.assertEqual(bursa["gecis_karsilastirma"]["oneri"], "feribot")
+        self.assertEqual(bursa["sure_dokumu"]["feribot_gecis_dk"], 34)
+
+        # Şirket içi feribot/köprü bilgisi müşteri mesajına sızmamalı
+        mesaj_metni = ajan3_denetim.musteri_mesaji_hazirla(bursa)["musteri_mesaji_metni"].lower()
+        self.assertNotIn("feribot", mesaj_metni)
+        self.assertNotIn("köprü", mesaj_metni)
+        self.assertNotIn("kâr farkı", mesaj_metni)
+
+        # Öneri bilerek ters çevrilirse -> Ajan 3 red vermeli
+        bozuk_oneri = copy.deepcopy(paket)
+        bozuk_oneri["yuksek_riskli_sevkiyatlar"][0]["gecis_karsilastirma"]["oneri"] = (
+            "kara" if bozuk_oneri["yuksek_riskli_sevkiyatlar"][0]["gecis_karsilastirma"]["oneri"] == "feribot" else "feribot"
+        )
+        with self.assertRaises(ajan3_denetim.GeriGonderimHatasi) as ctx:
+            ajan3_denetim.bagimsiz_yeniden_denetle(
+                bozuk_oneri, ajan1, sevkiyatlar, analiz_gunu=date(2026, 12, 24),
+                araclar=araclar, gecis_ucretleri=ucretler,
+            )
+        self.assertEqual(ctx.exception.hata_kodu, "ERR_RECOMPUTE_MISMATCH")
+
+        # Toplam tutar bilerek bozulursa -> Ajan 3 red vermeli
+        bozuk_tutar = copy.deepcopy(paket)
+        bozuk_tutar["yuksek_riskli_sevkiyatlar"][0]["gecis_karsilastirma"]["feribot"]["toplam_tl"] += 500.0
+        with self.assertRaises(ajan3_denetim.GeriGonderimHatasi) as ctx2:
+            ajan3_denetim.bagimsiz_yeniden_denetle(
+                bozuk_tutar, ajan1, sevkiyatlar, analiz_gunu=date(2026, 12, 24),
+                araclar=araclar, gecis_ucretleri=ucretler,
+            )
+        self.assertEqual(ctx2.exception.hata_kodu, "ERR_RECOMPUTE_MISMATCH")
 
 
 if __name__ == "__main__":

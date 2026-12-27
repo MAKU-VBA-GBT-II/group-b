@@ -43,11 +43,24 @@ Varsayılan `v1`'dir. `v2` yukarıdaki 1, 2, 3 ve 6. maddelerin yerine aşağıd
 
    En düşük sıcaklık ≤ 0 °C: yağış ya da kar varsa buzlanma `+25`, yoksa don `+10`. Eşikler **ekip varsayımıdır**; puanlar MGM renk ölçeğine (sarı 25 / turuncu 50 / kırmızı 75) uydurulmuştur.
 2. **Yol kapanması:** KGM günlük bülteni yalnız yayımlandığı günün sevkiyatlarına uygulanır. Paket `yol_verisi_durumu: "alinamadi"` derse zincir durmaz ve KGM kaynak olarak listelenmez.
+   Hangi seferin etkilendiğine şehir adıyla değil **rota çizgisine uzaklıkla** karar verilir (#141):
+   - Bültendeki yol, `data/kgm_yol_koordinatlari.csv` içinde KGM yol numarası ya da yer adlarıyla aranır. Tabloda yolun uçları değil **içinden** noktalar (uzunluğunun %25, %50, %75'i) vardır; çünkü bir yolun ucu, o yolu kullanmayan rotaya değebilir (Hadim-Alanya'nın Alanya ucu Adana → Antalya rotasına yaklaşık 1 km'dir).
+   - Bütün noktalar çizgiye en çok 5 km uzaksa sefer **etkilenir**; hiçbiri değilse **etkilenmez**; bir kısmı yakınsa kapalı kesimin rotada olup olmadığı bilinmediği için puan verilmez, yol `yol_kontrolu.hesaplanamayan` içine yazılır.
+   - Koordinatı bilinmeyen yol için tahmin yapılmaz: `ozet.etkisi_hesaplanamayan_yollar` ("bu yolun etkisi hesaplanamadı"). Rota çizgisi yoksa `yontem: rota_cizgisi_yok` yazılır ve yol puanı eklenmez.
+   - Aynı yolun birden çok kesimi bir kez, rotadaki farklı yollar ayrı ayrı puanlanır (toplam en çok 100).
+   - Koordinatlar OpenStreetMap'tendir (© OpenStreetMap katkıcıları, ODbL); `harita_yol_no` sütunu noktanın alındığı yolun haritadaki numarasını ya da adını gösterir. Yeni yol eklemek için tabloya satır eklemek yeterlidir.
 3. **Dayanak ve güven (`hava`):** `hava_ve_yol`, `yalniz_hava_tahmini` ya da `hava_verisi_eksik`. Güven varış gününe göredir: 0-3 gün `yuksek`, 4-7 `orta`, 8-10 `dusuk`. Tahmin eksikse `hava_tahmini_eksik` nedeni yazılır; "risk yok" denmez.
 4. **Yakıt fiyatı (#132):** Sabit baz fiyat yoktur. Normal fiyat, güzergâhtaki illerin **o günkü** ortalamasıdır; ortalamadan en az %0,5 ucuz/pahalı iller işaretlenir. `+5` puan yalnız çıkış ili pahalıysa verilir, çünkü yakıtın orada alındığı varsayılır. Yakıt geciktirmez, maliyeti artırır; bu yüzden puanı küçük kalır. Günün fiyatı yoksa eski fiyat kullanılmaz (`bugunku_fiyat_alinamadi`).
 5. **Araç ağırlığı (#131):** tüketim = boş + (dolu − boş) × yük ÷ kapasite; ücrete yalnız `litre × (çıkış ili fiyatı − normal fiyat)` eklenir. Araç tipi yazılmamışsa yükü taşıyan en küçük araç seçilir. Kapasiteyi aşan kayıt analize alınmaz, `ozet.reddedilenler` içinde nedeniyle listelenir.
 
 Tablolar: `data/guzergah_illeri.csv` (`cikis,varis,iller`; iller `;` ile) ve `data/arac_tipleri.csv` (`arac_tipi,bos_agirlik_kg,kapasite_kg,bos_tuketim_l100km,dolu_tuketim_l100km`; ek sütun olabilir). Dosya yoksa ortalama yalnız çıkış ve varış ilinden alınır, litre hesaplanmaz.
+6. **Feribot mu kara mı (#143, `gecis_karsilastirma`):** Bir ucu İstanbul olan karayolu seferinde iki seçeneğin maliyeti karşılaştırılır; ucuz olan önerilir.
+   - Maliyet = yakıt (çıkış ilinin o günkü fiyatı × araç ağırlığına göre litre) + geçiş ücreti. Müşteri ücreti iki seçenekte aynı olduğundan maliyet farkı kâr farkıdır; mutlak kâr ve saatlik maliyet yazılmaz.
+   - Kara yolunun Osmangazi Köprüsü'nden geçtiği **rota çizgisinden** bulunur (köprü ortasına en çok 1,5 km); köprüden geçiyorsa köprü ve Altınova çıkışı ücreti eklenir. Kuzey Marmara, Yavuz Sultan Selim Köprüsü ve Anadolu Otoyolu ücretleri hesapta yoktur.
+   - Feribot, Eskihisar-Topçular hattıdır: süreye 34 dk geçiş eklenir. İskelede bekleme bilinmediği için "en az" denir. Geçiş süresi mola sayılmaz.
+   - Ücretler `data/gecis_ucretleri.csv`'den, sevkiyat gününde geçerli en yeni tarifeyle alınır. Sütunlar: `gecis` (`osmangazi_koprusu`, `altinova_cikisi`, `eskihisar_topcular`), `arac_sinifi`, `aks_sayisi`, `ucret_tl`, `gecerlilik_tarihi`, `kaynak_url`; aynı aks sayısında farklı sınıf varsa isteğe bağlı `arac_tipi`. Araç tablosunda da `aks_sayisi` gerekir.
+   - Ücret, güzergâh ya da aks sayısı eksikse sayı uydurulmaz: o taraf `null`, neden `eksik` alanında, öneri yoktur ve sefer kara güzergâhıyla hesaplanır.
+   - Feribot önerilirse süre, mola, varış günü havası, yakıt ve kapalı yol kontrolü feribotlu güzergâhla yapılır.
 
 ## Örnek Kullanım
 > **Çapraz-OS:** Komutlar Windows, macOS ve Linux'ta aynıdır. `python`, etkin `.venv` ortamının Python'udur (Çekirdek ajanı `.venv` `PATH` önceliği ve `PYTHONUTF8=1` ile çalıştırır; `.venv` dışında macOS/Linux'ta `python3` gerekebilir). Yollar repo köküne göre ve `/` ile yazılır; betik bunları `pathlib.Path` ile çözer, sabit makine yolu kullanılmaz. JSON çıktıları UTF-8 BOM'suz yazılır.
