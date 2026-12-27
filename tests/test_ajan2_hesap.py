@@ -1,5 +1,5 @@
 """
-Ajan 2 açıklanabilir hesap testleri: süre (#133), yakıt (#131, #132), hava tahmini (#129).
+Ajan 2 açıklanabilir hesap testleri: süre (#133), yakıt (#131, #132), hava tahmini (#129), kapalı yol (#141).
 Sorumlu: Aykut Çakıcı (@Aykuutt). Canlı servise bağlanmaz; örnek değerler Issue'lardaki
 tablolardan alınmıştır, araç değerleri yalnız hesabı sınamak içindir.
 """
@@ -215,8 +215,10 @@ class HavaTahminiTestleri(unittest.TestCase):
         self.assertEqual((r["risk_puani"], r["tahmin_penceresi"]), (0, "ufuk_disi"))
 
     def test_bugunku_yol_kapanmasi_ileri_gunu_etkilemez(self):
-        p = paket(kgm=[self.KAPALI], hava_tahmini=acik_hava("Istanbul", "Ankara"))
-        bugun, ileri = tek(p, sevkiyat()), tek(p, sevkiyat(BUGUN + timedelta(days=10)))
+        duz = guzergah("Istanbul", "Ankara", 450, 400, rota_cizgisi=[[41.0, 29.0], [39.9, 32.9]])
+        p = paket(kgm=[self.KAPALI], hava_tahmini=acik_hava("Istanbul", "Ankara"), guzergah_sureleri=[duz])
+        yol = [{"yol": "Deneme", "anahtarlar": [frozenset({"ankara", "istanbul"})], "noktalar": [(40.45, 30.95)]}]
+        bugun, ileri = (tek(p, sevkiyat(BUGUN + timedelta(days=g)), yol_konumlari=yol) for g in (0, 10))
         self.assertEqual((bugun["risk_puani"], bugun["ek_gecikme_saat"]), (35, 12.0))
         self.assertEqual(bugun["hava"]["dayanak"], "hava_ve_yol")
         self.assertEqual((ileri["risk_puani"], ileri["ek_gecikme_saat"]), (0, 0.0))
@@ -287,6 +289,75 @@ class UctanUcaTestleri(unittest.TestCase):
                 kod, red, _ = self._calistir(paket(**{bolum: [kayit]}), [sevkiyat()])
                 self.assertEqual((kod, red["durum"]), (2, "red"))
                 self.assertIn(bolum, red["sorunlu_alanlar"][0])
+
+
+class KapaliYolTestleri(unittest.TestCase):
+    """#141: kapalı yol yalnız o yoldan geçen sefere yazılır. Çizgiler PR #139 kayıtlarından seyreltildi."""
+
+    ROTALAR = json.loads((KOK / "tests" / "rota_cizgileri_ornek.json").read_text(encoding="utf-8"))
+    TABLO = h.yol_konumlari_oku(ajan2_risk.VARSAYILAN_YOL_KONUMLARI)
+
+    def _analiz(self, yollar, *seferler, rotalar=None, durum="kapali"):
+        kgm = [{"guzergah": y, "durum": durum, "kaynak_url": URL, "erisim_tarihi": BUGUN.isoformat()} for y in yollar]
+        iller = {il for sefer in seferler for il in sefer}
+        p = paket(kgm=kgm, hava_tahmini=acik_hava(*iller),
+                  guzergah_sureleri=list(self.ROTALAR.values()) if rotalar is None else rotalar)
+        return v2(p, *(sevkiyat(cikis=c, varis=v) for c, v in seferler))
+
+    def _etkilenen(self, yol, *seferler):
+        sonuclar = self._analiz([yol], *seferler)["sevkiyat_riskleri"]
+        return [any(n.startswith("kgm_") for n in r["risk_nedenleri"]) for r in sonuclar]
+
+    def test_hadim_alanya_ustunden_gecmeyen_seferi_etkilemez(self):
+        seferler = (("Izmir", "Antalya"), ("Trabzon", "Antalya"), ("Adana", "Antalya"))
+        self.assertEqual(self._etkilenen("Hadim-Alanya (42-65, Ermenek 37. Şube)", *seferler), [False] * 3)
+        for r in self._analiz(["Hadim-Alanya (42-65)"], *seferler)["sevkiyat_riskleri"]:
+            self.assertEqual((r["risk_puani"], r["ek_gecikme_saat"]), (0, 0.0))
+            self.assertNotIn("KGM", [d["kaynak"] for d in r["dayanak_kaynaklar"]])
+
+    def test_pozanti_yalniz_ustunden_gecen_seferi_etkiler(self):
+        self.assertEqual(self._etkilenen("Pozantı Kavşağı (Ankara-Niğde Otoyolu)",
+                                         ("Ankara", "Adana"), ("Adana", "Ankara"), ("Istanbul", "Izmir")),
+                         [True, True, False])
+
+    def test_alacabel_ankara_antalya_seferini_etkilemez(self):
+        self.assertEqual(self._etkilenen("SEYDİŞEHİR-AKSEKİ (ALACABEL GEÇİDİ) (695-08)", ("Ankara", "Antalya")), [False])
+
+    def test_ayni_yolun_iki_kesimi_bir_kez_puanlanir(self):
+        r = self._analiz(["AKŞEHİR-BAĞKONAK (695-04)", "AKŞEHİR-BAĞKONAK (695-05)"],
+                         ("Ankara", "Antalya"))["sevkiyat_riskleri"][0]
+        self.assertEqual((r["risk_puani"], r["ek_gecikme_saat"]), (35, 12.0))
+        self.assertEqual(sum(d["kaynak"] == "KGM" for d in r["dayanak_kaynaklar"]), 2)
+
+    def test_koordinati_bilinmeyen_yolda_tahmin_yapilmaz(self):
+        a = self._analiz(["Ankara-Bilinmeyen Yolu"], ("Ankara", "Adana"))
+        self.assertEqual(a["sevkiyat_riskleri"][0]["risk_puani"], 0)
+        yazilan = a["ozet"]["etkisi_hesaplanamayan_yollar"]
+        self.assertEqual([y["guzergah"] for y in yazilan], ["Ankara-Bilinmeyen Yolu"])
+        self.assertIn("etkisi hesaplanamadı", yazilan[0]["neden"])
+
+    def test_rota_cizgisi_yoksa_sehir_adindan_tahmin_yapilmaz(self):
+        r = self._analiz(["Pozantı Kavşağı"], ("Ankara", "Adana"), rotalar=[])["sevkiyat_riskleri"][0]
+        self.assertEqual((r["risk_puani"], r["yol_kontrolu"]["yontem"]), (0, "rota_cizgisi_yok"))
+
+    def test_yolun_bir_kismi_rotadaysa_belirsiz_yazilir(self):
+        cizgi = [[39.0, 30.0], [39.0, 31.0]]
+        self.assertEqual(h.kapali_yol_etkisi([(39.0, 30.5), (39.01, 30.6)], cizgi)[0], "etkilenir")
+        self.assertEqual(h.kapali_yol_etkisi([(39.0, 30.5), (39.5, 30.5)], cizgi)[0], "belirsiz")
+        self.assertEqual(h.kapali_yol_etkisi([(39.5, 30.5)], cizgi)[0], "etkilenmez")
+
+    def test_uzaklik_iki_nokta_arasindaki_parcaya_olculur(self):
+        self.assertAlmostEqual(h.cizgiye_uzaklik_km((39.02, 30.5), [[39.0, 30.0], [39.0, 31.0]]), 2.2, places=1)
+
+    def test_bozuk_rota_cizgisi_reddedilir(self):
+        for bozuk in ([], [[39.0, 30.0]], [[39.0, 30.0], ["x", 31.0]], [[39.0, 30.0], [139.0, 31.0]]):
+            with self.subTest(bozuk=bozuk), self.assertRaises(ajan2_risk.GeriGonderimHatasi):
+                ajan2_risk._rota_cizgisi_dogrula(bozuk, "rota_cizgisi")
+
+    def test_tablodaki_yollar_kendi_adiyla_bulunur(self):
+        for satir in self.TABLO:
+            with self.subTest(yol=satir["yol"]):
+                self.assertIs(h.yol_konumu_bul(satir["yol"], self.TABLO, norm), satir)
 
 
 if __name__ == "__main__":

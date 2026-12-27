@@ -34,7 +34,7 @@ python src/ajan2_risk.py --ajan1-json runs/<oturum-id>/ajan1.json --cikti runs/<
 4. **Kaynak İzlenebilirliği:** Her MGM, KGM ve akaryakıt kaydında geçerli `http://` veya `https://` `kaynak_url` bulunmalıdır.
 5. **Sevkiyat Şeması:** CSV dosyası v3.0 10 sütununa uymalı, `cikis_sehri != varis_sehri` olmalı, ücrette virgül ondalık bulunmamalı ve `iptal` satırlarında `teslim_suresi_saat` boş olmalıdır.
 
-6. **İsteğe Bağlı Bölümler:** `guzergah_sureleri` (#133) ve `hava_tahmini` (#129) varsa alanları, sayıları, tarihleri ve `kaynak_url`'leri doğrulanır (`docs/mesaj-bicimi.md` §2.1). Yoksa paket reddedilmez. `yol_verisi_durumu: "alinamadi"` ise `kgm_yol_durumu` boş olabilir; işaret yoksa eksik yol bölümü yine reddedilir.
+6. **İsteğe Bağlı Bölümler:** `guzergah_sureleri` (#133) ve `hava_tahmini` (#129) varsa alanları, sayıları, tarihleri ve `kaynak_url`'leri doğrulanır (`docs/mesaj-bicimi.md` §2.1). `rota_cizgisi` (#141) varsa en az iki geçerli `[enlem, boylam]` noktası içermelidir. Yoksa paket reddedilmez. `yol_verisi_durumu: "alinamadi"` ise `kgm_yol_durumu` boş olabilir; işaret yoksa eksik yol bölümü yine reddedilir.
 7. **Araç Tipi:** Sevkiyat CSV'sinde `arac_tipi` sütunu isteğe bağlıdır (#131).
 
 ## Standart Geri Gönderme (Red) Zarfı
