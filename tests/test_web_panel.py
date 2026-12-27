@@ -452,13 +452,27 @@ process.stdout.write(JSON.stringify(girdiler.map((g) => gecisKarsilastirma(g).re
             {"kara": kara, "feribot": None, "eksik": "tır sınıfı <yok>", "oneri": "kara"},
         ])
         self.assertIn("Feribot 702 ₺ ucuz, ancak en az 32 dk daha geç.", bursa)
-        self.assertIn('class="gecis-oneri"> <div><b>Feribot</b>', bursa)
+        self.assertIn('class="gecis-oneri"> <div><b>Feribotlu</b>', bursa)
         self.assertIn("2026-07-01 tarihli", bursa)
         self.assertIn("Kara 891 ₺ ucuz ve 44 dk daha erken.", antalya)
         self.assertIn("hesaplanamadı: tır sınıfı &lt;yok&gt;", eksik)
         self.assertNotIn("ucuz", eksik)
-        for html in (bursa, antalya, eksik):
+        # #147: hiçbir taraf hesaplanamazsa tablo yerine tek satır; öneri null
+        hic, = self._ciz([{"kara": None, "feribot": None, "oneri": None, "eksik": "ücret tablosu yok",
+                           "arac_sinifi": {"kopru": None, "feribot": None}}])
+        self.assertIn("Karşılaştırma yapılamadı: ücret tablosu yok.", hic)
+        self.assertNotIn("gecis-tablo", hic)
+        self.assertNotIn("araç sınıfı", hic)
+        self.assertNotIn("önerilen", hic)
+        for html in (bursa, antalya, eksik, hic):
             self.assertIn("müşteriye gönderilmez", html)
+
+    def test_riskli_olmayan_seferde_csv_onerisi_gosterilir(self):
+        """#147 CSV'ye gecis_onerisi yazıyor; ayrıntısı olmayan satırda panel bu cümleyi gösterir."""
+        sayfa = (KOK_DIZIN / "web" / "statik" / "panel.js").read_text(encoding="utf-8")
+        self.assertIn("r.gecis_onerisi", sayfa)
+        kaynak = (KOK_DIZIN / "web" / "sunucu.py").read_text(encoding="utf-8")
+        self.assertIn('"gecis_onerisi": r.get("gecis_onerisi") or None', kaynak)
 
 
 if __name__ == "__main__":

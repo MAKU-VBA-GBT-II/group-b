@@ -741,7 +741,7 @@ function planTahmin(r) {
 // Analiz sonrası ayrıntı: sevkiyat/varış günü, hava dayanağı ve güveni, araç ve yakıt, güzergâh fiyatları.
 // Ayrıntılar Ajan 2 paketindeki yüksek riskli kayıtlardan gelir; diğer satırlarda yalnız süre dökümü vardır.
 // #143: İstanbul seferlerinde kara ve feribot yan yana. Sayılar Ajan 2'den gelir, panel hesaplamaz.
-const GECIS_SECENEK = { kara: "Kara (köprü)", feribot: "Feribot" };
+const GECIS_SECENEK = { kara: "Karayolu", feribot: "Feribotlu" };
 function sureMetni(dk) {
   if (dk == null || Number.isNaN(Number(dk))) return "—";
   const m = Math.round(Math.abs(Number(dk)));
@@ -763,16 +763,17 @@ function gecisKarsilastirma(gk) {
   const fark = Number(gk.kar_farki_tl);
   const sureFark = Number(gk.sure_farki_dk);
   // Ucuz olan daha yavaşsa "ancak ... daha geç", değilse "ve ... daha erken" (#143: saatlik maliyet uydurulmaz).
-  const ucuzFeribot = fark >= 0;
+  const ucuzFeribot = fark > 0;  // Ajan 2 kuralı: maliyet eşitse kara
   const ucuzYavas = ucuzFeribot ? sureFark > 0 : sureFark < 0;
   const varsayilanCumle = gk.kara && gk.feribot && !Number.isNaN(fark)
     ? `${ucuzFeribot ? "Feribot" : "Kara"} ${LIN.sayi(Math.abs(fark), 0)} ₺ ucuz${!Number.isNaN(sureFark) && sureFark !== 0 ? (ucuzYavas ? `, ancak en az ${sureMetni(sureFark)} daha geç` : ` ve ${sureMetni(sureFark)} daha erken`) : ""}.`
     : "";
   const cumle = gk.oneri_aciklamasi || varsayilanCumle;
-  const sinif = gk.arac_sinifi ? ` · araç sınıfı: köprü ${esc(gk.arac_sinifi.kopru || "—")}, feribot ${esc(gk.arac_sinifi.feribot || "—")}` : "";
+  const siniflar = [["köprü", gk.arac_sinifi?.kopru], ["feribot", gk.arac_sinifi?.feribot]].filter(([, v]) => v);
+  const sinif = siniflar.length ? ` · araç sınıfı: ${siniflar.map(([k, v]) => `${k} ${esc(v)}`).join(", ")}` : "";
   const kaynak = (gk.ucret_kaynaklari || []).map((u, i) => `<a class="kaynak-link" href="${esc(u)}" target="_blank" rel="noopener noreferrer">kaynak ${i + 1}</a>`).join(" ");
   return `<div><span class="etiket">Kara mı feribot mu</span><span>
-    <table class="gecis-tablo"><tr>${sutun("kara")}${sutun("feribot")}</tr></table>
+    ${gk.kara || gk.feribot ? `<table class="gecis-tablo"><tr>${sutun("kara")}${sutun("feribot")}</tr></table>` : `<div class="cok-soluk">Karşılaştırma yapılamadı${gk.eksik ? `: ${esc(gk.eksik)}` : ""}.</div>`}
     ${cumle ? `<div><b>${esc(cumle)}</b></div>` : ""}
     <div class="cok-soluk">Ücretler ${gk.ucret_tarihi ? `${LIN.tarih(gk.ucret_tarihi)} tarihli` : "tarihi belirtilmemiş"}${sinif}${kaynak ? ` · ${kaynak}` : ""}. Şirket içi bilgidir, müşteriye gönderilmez.</div>
   </span></div>`;
@@ -803,6 +804,7 @@ function analizAyrintisi(r, det) {
   }
   const gk = det?.gecis_karsilastirma;
   if (gk) satirlar.push(gecisKarsilastirma(gk));
+  else if (r.gecis_onerisi) satirlar.push(`<div><span class="etiket">Kara mı feribot mu</span><span>${esc(r.gecis_onerisi)} <span class="cok-soluk">· şirket içi bilgidir</span></span></div>`);
   const sure = det?.sure_dokumu?.aciklama || r.sure_aciklamasi;
   if (sure) satirlar.push(`<div><span class="etiket">Süre dökümü</span><span>${esc(sure)}${r.tahmini_varis ? ` · tahmini varış ${LIN.tarih(r.tahmini_varis, true)}` : ""}</span></div>`);
   return satirlar.length ? `<div class="analiz-ayrinti">${satirlar.join("")}</div>` : "";
