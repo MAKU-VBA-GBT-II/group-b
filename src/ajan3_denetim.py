@@ -1254,7 +1254,10 @@ def bagimsiz_yeniden_denetle(
             # #143: İstanbul feribot/kara karşılaştırması bağımsız denetimi (v2)
             a2_gecis = sev.get("gecis_karsilastirma")
             a3_gecis = beklenen.get("gecis_karsilastirma")
-            if isinstance(a2_gecis, dict) and isinstance(a3_gecis, dict):
+            if isinstance(a3_gecis, dict) and not isinstance(a2_gecis, dict):
+                sorunlar.append(f"{sid} gecis_karsilastirma: bağımsız hesapta var, Ajan 2 paketinde eksik")
+                alanlar.append(f"yuksek_riskli_sevkiyatlar[{idx}].gecis_karsilastirma")
+            elif isinstance(a2_gecis, dict) and isinstance(a3_gecis, dict):
                 if a2_gecis.get("oneri") != a3_gecis.get("oneri"):
                     sorunlar.append(
                         f"{sid} gecis_karsilastirma.oneri: Ajan 2 {a2_gecis.get('oneri')}, "
@@ -1270,12 +1273,13 @@ def bagimsiz_yeniden_denetle(
                         )
                         alanlar.append(f"yuksek_riskli_sevkiyatlar[{idx}].gecis_karsilastirma.{taraf}")
                     elif isinstance(t2, dict) and isinstance(t3, dict):
-                        if abs(float(t2.get("toplam_tl", 0)) - float(t3["toplam_tl"])) > UCRET_TOLERANSI:
-                            sorunlar.append(
-                                f"{sid} gecis_karsilastirma.{taraf}.toplam_tl: Ajan 2 {t2.get('toplam_tl')}, "
-                                f"bağımsız hesap {t3['toplam_tl']}"
-                            )
-                            alanlar.append(f"yuksek_riskli_sevkiyatlar[{idx}].gecis_karsilastirma.{taraf}.toplam_tl")
+                        for t_alan in ("yakit_tl", "gecis_ucreti_tl", "toplam_tl"):
+                            if t_alan in t2 and abs(float(t2.get(t_alan, 0)) - float(t3[t_alan])) > UCRET_TOLERANSI:
+                                sorunlar.append(
+                                    f"{sid} gecis_karsilastirma.{taraf}.{t_alan}: Ajan 2 {t2.get(t_alan)}, "
+                                    f"bağımsız hesap {t3[t_alan]}"
+                                )
+                                alanlar.append(f"yuksek_riskli_sevkiyatlar[{idx}].gecis_karsilastirma.{taraf}.{t_alan}")
                         if abs(int(t2.get("sure_dk", 0)) - int(t3["sure_dk"])) > SURE_DK_TOLERANSI:
                             sorunlar.append(
                                 f"{sid} gecis_karsilastirma.{taraf}.sure_dk: Ajan 2 {t2.get('sure_dk')}, "

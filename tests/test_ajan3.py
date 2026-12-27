@@ -933,6 +933,26 @@ class TestAjan3V2BagimsizDenetim(unittest.TestCase):
             )
         self.assertEqual(ctx2.exception.hata_kodu, "ERR_RECOMPUTE_MISMATCH")
 
+        # PR #150 inceleme notu 1: gecis_karsilastirma tamamen silinirse -> red
+        eksik_gecis = copy.deepcopy(paket)
+        del eksik_gecis["yuksek_riskli_sevkiyatlar"][0]["gecis_karsilastirma"]
+        with self.assertRaises(ajan3_denetim.GeriGonderimHatasi) as ctx3:
+            ajan3_denetim.bagimsiz_yeniden_denetle(
+                eksik_gecis, ajan1, sevkiyatlar, analiz_gunu=date(2026, 12, 24),
+                araclar=araclar, gecis_ucretleri=ucretler,
+            )
+        self.assertEqual(ctx3.exception.hata_kodu, "ERR_RECOMPUTE_MISMATCH")
+
+        # PR #150 inceleme notu 2: yalnız gecis_ucreti_tl veya yakit_tl bozulursa -> red
+        bozuk_ucret = copy.deepcopy(paket)
+        bozuk_ucret["yuksek_riskli_sevkiyatlar"][0]["gecis_karsilastirma"]["feribot"]["gecis_ucreti_tl"] += 100.0
+        with self.assertRaises(ajan3_denetim.GeriGonderimHatasi) as ctx4:
+            ajan3_denetim.bagimsiz_yeniden_denetle(
+                bozuk_ucret, ajan1, sevkiyatlar, analiz_gunu=date(2026, 12, 24),
+                araclar=araclar, gecis_ucretleri=ucretler,
+            )
+        self.assertEqual(ctx4.exception.hata_kodu, "ERR_RECOMPUTE_MISMATCH")
+
 
 if __name__ == "__main__":
     unittest.main()
