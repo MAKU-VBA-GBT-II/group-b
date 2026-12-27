@@ -14,6 +14,11 @@ import sys
 import time
 from pathlib import Path
 
+try:
+    from ajan1_ek import ek_bolumleri_topla
+except ImportError:  # testler modülü src.* olarak yüklediğinde
+    from src.ajan1_ek import ek_bolumleri_topla
+
 KOK = Path(__file__).resolve().parent.parent
 VARSAYILAN_CIKTI = KOK / "data" / "ajan1_gercek_ciktisi.json"
 VARSAYILAN_HAM = KOK / "data" / "ajan1_ham.json"
@@ -354,15 +359,18 @@ def _sayfadan_akaryakit_topla(tarayici, bugun_str, bekleme_sn, zaman_asimi_ms, d
     bulunan = {}
     for satir in satirlar:
         ham_sehir = satir.get("sehir", "").strip().upper()
-        if ham_sehir in HEDEF_AKARYAKIT_ILLERI:
+        # İstanbul'da Avrupa yakası fiyatı kullanılır; Anadolu satırı atlanır (#132).
+        if ham_sehir and "ANADOLU" not in ham_sehir:
             fiyat = petrol_ofisi_fiyat_ayristir(satir.get("fiyat_metin"), satir.get("hucre_metin"))
+            if (fiyat is None or fiyat <= 0) and ham_sehir not in HEDEF_AKARYAKIT_ILLERI:
+                continue
             if fiyat is None or fiyat <= 0:
                 raise ToplamaHatasi(
                     f"Petrol Ofisi '{ham_sehir}' için geçerli pozitif motorin fiyatı okunamadı.",
                     sorunlu_alanlar=["veri.akaryakit_fiyatlari"],
                     hata_kodu="ERR_EMPTY_RESULT",
                 )
-            hedef_il = HEDEF_AKARYAKIT_ILLERI[ham_sehir]
+            hedef_il = HEDEF_AKARYAKIT_ILLERI.get(ham_sehir) or ham_sehir.split(" (")[0].title()
             bulunan[hedef_il] = {
                 "il": hedef_il,
                 "urun": "motorin",
@@ -381,7 +389,7 @@ def _sayfadan_akaryakit_topla(tarayici, bugun_str, bekleme_sn, zaman_asimi_ms, d
             hata_kodu="ERR_EMPTY_RESULT",
         )
 
-    fiyatlar = [bulunan[il] for il in HEDEF_AKARYAKIT_ILLERI.values()]
+    fiyatlar = list(bulunan.values())
     return fiyatlar, satirlar
 
 
@@ -420,21 +428,32 @@ def canli_kaynaklari_topla(hedef_kaynaklar, bugun_str, ekran_cikti=None, bekleme
             if "kgm" in hedef_kaynaklar:
                 if not ilk:
                     time.sleep(bekleme_sn)
-                kgm_liste, kgm_ham = _sayfadan_kgm_topla(
-                    tarayici, bugun_str, bekleme_sn, zaman_asimi_ms, deneme_sayisi
-                )
-                sonuclar["kgm_yol_durumu"] = kgm_liste
-                ham["kgm"] = kgm_ham
+                try:
+                    kgm_liste, kgm_ham = _sayfadan_kgm_topla(
+                        tarayici, bugun_str, bekleme_sn, zaman_asimi_ms, deneme_sayisi
+                    )
+                    sonuclar["kgm_yol_durumu"] = kgm_liste
+                    ham["kgm"] = kgm_ham
+                except ToplamaHatasi as hata:
+                    print(f"[UYARI - AJAN 1] Yol verisi alınamadı: {hata.gerekce}", file=sys.stderr)
+                    sonuclar["kgm_yol_durumu"] = []
+                    sonuclar["yol_verisi_durumu"] = "alinamadi"
                 ilk = False
 
             if "akaryakit" in hedef_kaynaklar:
                 if not ilk:
                     time.sleep(bekleme_sn)
-                yakit_liste, yakit_ham = _sayfadan_akaryakit_topla(
-                    tarayici, bugun_str, bekleme_sn, zaman_asimi_ms, deneme_sayisi
-                )
-                sonuclar["akaryakit_fiyatlari"] = yakit_liste
-                ham["akaryakit"] = yakit_ham
+                try:
+                    yakit_liste, yakit_ham = _sayfadan_akaryakit_topla(
+                        tarayici, bugun_str, bekleme_sn, zaman_asimi_ms, deneme_sayisi
+                    )
+                    sonuclar["akaryakit_fiyatlari"] = yakit_liste
+                    ham["akaryakit"] = yakit_ham
+                except ToplamaHatasi as hata:
+                    # Eski fiyat kullanılmaz; paket ve rapor bunu açıkça söyler (#132).
+                    print(f"[UYARI - AJAN 1] Bugünkü yakıt fiyatı alınamadı: {hata.gerekce}", file=sys.stderr)
+                    sonuclar["akaryakit_fiyatlari"] = []
+                    sonuclar["yakit_verisi_durumu"] = "alinamadi"
         finally:
             tarayici.close()
     return sonuclar, ham
@@ -536,7 +555,7 @@ def paketi_dogrula(paket):
                 hata_kodu="ERR_SCHEMA_MISSING",
             )
 
-    if not veri["akaryakit_fiyatlari"]:
+    if not veri["akaryakit_fiyatlari"] and veri.get("yakit_verisi_durumu") != "alinamadi":
         raise ToplamaHatasi(
             "'veri.akaryakit_fiyatlari' boş olamaz.",
             sorunlu_alanlar=["veri.akaryakit_fiyatlari"],
@@ -585,6 +604,9 @@ def sozlesme_paketi_olustur(veri_bolumleri, bugun_str=None, uretim_zamani=None, 
             "akaryakit_fiyatlari": veri_bolumleri.get("akaryakit_fiyatlari", []),
         },
     }
+    for durum_alani in ("yol_verisi_durumu", "yakit_verisi_durumu"):
+        if veri_bolumleri.get(durum_alani):
+            paket["veri"][durum_alani] = veri_bolumleri[durum_alani]
     paketi_dogrula(paket)
     return paket
 
@@ -620,6 +642,7 @@ def calistir(
     deneme_sayisi=VARSAYILAN_DENEME,
     bugun=None,
     toplayici_fn=None,
+    ek_toplayici_fn=None,
 ):
     """
     Ajan 1 uçtan uca akışı:
@@ -662,10 +685,16 @@ def calistir(
                 "kgm": "kgm_yol_durumu",
                 "akaryakit": "akaryakit_fiyatlari",
             }
+            # Alınamamış yol verisi "kapalı yol yok" diye korunmaz; yeniden denenir.
+            if onceki.get("veri", {}).get("yol_verisi_durumu") == "alinamadi":
+                hedef_kaynaklar.add("kgm")
             for anahtar, liste_adi in alan_esleme.items():
                 if anahtar not in hedef_kaynaklar:
                     aday_liste = eski_veri.get(liste_adi)
-                    if _korunan_kayitlar_taze_mi(aday_liste, bugun_tarih, paket_uretim_zamani=eski_uretim):
+                    if _korunan_kayitlar_taze_mi(
+                        aday_liste, bugun_tarih, paket_uretim_zamani=eski_uretim,
+                        max_yas_gun=0 if anahtar == "akaryakit" else 3,
+                    ):
                         if anahtar == "akaryakit" and not aday_liste:
                             hedef_kaynaklar.add(anahtar)
                         else:
@@ -691,7 +720,13 @@ def calistir(
             "kgm_yol_durumu": yeni_veri.get("kgm_yol_durumu", korunan_veri.get("kgm_yol_durumu", [])),
             "akaryakit_fiyatlari": yeni_veri.get("akaryakit_fiyatlari", korunan_veri.get("akaryakit_fiyatlari", [])),
         }
+        for durum_alani in ("yol_verisi_durumu", "yakit_verisi_durumu"):
+            if yeni_veri.get(durum_alani):
+                birlesik_veri[durum_alani] = yeni_veri[durum_alani]
         paket = sozlesme_paketi_olustur(birlesik_veri, bugun_str=bugun_str, mesaj_sira=mesaj_sira)
+        ek = ek_toplayici_fn or (ek_bolumleri_topla if toplayici_fn is None else None)
+        if ek:
+            paket["veri"].update(ek(bugun_str))
     except ToplamaHatasi as hata:
         ref_id = gelen_red.get("mesaj_id", "BILINMIYOR") if gelen_red else "BILINMIYOR"
         zarf = red_zarfi_yaz(

@@ -47,3 +47,11 @@ Bu dosya, Ajan 1'in kullandığı kaynakları, erişim tarihlerini ve kontrol so
 
 ## Kişisel veri (tüm kaynaklar)
 Toplanmadı: evet. Ad, telefon, adres ve kullanıcı yorumu gibi kişisel veri hiçbir kaynaktan alınmadı.
+## Ek kaynaklar (#129, #132, #133)
+- Hava tahmini: Open-Meteo (`api.open-meteo.com`), API anahtarı yok, bugün + 10 gün.
+  - Kullanım koşulları (https://open-meteo.com/en/terms, kontrol: 2026-12-26): ücretsiz API yalnız ticari olmayan kullanım içindir; sınır günde 10.000, saatte 5.000, dakikada 600 çağrıdan azdır; veri CC BY 4.0 lisanslıdır.
+  - Değerlendirme: ders projesi ticari değildir; koşu başına 8 çağrı yapılır. Kaynak: "Weather data by Open-Meteo.com".
+- Mesafe ve sürüş süresi: FOSSGIS Valhalla (`valhalla1.openstreetmap.de`, `truck`), veri © OpenStreetMap katkıcıları (ODbL).
+  - Kullanım koşulları (kontrol: 2026-12-26): ortak demo sunucusu adil kullanım kurallarına bağlıdır (https://github.com/valhalla/valhalla). Kullanıcı başına saniyede 1 istek sınırı vardır (https://github.com/valhalla/valhalla/discussions/3373); üretim/ticari kullanım için değildir.
+  - Değerlendirme: ders projesidir; istekler arasında 1,1 saniye beklenir, `User-Agent` gönderilir, sonuçlar `data/guzergah_onbellek.json` içinde saklanır.
+- Yakıt: bütün illerin motorin fiyatı alınır. İstanbul için Avrupa yakası kullanılır.

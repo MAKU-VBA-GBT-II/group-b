@@ -226,7 +226,13 @@ def _al_ve_dogrula(ajan1_yolu, sevkiyat_yolu, referans_tarih, max_yas_gun):
             if (bugun - erisim).days > max_yas_gun:
                 raise GeriGonderimHatasi(f"KGM yol kaydı #{idx} erişim tarihi bayat: {erisim.isoformat()}")
 
-    if not veri["akaryakit_fiyatlari"]:
+    if veri.get("yakit_verisi_durumu") == "alinamadi":
+        if veri["akaryakit_fiyatlari"]:
+            raise GeriGonderimHatasi(
+                "Ajan 1 yakıt verisini 'alinamadi' işaretlemiş ama 'akaryakit_fiyatlari' dolu.",
+                sorunlu_alanlar=["veri.yakit_verisi_durumu", "veri.akaryakit_fiyatlari"],
+            )
+    elif not veri["akaryakit_fiyatlari"]:
         raise GeriGonderimHatasi("Ajan 1 'akaryakit_fiyatlari' listesi boş olamaz.")
 
     for idx, yakit in enumerate(veri["akaryakit_fiyatlari"], start=1):
@@ -493,8 +499,10 @@ def isle_risk_analizi(
     yakit_haritasi = {}
     for y in veri["akaryakit_fiyatlari"]:
         yakit_haritasi[metin_normallestir(y["il"])] = y
-    ort_motorin = sum(float(y["fiyat_tl"]) for y in veri["akaryakit_fiyatlari"]) / len(veri["akaryakit_fiyatlari"])
-    genel_yakit_carpani = round(ort_motorin / baz_motorin_tl, 4)
+    # Bugünkü fiyat alınamadıysa ücret değiştirilmez ve yakıt puanı eklenmez.
+    fiyatlar_listesi = [float(y["fiyat_tl"]) for y in veri["akaryakit_fiyatlari"]]
+    ort_motorin = sum(fiyatlar_listesi) / len(fiyatlar_listesi) if fiyatlar_listesi else None
+    genel_yakit_carpani = round(ort_motorin / baz_motorin_tl, 4) if fiyatlar_listesi else 1.0
 
     # 2. MGM uyarıları il bazlı indeksleme
     mgm_il_uyarilari = defaultdict(list)
@@ -748,7 +756,7 @@ def isle_risk_analizi(
         "iptal_sevkiyat": len(sevkiyat_sonuclari) - len(aktifler),
         "yuksek_ve_kritik_risk_sayisi": len(yuksek_riskliler),
         "ortalama_risk_puani": ort_risk,
-        "ortalama_motorin_tl": round(ort_motorin, 2),
+        "ortalama_motorin_tl": round(ort_motorin, 2) if ort_motorin is not None else None,
         "genel_yakit_carpani": genel_yakit_carpani,
         "en_riskli_rotalar": top_rotalar,
     }
@@ -762,6 +770,8 @@ def isle_risk_analizi(
 
     if not yol_verisi_var:
         ozet["yol_verisi_durumu"] = YOL_VERISI_ALINAMADI
+    if veri.get("yakit_verisi_durumu") == "alinamadi":
+        ozet["yakit_verisi_durumu"] = "alinamadi"
     if v2:
         ozet["hesap_surumu"] = "v2"
         ozet["reddedilen_sevkiyat"] = len(reddedilenler)
@@ -791,6 +801,8 @@ def _benzersiz_kaynaklar_cikar(ajan1_veri):
         ("guzergah_sureleri", "GUZERGAH"),
     ):
         if bolum in EK_BOLUMLER and not ajan1_veri["veri"].get(bolum):
+            continue
+        if ad == "AKARYAKIT" and ajan1_veri["veri"].get("yakit_verisi_durumu") == "alinamadi":
             continue
         if ad == "KGM" and ajan1_veri["veri"].get("yol_verisi_durumu") == YOL_VERISI_ALINAMADI:
             continue  # alınamayan kaynak "kontrol edildi" gibi listelenmez
