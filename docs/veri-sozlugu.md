@@ -53,7 +53,7 @@ Sistemde:
 | `tarih` | String (ISO) | Evet | `YYYY-MM-DD` ISO tarih formatı | `2026-11-20` |
 | `cikis_sehri` | String | Evet | Web kaynaklarıyla eşleşen 8 merkez il | `Antalya` |
 | `varis_sehri` | String | Evet | 8 merkez il (`varis_sehri != cikis_sehri`) | `Istanbul` |
-| `tasima_modu` | String | Evet | `kara` (yalnız karayolu, #130) | `kara` |
+| `tasima_modu` | String | Hayır | Yalnız `kara`; sütun yoksa ya da boşsa `kara` sayılır (#130) | `kara` |
 | `agirlik_kg` | Integer | Evet | `50` - `10000` kg arası tam sayı | `4538` |
 | `mesafe_km` | Integer | Evet | Karayolu ve mod katsayılı mesafe (`100` - `1800` km) | `700` |
 | `ucret_tl` | Float | Evet | `((agirlik * 0.50) + (mesafe * mod_çarpanı * 1.6)) * fiyat_carpani` (2 ondalık) | `3389.00` |
