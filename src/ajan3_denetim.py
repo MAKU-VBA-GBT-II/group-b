@@ -7,6 +7,7 @@ Sorumlu: Ece Naz Aktürk (@ece-naz)
 import argparse
 import csv
 import json
+import math
 import re
 import sys
 from datetime import date, datetime, timedelta, timezone
@@ -451,6 +452,18 @@ DENETIM_KGM_GECERLI_GUN = 1
 DENETIM_ARAC_SUTUNLARI = (
     "arac_tipi", "bos_agirlik_kg", "kapasite_kg", "bos_tuketim_l100km", "dolu_tuketim_l100km",
 )
+DENETIM_YOL_YAKINLIK_KM = 5.0
+DENETIM_FERIBOT_SEHRI = "istanbul"
+DENETIM_FERIBOT_GECIS_DK = 34
+DENETIM_OSMANGAZI_KOPRUSU = (40.7560, 29.5161)
+DENETIM_KOPRU_YAKINLIK_KM = 1.5
+DENETIM_KOPRU_GECISLERI = ("osmangazi_koprusu", "altinova_cikisi")
+DENETIM_FERIBOT_GECISLERI = ("eskihisar_topcular",)
+DENETIM_GECIS_ADLARI = {
+    "osmangazi_koprusu": "Osmangazi Köprüsü",
+    "altinova_cikisi": "Altınova çıkışı",
+    "eskihisar_topcular": "Eskihisar-Topçular",
+}
 
 
 def _denetim_dakika_metni(dakika):
@@ -498,9 +511,10 @@ def _denetim_sure_dokumu(tarih, guzergah, gecikme_saat, planlanan_saat):
         }
     surus = int(round(float(guzergah["surus_dk"])))
     mola, dinlenme = _denetim_mola_dinlenme(surus)
-    toplam = surus + mola + dinlenme + DENETIM_YUKLEME_DK + gecikme_dk
+    gecis = int(guzergah.get("feribot_gecis_dk") or 0)
+    toplam = surus + mola + dinlenme + gecis + DENETIM_YUKLEME_DK + gecikme_dk
     baslangic = datetime.fromisoformat(str(tarih)[:10]) + timedelta(hours=DENETIM_KALKIS_SAATI)
-    return {
+    sonuc = {
         "yontem": "harita",
         "mesafe_km": float(guzergah["mesafe_km"]),
         "surus_dk": surus,
@@ -508,10 +522,13 @@ def _denetim_sure_dokumu(tarih, guzergah, gecikme_saat, planlanan_saat):
         "dinlenme_dk": dinlenme,
         "yukleme_bosaltma_dk": DENETIM_YUKLEME_DK,
         "gecikme_dk": gecikme_dk,
-        "yolda_gecen_dk": surus + mola + dinlenme,
+        "yolda_gecen_dk": surus + mola + dinlenme + gecis,
         "toplam_dk": toplam,
         "tahmini_varis": (baslangic + timedelta(minutes=toplam)).isoformat(timespec="minutes"),
     }
+    if gecis:
+        sonuc["feribot_gecis_dk"] = gecis
+    return sonuc
 
 
 def _denetim_guzergah_illeri_oku(yol):
@@ -542,8 +559,145 @@ def _denetim_arac_tablosu_oku(yol):
             arac = {"arac_tipi": r["arac_tipi"].strip()}
             for k in DENETIM_ARAC_SUTUNLARI[1:]:
                 arac[k] = float(r[k])
+            if (r.get("aks_sayisi") or "").strip():
+                arac["aks_sayisi"] = int(r["aks_sayisi"])
             araclar.append(arac)
     return sorted(araclar, key=lambda a: a["kapasite_kg"])
+
+
+def _denetim_yol_konumlari_oku(yol):
+    """data/kgm_yol_koordinatlari.csv dosyasını Ajan 3 içinde bağımsız okur (#141)."""
+    if not yol:
+        return []
+    p = repo_yolu_coz(yol)
+    if not p.exists():
+        return []
+    tablo = []
+    with p.open("r", encoding="utf-8-sig", newline="") as f:
+        for r in csv.DictReader(f):
+            noktalar = [tuple(float(x) for x in n.split()) for n in r["noktalar"].split(";")]
+            anahtarlar = [frozenset(a.split("+")) for a in r["anahtarlar"].split("|")]
+            tablo.append({"yol": r["yol"], "anahtarlar": anahtarlar, "noktalar": noktalar})
+    return tablo
+
+
+def _denetim_yol_konumu_bul(metin, tablo):
+    norm = metin_normallestir(metin)
+    sozcukler = set(re.findall(r"[a-z]+", norm)) | set(re.findall(r"\b\d{2,3}-\d{2}\b", norm))
+    for kayit in tablo:
+        if any(anahtar <= sozcukler for anahtar in kayit["anahtarlar"]):
+            return kayit
+    return None
+
+
+def _denetim_cizgiye_uzaklik_km(nokta, cizgi):
+    """Noktanın rota çizgisindeki doğru parçalarına en kısa uzaklığı (km, #141)."""
+    enlem, boylam = nokta
+    kx, ky = 111.32 * math.cos(math.radians(enlem)), 110.57
+    en_kisa = math.inf
+    for (e1, b1), (e2, b2) in zip(cizgi, cizgi[1:]):
+        x1, y1 = (b1 - boylam) * kx, (e1 - enlem) * ky
+        dx, dy = (b2 - b1) * kx, (e2 - e1) * ky
+        boy = dx * dx + dy * dy
+        t = max(0.0, min(1.0, -(x1 * dx + y1 * dy) / boy)) if boy else 0.0
+        en_kisa = min(en_kisa, math.hypot(x1 + t * dx, y1 + t * dy))
+    return en_kisa
+
+
+def _denetim_kapali_yollar_v2(kgm_yollari, guzergah, esik_km=DENETIM_YOL_YAKINLIK_KM):
+    """Bağımsız #141 kapalı yol kontrolü: yolun tüm noktaları rotaya <= esik_km ise etkilenir."""
+    cizgi = (guzergah or {}).get("rota_cizgisi")
+    if not cizgi:
+        return []
+    yol_basina, onbellek = {}, {}
+    for kayit, konum in kgm_yollari:
+        if konum is None:
+            continue
+        yol_ad = konum["yol"]
+        if yol_ad not in onbellek:
+            uzakliklar = [_denetim_cizgiye_uzaklik_km(n, cizgi) for n in konum["noktalar"]]
+            yakin = [u <= esik_km for u in uzakliklar]
+            onbellek[yol_ad] = "etkilenir" if all(yakin) else ("belirsiz" if any(yakin) else "etkilenmez")
+        if onbellek[yol_ad] == "etkilenir":
+            risk_yeni = DENETIM_KGM_ETKI.get(metin_normallestir(kayit.get("durum")), DENETIM_KGM_VARSAYILAN)[0]
+            onceki = yol_basina.get(yol_ad)
+            if onceki is None or risk_yeni > DENETIM_KGM_ETKI.get(metin_normallestir(onceki.get("durum")), DENETIM_KGM_VARSAYILAN)[0]:
+                yol_basina[yol_ad] = kayit
+    return list(yol_basina.values())
+
+
+def _denetim_gecis_ucretleri_oku(yol):
+    """data/gecis_ucretleri.csv dosyasını Ajan 3 içinde bağımsız okur (#143)."""
+    if not yol:
+        return []
+    p = repo_yolu_coz(yol)
+    if not p.exists():
+        return []
+    satirlar = []
+    with p.open("r", encoding="utf-8-sig", newline="") as f:
+        for r in csv.DictReader(f):
+            gecis = r["gecis"].strip()
+            ucret = float(r["ucret_tl"])
+            if gecis not in DENETIM_GECIS_ADLARI or not math.isfinite(ucret) or ucret <= 0:
+                continue
+            satirlar.append({
+                "gecis": gecis,
+                "arac_sinifi": r["arac_sinifi"].strip(),
+                "aks_sayisi": int(r["aks_sayisi"]),
+                "arac_tipi": (r.get("arac_tipi") or "").strip().lower(),
+                "ucret_tl": ucret,
+                "gecerlilik_tarihi": datetime.fromisoformat(r["gecerlilik_tarihi"].strip()).date(),
+                "kaynak_url": r["kaynak_url"].strip(),
+            })
+    return satirlar
+
+
+def _denetim_gecis_ucreti_bul(ucretler, gecis, arac, gun):
+    adaylar = [
+        u for u in ucretler
+        if u["gecis"] == gecis and u["aks_sayisi"] == arac.get("aks_sayisi")
+        and u["arac_tipi"] in ("", arac["arac_tipi"].lower()) and u["gecerlilik_tarihi"] <= gun
+    ]
+    return max(adaylar, key=lambda u: (u["arac_tipi"] != "", u["gecerlilik_tarihi"]), default=None)
+
+
+def _denetim_gecis_secenegi(guzergah, feribot, arac, yuk_kg, yakit_fiyati, ucretler, gun):
+    if guzergah is None or not guzergah.get("rota_cizgisi"):
+        return None
+    kopru = _denetim_cizgiye_uzaklik_km(DENETIM_OSMANGAZI_KOPRUSU, guzergah["rota_cizgisi"]) <= DENETIM_KOPRU_YAKINLIK_KM
+    gecisler = (DENETIM_FERIBOT_GECISLERI if feribot else ()) + (DENETIM_KOPRU_GECISLERI if kopru else ())
+    toplam_ucret = 0.0
+    for g in gecisler:
+        satir = _denetim_gecis_ucreti_bul(ucretler, g, arac, gun)
+        if satir is None:
+            return None
+        toplam_ucret += satir["ucret_tl"]
+    mesafe = float(guzergah["mesafe_km"])
+    yakit = _denetim_yakit_tuketimi(yuk_kg, mesafe, arac, yakit_fiyati, yakit_fiyati)
+    ucret = round(toplam_ucret, 2)
+    f_dk = int(round(float(guzergah.get("gecis_dk") or DENETIM_FERIBOT_GECIS_DK))) if feribot else 0
+    return {
+        "mesafe_km": mesafe,
+        "yakit_litre": yakit["yakit_litre"],
+        "yakit_tl": yakit["yakit_maliyeti_tl"],
+        "gecis_ucreti_tl": ucret,
+        "toplam_tl": round(yakit["yakit_maliyeti_tl"] + ucret, 2),
+        "sure_dk": int(round(float(guzergah["surus_dk"]))) + f_dk,
+    }
+
+
+def _denetim_gecis_karsilastir(kara, feribot, arac, yuk_kg, yakit_fiyati, ucretler, gun):
+    """Bağımsız #143 feribot vs kara karşılaştırması."""
+    sonuc = {"kara": None, "feribot": None, "kar_farki_tl": None, "sure_farki_dk": None, "oneri": None}
+    if arac is None or yakit_fiyati is None or not arac.get("aks_sayisi"):
+        return sonuc
+    sonuc["kara"] = _denetim_gecis_secenegi(kara, False, arac, yuk_kg, yakit_fiyati, ucretler, gun)
+    sonuc["feribot"] = _denetim_gecis_secenegi(feribot, True, arac, yuk_kg, yakit_fiyati, ucretler, gun)
+    if sonuc["kara"] is None or sonuc["feribot"] is None:
+        return sonuc
+    fark = round(sonuc["kara"]["toplam_tl"] - sonuc["feribot"]["toplam_tl"], 2)
+    sure = sonuc["feribot"]["sure_dk"] - sonuc["kara"]["sure_dk"]
+    return {**sonuc, "kar_farki_tl": fark, "sure_farki_dk": sure, "oneri": "feribot" if fark > 0 else "kara"}
 
 
 def _denetim_arac_sec(yuk_kg, araclar, arac_tipi=""):
@@ -635,12 +789,15 @@ def bagimsiz_risk_hesapla(
     analiz_gunu=None,
     guzergah_illeri=None,
     araclar=None,
+    yol_konumlari=None,
+    gecis_ucretleri=None,
 ):
     """
     Ham Ajan 1 verisi + şirket sevkiyat CSV satırlarından her sevkiyatın risk puanını,
     ek gecikmesini, süre dökümünü (#133) ve v2 modunda 10 günlük hava tahmini (#129),
-    araç ağırlıklı yakıt (#131) ve güzergâh yakıt ortalamasını (#132) Ajan 2'den
-    bağımsız hesaplar. Dönüş: (sevkiyat_id -> sonuç, özet).
+    araç ağırlıklı yakıt (#131), güzergâh yakıt ortalamasını (#132), kapalı yol rota
+    çizgisi uzaklığını (#141) ve İstanbul feribot/kara karşılaştırmasını (#143)
+    Ajan 2'den bağımsız hesaplar. Dönüş: (sevkiyat_id -> sonuç, özet).
     """
     if not isinstance(ajan1_paketi, dict) or not isinstance(ajan1_paketi.get("veri"), dict):
         raise GeriGonderimHatasi(
@@ -660,8 +817,10 @@ def bagimsiz_risk_hesapla(
     analiz_gunu = analiz_gunu or date.today()
     yol_verisi_var = veri.get("yol_verisi_durumu") != "alinamadi"
     guzergahlar = veri.get("guzergah_sureleri") or []
+    feribot_guzergahlari = veri.get("feribot_guzergahlari") or []
     guzergah_illeri = guzergah_illeri or {}
     araclar = araclar or []
+    gecis_ucretleri = gecis_ucretleri or []
 
     yakitlar = veri.get("akaryakit_fiyatlari") or []
     yakit_il = {metin_normallestir(y.get("il")): float(y["fiyat_tl"]) for y in yakitlar}
@@ -693,6 +852,15 @@ def bagimsiz_risk_hesapla(
         risk, gecikme = DENETIM_KGM_ETKI.get(metin_normallestir(k.get("durum")), DENETIM_KGM_VARSAYILAN)
         kgm.append((sira, risk, gecikme, _koridor_sehirleri(k.get("guzergah", ""))))
 
+    kgm_yollari, yol_onbellegi = [], {}
+    if v2:
+        if yol_konumlari is None:
+            yol_konumlari = _denetim_yol_konumlari_oku(KOK_DIZIN / "data" / "kgm_yol_koordinatlari.csv")
+        kgm_yollari = [
+            (k, _denetim_yol_konumu_bul(k.get("guzergah", ""), yol_konumlari))
+            for k in (veri.get("kgm_yol_durumu") or [])
+        ]
+
     referans_gunu = referans_gunu_tum if ufuk_gun is not None else None
     pencere_sayaci = {"ufuk_ici": 0, "ufuk_disi": 0, "gecmis": 0}
     reddedilenler = []
@@ -712,6 +880,20 @@ def bagimsiz_risk_hesapla(
         if durum == "iptal":
             sonuclar[sid] = {"durum": "iptal", "risk_puani": 0, "ek_gecikme_saat": None}
             continue
+
+        # #143: İstanbul karayolu seferinde feribot/kara karşılaştırması (feribot önerilirse güzergâh güncellenir)
+        gecis_bilgisi = None
+        if v2 and mod == "kara" and (cikis == DENETIM_FERIBOT_SEHRI) != (varis == DENETIM_FERIBOT_SEHRI):
+            yuk_kg = float(s.get("agirlik_kg", 0.0) or 0.0)
+            arac_g = _denetim_arac_sec(yuk_kg, araclar, s.get("arac_tipi", ""))[0] if araclar else None
+            cikis_fiyati = gunluk_fiyat_il.get(cikis)
+            feribotlu = _denetim_guzergah_bul(feribot_guzergahlari, cikis_ham, varis_ham)
+            gecis_bilgisi = _denetim_gecis_karsilastir(
+                guzergah, feribotlu, arac_g, yuk_kg, cikis_fiyati, gecis_ucretleri, _tarih_cozumle(s.get("tarih"))
+            )
+            if gecis_bilgisi["oneri"] == "feribot" and feribotlu is not None:
+                f_dk = int(round(float(feribotlu.get("gecis_dk") or DENETIM_FERIBOT_GECIS_DK)))
+                guzergah = {**feribotlu, "feribot_gecis_dk": f_dk}
 
         yakit_bilgisi = None
         yakit_pahali = False
@@ -817,16 +999,26 @@ def bagimsiz_risk_hesapla(
             puan += sum(mgm_il.get(il, 0) for il in uclar)
 
         if mod == "kara" and uyari_uygula and yol_gecerli:
-            uclar_kgm = list(dict.fromkeys((cikis, varis)))
-            sayilan = {}
-            for il in uclar_kgm:
-                adaylar = [k for k in kgm if il in k[3]]
-                if adaylar:
-                    en_agir = max(adaylar, key=lambda k: k[1])
-                    sayilan[en_agir[0]] = en_agir
-            for _, risk, gec, _ in sayilan.values():
-                puan += risk
-                gecikme += gec
+            if v2:
+                # #141: v2'de şehir listesi yerine rota çizgisine 5 km uzaklık kullanılır.
+                rota_anahtari = (cikis, varis, bool((guzergah or {}).get("feribot_gecis_dk")))
+                if rota_anahtari not in yol_onbellegi:
+                    yol_onbellegi[rota_anahtari] = _denetim_kapali_yollar_v2(kgm_yollari, guzergah)
+                for k in yol_onbellegi[rota_anahtari]:
+                    risk, gec = DENETIM_KGM_ETKI.get(metin_normallestir(k.get("durum")), DENETIM_KGM_VARSAYILAN)
+                    puan += risk
+                    gecikme += gec
+            else:
+                uclar_kgm = list(dict.fromkeys((cikis, varis)))
+                sayilan = {}
+                for il in uclar_kgm:
+                    adaylar = [k for k in kgm if il in k[3]]
+                    if adaylar:
+                        en_agir = max(adaylar, key=lambda k: k[1])
+                        sayilan[en_agir[0]] = en_agir
+                for _, risk, gec, _ in sayilan.values():
+                    puan += risk
+                    gecikme += gec
 
         planlanan_saat = float(s.get("teslim_suresi_saat") or 0.0)
         sure = _denetim_sure_dokumu(s.get("tarih"), guzergah, gecikme, planlanan_saat)
@@ -839,6 +1031,7 @@ def bagimsiz_risk_hesapla(
             "yakit": yakit_bilgisi,
             "yakit_etkili_ucret_tl": beklenen_ucret,
             "hava": hava_bilgisi,
+            "gecis_karsilastirma": gecis_bilgisi,
         }
 
     aktifler = [r for r in sonuclar.values() if r["durum"] != "iptal"]
@@ -858,6 +1051,9 @@ def bagimsiz_risk_hesapla(
     if v2:
         ozet["hesap_surumu"] = "v2"
         ozet["reddedilen_sevkiyat"] = len(reddedilenler)
+        ozet["etkisi_hesaplanamayan_yollar"] = list(
+            dict.fromkeys(k.get("guzergah", "") for k, konum in kgm_yollari if konum is None)
+        )
     return sonuclar, ozet
 
 
@@ -870,12 +1066,15 @@ def bagimsiz_yeniden_denetle(
     analiz_gunu=None,
     guzergah_illeri=None,
     araclar=None,
+    yol_konumlari=None,
+    gecis_ucretleri=None,
 ):
     """
     Ajan 2'nin özet metriklerini ve yüksek riskli sevkiyat listesini (puan, ek gecikme,
-    süre dökümü #133 ve v2 modunda hava tahmini #129, yakıt #131/#132) bağımsız hesapla
-    karşılaştırır. Tutarsızlıkta Ajan 2'ye red zarfı için GeriGonderimHatasi
-    (ERR_RECOMPUTE_MISMATCH) fırlatır; uyumluysa özet döndürür.
+    süre dökümü #133 ve v2 modunda hava tahmini #129, yakıt #131/#132, kapalı yol rota
+    uzaklığı #141, feribot/kara karşılaştırması #143) bağımsız hesapla karşılaştırır.
+    Tutarsızlıkta Ajan 2'ye red zarfı için GeriGonderimHatasi (ERR_RECOMPUTE_MISMATCH)
+    fırlatır; uyumluysa özet döndürür.
     """
     ref_id = ajan2_paketi.get("mesaj_id")
     ajan1_id = ajan1_paketi.get("mesaj_id") if isinstance(ajan1_paketi, dict) else None
@@ -901,6 +1100,8 @@ def bagimsiz_yeniden_denetle(
         analiz_gunu=analiz_gunu,
         guzergah_illeri=guzergah_illeri,
         araclar=araclar,
+        yol_konumlari=yol_konumlari,
+        gecis_ucretleri=gecis_ucretleri,
     )
     sorunlar = []
     alanlar = []
@@ -963,16 +1164,17 @@ def bagimsiz_yeniden_denetle(
                 alanlar.append(f"yuksek_riskli_sevkiyatlar[{idx}].sure_dokumu.yontem")
             else:
                 dk_alanlar = (
-                    ("surus_dk", "mola_dk", "dinlenme_dk", "yukleme_bosaltma_dk", "gecikme_dk", "yolda_gecen_dk", "toplam_dk")
+                    ("surus_dk", "mola_dk", "dinlenme_dk", "feribot_gecis_dk", "yukleme_bosaltma_dk", "gecikme_dk", "yolda_gecen_dk", "toplam_dk")
                     if a3_sure.get("yontem") == "harita"
                     else ("planlanan_dk", "gecikme_dk", "toplam_dk")
                 )
                 for dk_alan in dk_alanlar:
-                    if dk_alan in a2_sure and abs(int(a2_sure[dk_alan]) - int(a3_sure[dk_alan])) > SURE_DK_TOLERANSI:
-                        sorunlar.append(
-                            f"{sid} sure_dokumu.{dk_alan}: Ajan 2 {a2_sure[dk_alan]}, bağımsız hesap {a3_sure[dk_alan]}"
-                        )
-                        alanlar.append(f"yuksek_riskli_sevkiyatlar[{idx}].sure_dokumu.{dk_alan}")
+                    if dk_alan in a2_sure or dk_alan in a3_sure:
+                        if abs(int(a2_sure.get(dk_alan, 0)) - int(a3_sure.get(dk_alan, 0))) > SURE_DK_TOLERANSI:
+                            sorunlar.append(
+                                f"{sid} sure_dokumu.{dk_alan}: Ajan 2 {a2_sure.get(dk_alan, 0)}, bağımsız hesap {a3_sure.get(dk_alan, 0)}"
+                            )
+                            alanlar.append(f"yuksek_riskli_sevkiyatlar[{idx}].sure_dokumu.{dk_alan}")
                 if a3_sure.get("yontem") == "harita" and a2_sure.get("tahmini_varis") != a3_sure.get("tahmini_varis"):
                     sorunlar.append(
                         f"{sid} sure_dokumu.tahmini_varis: Ajan 2 {a2_sure.get('tahmini_varis')}, "
@@ -1048,6 +1250,52 @@ def bagimsiz_yeniden_denetle(
                         f"bağımsız hesap {beklenen['yakit_etkili_ucret_tl']}"
                     )
                     alanlar.append(f"yuksek_riskli_sevkiyatlar[{idx}].yakit_etkili_ucret_tl")
+
+            # #143: İstanbul feribot/kara karşılaştırması bağımsız denetimi (v2)
+            a2_gecis = sev.get("gecis_karsilastirma")
+            a3_gecis = beklenen.get("gecis_karsilastirma")
+            if isinstance(a2_gecis, dict) and isinstance(a3_gecis, dict):
+                if a2_gecis.get("oneri") != a3_gecis.get("oneri"):
+                    sorunlar.append(
+                        f"{sid} gecis_karsilastirma.oneri: Ajan 2 {a2_gecis.get('oneri')}, "
+                        f"bağımsız hesap {a3_gecis.get('oneri')}"
+                    )
+                    alanlar.append(f"yuksek_riskli_sevkiyatlar[{idx}].gecis_karsilastirma.oneri")
+                for taraf in ("kara", "feribot"):
+                    t2, t3 = a2_gecis.get(taraf), a3_gecis.get(taraf)
+                    if (t2 is None) != (t3 is None):
+                        sorunlar.append(
+                            f"{sid} gecis_karsilastirma.{taraf}: Ajan 2 {'var' if t2 else 'yok'}, "
+                            f"bağımsız hesap {'var' if t3 else 'yok'}"
+                        )
+                        alanlar.append(f"yuksek_riskli_sevkiyatlar[{idx}].gecis_karsilastirma.{taraf}")
+                    elif isinstance(t2, dict) and isinstance(t3, dict):
+                        if abs(float(t2.get("toplam_tl", 0)) - float(t3["toplam_tl"])) > UCRET_TOLERANSI:
+                            sorunlar.append(
+                                f"{sid} gecis_karsilastirma.{taraf}.toplam_tl: Ajan 2 {t2.get('toplam_tl')}, "
+                                f"bağımsız hesap {t3['toplam_tl']}"
+                            )
+                            alanlar.append(f"yuksek_riskli_sevkiyatlar[{idx}].gecis_karsilastirma.{taraf}.toplam_tl")
+                        if abs(int(t2.get("sure_dk", 0)) - int(t3["sure_dk"])) > SURE_DK_TOLERANSI:
+                            sorunlar.append(
+                                f"{sid} gecis_karsilastirma.{taraf}.sure_dk: Ajan 2 {t2.get('sure_dk')}, "
+                                f"bağımsız hesap {t3['sure_dk']}"
+                            )
+                            alanlar.append(f"yuksek_riskli_sevkiyatlar[{idx}].gecis_karsilastirma.{taraf}.sure_dk")
+                if a2_gecis.get("kar_farki_tl") is not None and a3_gecis.get("kar_farki_tl") is not None:
+                    if abs(float(a2_gecis["kar_farki_tl"]) - float(a3_gecis["kar_farki_tl"])) > UCRET_TOLERANSI:
+                        sorunlar.append(
+                            f"{sid} gecis_karsilastirma.kar_farki_tl: Ajan 2 {a2_gecis['kar_farki_tl']}, "
+                            f"bağımsız hesap {a3_gecis['kar_farki_tl']}"
+                        )
+                        alanlar.append(f"yuksek_riskli_sevkiyatlar[{idx}].gecis_karsilastirma.kar_farki_tl")
+                if a2_gecis.get("sure_farki_dk") is not None and a3_gecis.get("sure_farki_dk") is not None:
+                    if abs(int(a2_gecis["sure_farki_dk"]) - int(a3_gecis["sure_farki_dk"])) > SURE_DK_TOLERANSI:
+                        sorunlar.append(
+                            f"{sid} gecis_karsilastirma.sure_farki_dk: Ajan 2 {a2_gecis['sure_farki_dk']}, "
+                            f"bağımsız hesap {a3_gecis['sure_farki_dk']}"
+                        )
+                        alanlar.append(f"yuksek_riskli_sevkiyatlar[{idx}].gecis_karsilastirma.sure_farki_dk")
 
     eksikler = sorted(
         sid for sid, r in hesap.items()
@@ -1275,6 +1523,11 @@ def teslim_paketi_olustur(
             "ortalama_risk_puani": ozet_ajan2.get("ortalama_risk_puani", 13.13),
             "kritik_esik_puani": denetim_sonucu["kritik_esik"],
             "onaylanan_yuksek_riskli_adet": denetim_sonucu["onaylanan_adet"],
+            **(
+                {"etkisi_hesaplanamayan_yollar": ozet_ajan2["etkisi_hesaplanamayan_yollar"]}
+                if ozet_ajan2.get("etkisi_hesaplanamayan_yollar")
+                else {}
+            ),
         },
         "denetlenen_yuksek_riskli_sevkiyatlar": denetim_sonucu["onaylanan_sevkiyatlar"],
         "musteri_bildirim_mesajlari": musteri_bildirimleri,
@@ -1350,11 +1603,24 @@ def denetim_raporu_markdown_olustur(mesaj_paketi, cikti_json_yolu=None):
         f"| Kritik Riskli Sevkiyat Sayısı | **{ozet['onaylanan_yuksek_riskli_adet']} Adet** | KGM kapalı yol bülteniyle eşleşen rota |",
         bagimsiz_satiri,
         "",
+    ]
+    hesaplanamayan_yollar = ozet.get("etkisi_hesaplanamayan_yollar") or []
+    if hesaplanamayan_yollar:
+        satirlar.extend([
+            "### Etkisi Hesaplanamayan Kapalı Yollar (#141)",
+            "",
+        ])
+        for y in hesaplanamayan_yollar:
+            guz = y.get("guzergah", str(y)) if isinstance(y, dict) else str(y)
+            neden = y.get("neden", "bu yolun etkisi hesaplanamadı.") if isinstance(y, dict) else "bu yolun etkisi hesaplanamadı."
+            satirlar.append(f"- **{guz}**: {neden}")
+        satirlar.append("")
+    satirlar.extend([
         "---",
         "",
         "## 2. Onaylanan Kritik Riskli Sevkiyat ve Müşteri Mesajı",
         "",
-    ]
+    ])
 
     for b in bildirimler:
         sid = b["sevkiyat_id"]
@@ -1453,6 +1719,8 @@ def calistir(
     hesap_surumu=None,
     guzergah_illeri_csv=None,
     arac_tipleri_csv=None,
+    kgm_koordinat_csv=None,
+    gecis_ucretleri_csv=None,
 ):
     """Ajan 3 uçtan uca alma, denetleme ve teslim akışını çalıştırır.
 
@@ -1523,6 +1791,12 @@ def calistir(
         arac_tablo = _denetim_arac_tablosu_oku(
             arac_tipleri_csv or (KOK_DIZIN / "data" / "arac_tipleri.csv")
         )
+        yol_tablo = _denetim_yol_konumlari_oku(
+            kgm_koordinat_csv or (KOK_DIZIN / "data" / "kgm_yol_koordinatlari.csv")
+        )
+        ucret_tablo = _denetim_gecis_ucretleri_oku(
+            gecis_ucretleri_csv or (KOK_DIZIN / "data" / "gecis_ucretleri.csv")
+        )
         bagimsiz_dogrulama = bagimsiz_yeniden_denetle(
             ajan2_paketi,
             ajan1_paketi,
@@ -1532,6 +1806,8 @@ def calistir(
             analiz_gunu=analiz_tarihi or referans_tarih,
             guzergah_illeri=guzergah_tablo,
             araclar=arac_tablo,
+            yol_konumlari=yol_tablo,
+            gecis_ucretleri=ucret_tablo,
         )
 
     # 2. İşleme Skill'i
@@ -1638,6 +1914,18 @@ def main():
         help="Araç tipleri CSV yolu (varsayılan: data/arac_tipleri.csv)",
     )
     parser.add_argument(
+        "--kgm-koordinat-csv",
+        type=str,
+        default=None,
+        help="KGM yol koordinatları CSV yolu (varsayılan: data/kgm_yol_koordinatlari.csv)",
+    )
+    parser.add_argument(
+        "--gecis-ucretleri-csv",
+        type=str,
+        default=None,
+        help="Köprü ve feribot geçiş ücretleri CSV yolu (varsayılan: data/gecis_ucretleri.csv)",
+    )
+    parser.add_argument(
         "--max-yas-gun",
         type=int,
         default=7,
@@ -1711,6 +1999,8 @@ def main():
             hesap_surumu=args.hesap,
             guzergah_illeri_csv=args.guzergah_illeri_csv,
             arac_tipleri_csv=args.arac_tipleri_csv,
+            kgm_koordinat_csv=args.kgm_koordinat_csv,
+            gecis_ucretleri_csv=args.gecis_ucretleri_csv,
         )
     except GeriGonderimHatasi as hata:
         ref_paket = {"mesaj_id": hata.referans_mesaj_id} if hata.referans_mesaj_id else {}
