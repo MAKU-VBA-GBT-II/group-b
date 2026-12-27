@@ -545,6 +545,8 @@ def ajan_ek_argumanlari(a, csv_goreli):
     if a["arac"] == "sahte":
         ek2 += f" --referans-tarih {ARSIV_REFERANS_TARIHI}"
     ek3 = f"--sevkiyat-csv {csv_goreli} --esik {int(a['kritik_esik'])} --max-yas-gun {int(a['max_yas_gun'])}"
+    if a["arac"] == "sahte":  # #142: Ajan 3 de günlük yakıt fiyatını Ajan 2 ile aynı günden alsın (tazelik kontrolü ayrı)
+        ek3 += f" --analiz-tarihi {ARSIV_REFERANS_TARIHI}"
     ufuk = int(a.get("tarih_ufku_gun", VARSAYILAN_UFUK_GUN) or 0)
     if a.get("hesap_surumu") == "v2":  # #129: 10 günlük hava tahmini, güzergâh yakıtı, araç ağırlığı
         ek2 += " --hesap v2"
