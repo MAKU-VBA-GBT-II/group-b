@@ -216,11 +216,12 @@ class TestAracTipiVeHesapSurumu(unittest.TestCase):
 
     def test_v2_ajan2ye_hesap_ve_10_gunluk_ufuk_gecer(self):
         a = sunucu.varsayilan_ayarlar("Test")["analiz"]
-        self.assertEqual(a["hesap_surumu"], "v1")
-        ek2, ek3 = sunucu.ajan_ek_argumanlari(a, "panel_veri/x.csv")
-        self.assertNotIn("--hesap", ek2)
+        self.assertEqual(a["hesap_surumu"], "v2")
+        # Ajan 2'nin varsayılanı v2 olduğu için v1 seçimi açıkça geçirilir.
+        ek2, ek3 = sunucu.ajan_ek_argumanlari({**a, "hesap_surumu": "v1"}, "panel_veri/x.csv")
+        self.assertIn("--hesap v1", ek2)
         self.assertIn("--ufuk-gun 3", ek2)
-        ek2, ek3 = sunucu.ajan_ek_argumanlari({**a, "hesap_surumu": "v2"}, "panel_veri/x.csv")
+        ek2, ek3 = sunucu.ajan_ek_argumanlari(a, "panel_veri/x.csv")
         self.assertIn("--hesap v2", ek2)
         self.assertIn(f"--ufuk-gun {sunucu.V2_UFUK_GUN}", ek2)
         self.assertIn(f"--ufuk-gun {sunucu.V2_UFUK_GUN}", ek3)

@@ -140,7 +140,7 @@ def varsayilan_ayarlar(ad, sektor=""):
         "analiz": {
             "arac": "sahte", "izin_modu": "sor", "kritik_esik": 65, "max_ort_risk": None,
             "zorunlu_kaynaklar": [], "max_red_turu": 2, "max_yas_gun": 7,
-            "tarih_ufku_gun": VARSAYILAN_UFUK_GUN, "hesap_surumu": "v1",
+            "tarih_ufku_gun": VARSAYILAN_UFUK_GUN, "hesap_surumu": "v2",
         },
     }
 
@@ -551,6 +551,8 @@ def ajan_ek_argumanlari(a, csv_goreli):
     if a.get("hesap_surumu") == "v2":  # #129: 10 günlük hava tahmini, güzergâh yakıtı, araç ağırlığı
         ek2 += " --hesap v2"
         ufuk = V2_UFUK_GUN
+    else:  # Ajan 2'nin varsayılanı v2'dir; kayıtlı v1 seçimi açıkça geçirilir
+        ek2 += " --hesap v1"
     if ufuk > 0:  # tarih penceresi: Ajan 2 ve Ajan 3 aynı kuralla hesaplar
         ek2 += f" --ufuk-gun {ufuk}"
         ek3 += f" --ufuk-gun {ufuk}"

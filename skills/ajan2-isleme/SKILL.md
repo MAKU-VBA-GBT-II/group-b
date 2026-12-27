@@ -19,7 +19,7 @@ description: Ajan 2 için MGM uyarıları, KGM yol bülteni ve akaryakıt fiyatl
    - `tek_serit`: `+15` puan ve tahmini teslim süresine `+4.0` saat eklenir.
    - **Şehir başına en ağır kayıt:** Aynı şehre bağlanan kapanışlar alternatif güzergahlardır, gecikmeleri üst üste binmez. Rotanın her ucu için yalnızca en ağır KGM kaydı puanlanır; iki ucu birden etkileyen tek kayıt bir kez sayılır. Puanlanmayan eşleşmeler de dayanak olarak kalır; ayrımı `puana_eklendi` (true/false) alanı taşır. İç not `detay` metnine yazılmaz, çünkü Ajan 3 `detay`'ı müşteri mesajına koyar.
    - **Koridor haritası (`KORIDOR_SEHIR_HARITASI`):** Geçit adı içermeyen kayıtlar yalnızca metinde merkez il adı (İstanbul, Ankara, İzmir, Bursa, Antalya, Adana, Trabzon, Gaziantep) geçerse eşleşir. 7 Aralık KGM bülteniyle eklenen geçitler: Alacabel / Seydişehir-Akseki → Ankara, Antalya; Hadim-Alanya → Antalya; İnegöl-Domaniç → Bursa; Salmankaş → Trabzon. Ağdaki merkezler arası koridora düşmeyen geçitler (ör. Sertavul) bilinçli olarak eşlenmez.
-3. **Akaryakıt Etkisi:** Ajan 1'deki il bazlı motorin fiyatları `85.0 TL/LT` baz değeriyle oranlanarak `yakit_etkili_ucret_tl` hesaplanır; `%2` üzeri artışta `+5` maliyet risk puanı eklenir.
+3. **Akaryakıt Etkisi:** Sabit baz fiyat kaldırıldı (#132). Yakıt yalnız `v2`'de, güzergâh ortalamasına göre puana ve ücrete girer; `v1`'de `yakit_etkili_ucret_tl` baz ücrete eşittir.
 4. **Operasyonel Durum:** `durum == "gecikmeli"` kayıtları `+20` baz risk alır. `durum == "iptal"` kayıtlarında risk `0`, teslim süresi **boş (`""`)** bırakılır.
 5. **Sınıflandırma:** Toplam risk puanı `100` ile sınırlandırılır (`dusuk`: 0–29, `orta`: 30–59, `yuksek`: 60–79, `kritik`: 80–100).
 6. **Tarih Penceresi (`--ufuk-gun N`, #117):** Verildiğinde sevkiyat tarihi puana girer. Referans gün Ajan 1 paketinin `uretim_zamani` günüdür. Referans gün ile sonraki `N-1` gün içindeki sevkiyatlara (`tahmin_penceresi: ufuk_ici`) MGM/KGM etkisi tam uygulanır; daha ileri tarihliler `ufuk_disi` (`tahmin_ufku_disinda`), referans günden önceki tarihliler `gecmis` (`gecmis_tarihli_sevkiyat`) olarak işaretlenir ve MGM/KGM puanı/ek gecikmesi almaz (akaryakıt ve operasyonel gecikme puanı kalır). Özetteki `tarih_penceresi` alanı pencere sayılarını taşır. Verilmezse tarih puana girmez (eski davranış). Web paneli varsayılan olarak `--ufuk-gun 3` geçirir.
@@ -31,7 +31,7 @@ description: Ajan 2 için MGM uyarıları, KGM yol bülteni ve akaryakıt fiyatl
    - Şirket kaydında zaten `gecikmeli` olan sevkiyatın gecikme süresi ve nedeni bilinmez; açıklamada belirtilir.
 
 ## Yeni Puan Kuralları (`--hesap v2`)
-Varsayılan `v1`'dir. `v2` yukarıdaki 1, 2, 3 ve 6. maddelerin yerine aşağıdakileri uygular. Ajan 3 aynı kuralları bağımsız hesaplayana kadar zincirde açılmaz, yoksa paket `ERR_RECOMPUTE_MISMATCH` ile reddedilir.
+Varsayılan `v2`'dir; yukarıdaki 1, 2, 3 ve 6. maddelerin yerine aşağıdakileri uygular. Ajan 3 aynı kuralları bağımsız hesaplar ve sürümü paketteki `ozet.hesap_surumu` alanından okur. `--hesap v1` yalnız eski koşuları karşılaştırmak içindir.
 
 1. **Hava tahmini (#129):** Pencere bugün + 10 gündür. Çıkış ilinde sevkiyat gününün, varış ilinde **varış gününün** tahmini kullanılır. İl başına yalnız en ağır olay puanlanır; MGM uyarısı ve tahmin toplanmaz. MGM uyarısı yalnız ait olduğu gün (bugün/yarın) geçerlidir.
 

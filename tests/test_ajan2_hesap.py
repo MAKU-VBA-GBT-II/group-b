@@ -269,6 +269,21 @@ class UctanUcaTestleri(unittest.TestCase):
         self.assertEqual((kod, sonuc["ozet"]["yol_verisi_durumu"]), (0, "alinamadi"))
         self.assertNotIn("KGM", {k["kaynak"] for k in sonuc["kaynaklar"]})
 
+    def test_varsayilan_hesap_v2dir(self):
+        kod, sonuc, _ = self._calistir(paket(hava_tahmini=acik_hava("Istanbul", "Ankara")), [sevkiyat()])
+        self.assertEqual((kod, sonuc["ozet"]["hesap_surumu"]), (0, "v2"))
+
+    def test_sabit_baz_yakit_fiyati_yoktur(self):
+        """#132: Fiyat düzeyi tek başına puan ya da ücret değiştirmez; yalnız güzergâh içindeki fark önemlidir."""
+        for surum in ("v1", "v2"):
+            for fiyat in (60.0, 85.0, 200.0):
+                with self.subTest(surum=surum, fiyat=fiyat):
+                    p = paket(fiyatlar={"Istanbul": fiyat, "Ankara": fiyat},
+                              hava_tahmini=acik_hava("Istanbul", "Ankara"))
+                    r = ajan2_risk.isle_risk_analizi(p, [sevkiyat()], hesap_surumu=surum)["sevkiyat_riskleri"][0]
+                    self.assertNotIn("yuksek_akaryakit_maliyeti", r["risk_nedenleri"])
+                    self.assertEqual(float(r["yakit_etkili_ucret_tl"]), 10000.0)
+
     def test_yol_bolumu_isaretsiz_eksikse_yine_reddedilir(self):
         p = paket()
         del p["veri"]["kgm_yol_durumu"]

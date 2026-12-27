@@ -398,7 +398,6 @@ DENETIM_MGM_PUANI = {"sari": 25, "turuncu": 50, "kirmizi": 75}
 DENETIM_MGM_VARSAYILAN = 15
 DENETIM_KGM_ETKI = {"kapali": (35, 12.0), "tek_serit": (15, 4.0)}
 DENETIM_KGM_VARSAYILAN = (10, 2.0)
-DENETIM_BAZ_MOTORIN_TL = 85.0
 DENETIM_YUKSEK_RISK_ESIGI = 60
 DENETIM_MERKEZLER = ("Istanbul", "Ankara", "Izmir", "Bursa", "Antalya", "Adana", "Trabzon", "Gaziantep")
 DENETIM_KORIDORLAR = {
@@ -823,12 +822,6 @@ def bagimsiz_risk_hesapla(
     gecis_ucretleri = gecis_ucretleri or []
 
     yakitlar = veri.get("akaryakit_fiyatlari") or []
-    yakit_il = {metin_normallestir(y.get("il")): float(y["fiyat_tl"]) for y in yakitlar}
-    genel_carpan = (
-        round(sum(float(y["fiyat_tl"]) for y in yakitlar) / len(yakitlar) / DENETIM_BAZ_MOTORIN_TL, 4)
-        if yakitlar
-        else 1.0
-    )
     gunluk_yakitlar = [
         y for y in yakitlar if _tarih_cozumle(y.get("erisim_tarihi") or genel_erisim) == analiz_gunu
     ]
@@ -937,10 +930,6 @@ def bagimsiz_risk_hesapla(
                         eklenen = tuketim["ucrete_eklenen_tl"]
                     yakit_bilgisi = bilgi
                     beklenen_ucret = round(baz_ucret + eklenen, 2)
-        else:
-            fiyat = yakit_il.get(cikis, yakit_il.get(varis))
-            carpan = round(fiyat / DENETIM_BAZ_MOTORIN_TL, 4) if fiyat is not None else genel_carpan
-            yakit_pahali = carpan >= 1.02
 
         uyari_uygula = True
         if referans_gunu is not None:
