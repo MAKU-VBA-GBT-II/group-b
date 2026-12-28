@@ -22,8 +22,7 @@
 - **Osmangazi Köprüsü & Altınova çıkışı (yürürlük: `2026-07-01`):**
   - Kaynak: [Otoyol A.Ş. Geçiş Ücreti Hesapla](https://isletme.otoyolas.com.tr/gecis-ucreti-hesapla/) (resmî hesaplayıcıdan 2026-12-27 tarihinde doğrulanmıştır; KDV dâhil).
   - Osmangazi Köprüsü (İzmir yönü) → Altınova toplamından köprü ücreti düşülerek Altınova çıkış payı hesaplanmıştır:
-    - 1. sınıf (`kamyonet`, 2 aks, dingil < 3,20 m): Köprü `1.170 TL` + Altınova `65 TL` = **`1.235 TL`**
-    - 2. sınıf (`kamyon`, 2 aks, dingil ≥ 3,20 m): Köprü `1.870 TL` + Altınova `105 TL` = **`1.975 TL`**
+    - 2. sınıf (`kamyonet` ve `kamyon`, 2 aks, dingil ≥ 3,20 m): Köprü `1.870 TL` + Altınova `105 TL` = **`1.975 TL`** *(Not: `data/arac_tipleri.csv`'deki `kamyonet` referansı Ford Transit 350L olup resmî Ford Türkiye kataloğuna göre dingil mesafesi **3.954 mm / 3,95 m**'dir; KGM sınıflandırmasında aks aralığı ≥ 3,20 m olan 2 akslı araçlar **2. sınıf** sayıldığı için `data/gecis_ucretleri.csv`'de 1. sınıf satırı yer almaz ve `kamyonet` doğrudan 2. sınıfla eşleşir.)*
     - 3. sınıf (3 aks): Köprü `2.225 TL` + Altınova `105 TL` = **`2.330 TL`**
     - 4. sınıf (`tir`, 4–5 aks): Köprü `2.950 TL` + Altınova `120 TL` = **`3.070 TL`**
     - 5. sınıf (6+ aks): Köprü `3.720 TL` + Altınova `165 TL` = **`3.885 TL`**

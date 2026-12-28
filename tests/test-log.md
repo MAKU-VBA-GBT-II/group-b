@@ -35,7 +35,7 @@ Yerel panel sunucusu (`web/sunucu.py`) üzerinde izole geçici veri klasörüyle
 | **1** | `data/arac_tipleri.csv` (#131, #143) | 3 araç tipi (`kamyonet` 2 aks, `kamyon` 2 aks, `tir` 5 aks), üretici katalog kaynak URL'leriyle eklendi; `ajan2_hesap.arac_tablosu_oku` ve `ajan3_denetim` ile okundu | **GEÇTİ** |
 | **2** | `data/guzergah_illeri.csv` (#132) | 8 merkezin tüm 28 şehir çifti (çift yönlü 56 kayıt), `data/guzergah_onbellek.json` rota çizgileriyle doğrulandı (`Istanbul>Ankara`: `Istanbul;Kocaeli;Sakarya;Duzce;Bolu;Ankara`) | **GEÇTİ** |
 | **3** | `docs/navigasyon-karsilastirma.md` (#133) | 5 rota için Valhalla (`data/guzergah_onbellek.json`) ile canlı OSRM ölçümü ve KGM mesafe matrisi karşılaştırıldı, fark nedenleri belgelendi | **GEÇTİ** |
-| **4** | `data/gecis_ucretleri.csv` + PR #147 uyumluluk (#143) | 17 satırlık resmi 1 Temmuz 2026 Osmangazi/Altınova/Eskihisar–Topçular tarifesi PR #147 `gecis_karsilastir` ile doğrulandı: `Istanbul>Bursa` kamyon → feribot 695 TL ucuz (+32 dk); tır → feribot 1.216 TL ucuz (+32 dk); kamyonet → kara 92 TL ucuz; `Istanbul>Antalya` kamyon → kara 902 TL ucuz (+44 dk) | **GEÇTİ** |
+| **4** | `data/gecis_ucretleri.csv` + PR #147 uyumluluk (#143) | 15 satırlık resmi 1 Temmuz 2026 Osmangazi/Altınova/Eskihisar–Topçular tarifesi PR #147 `gecis_karsilastir` ile doğrulandı (`kamyonet` Ford Transit 350L dingil mesafesi 3.954 mm ≥ 3,20 m olduğundan 2. sınıf): `Istanbul>Bursa` kamyon → feribot 695 TL ucuz (+32 dk); tır → feribot 1.216 TL ucuz (+32 dk); kamyonet → feribot 648 TL ucuz (+32 dk); `Istanbul>Antalya` kamyon → kara 902 TL ucuz (+44 dk) | **GEÇTİ** |
 | **5** | Tam birim test paketi (`python -m unittest discover -s tests -p "test_*.py"`) | **158 / 158 test geçti** | **GEÇTİ** |
 
 ---
