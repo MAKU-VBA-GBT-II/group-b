@@ -478,6 +478,13 @@ process.stdout.write(JSON.stringify(girdiler.map((g) => gecisKarsilastirma(g).re
         for html in (bursa, antalya, eksik, hic):
             self.assertIn("müşteriye gönderilmez", html)
 
+    def test_openstreetmap_atfi_panelde_ve_tanitimda(self):
+        """#133: Valhalla süreleri OSM verisine dayanır; atıf ve telif bağlantısı görünmeli."""
+        for ad in ("panel.html", "index.html"):
+            sayfa = (KOK_DIZIN / "web" / "statik" / ad).read_text(encoding="utf-8")
+            self.assertIn("© OpenStreetMap katkıcıları", sayfa, ad)
+            self.assertIn('href="https://www.openstreetmap.org/copyright"', sayfa, ad)
+
     def test_riskli_olmayan_seferde_csv_onerisi_gosterilir(self):
         """#147 CSV'ye gecis_onerisi yazıyor; ayrıntısı olmayan satırda panel bu cümleyi gösterir."""
         sayfa = (KOK_DIZIN / "web" / "statik" / "panel.js").read_text(encoding="utf-8")
