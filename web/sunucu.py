@@ -781,6 +781,7 @@ def sonuc_paketi(sid, kosu):
                     "risk_nedenleri": [x for x in r["risk_nedenleri"].split(";") if x],
                     # #133 süre dökümü (eski analizlerde bu sütunlar yoktur)
                     "tahmini_varis": r.get("tahmini_varis") or None, "sure_aciklamasi": r.get("sure_aciklamasi") or None,
+                    "gecis_onerisi": r.get("gecis_onerisi") or None,  # #143: İstanbul seferlerinde kara/feribot önerisi
                 })
     kayit = next((k for k in analizler_oku(sid) if k["kosu"] == kosu), {})
     return {
