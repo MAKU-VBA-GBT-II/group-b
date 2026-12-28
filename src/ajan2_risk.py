@@ -537,7 +537,6 @@ def _hava_etkisi_v2(il, gun, referans_gunu, mgm_il_uyarilari, tahminler, genel_e
 def isle_risk_analizi(
     ajan1_veri,
     sevkiyatlar,
-    baz_motorin_tl=85.0,
     ufuk_gun=None,
     hesap_surumu="v1",
     analiz_gunu=None,
@@ -555,9 +554,9 @@ def isle_risk_analizi(
     tarihliler 'tahmin_ufku_disinda', veri gününden önceki tarihliler 'gecmis_tarihli_sevkiyat'
     olarak işaretlenir (akaryakıt ve operasyonel gecikme puanı kalır).
 
-    Süre dökümü (#133) her sürümde üretilir. Puanı değiştiren kurallar (#129, #131, #132)
-    yalnız `hesap_surumu="v2"` ile açılır: Ajan 3 aynı kuralları bağımsız hesaplayana kadar
-    varsayılan v1 kalır, yoksa bütün paketler ERR_RECOMPUTE_MISMATCH ile reddedilir.
+    Süre dökümü (#133) her sürümde üretilir. Puanı değiştiren kurallar (#129, #131, #132,
+    #141, #143) `hesap_surumu="v2"` ile açılır. `calistir()` ve komut satırı v2 kullanır; v1
+    yalnız eski koşuları karşılaştırmak içindir ve yakıt fiyatını puana ya da ücrete katmaz.
     """
     if hesap_surumu not in HESAP_SURUMLERI:
         raise ValueError(f"Bilinmeyen hesap sürümü: {hesap_surumu!r}")
@@ -584,7 +583,6 @@ def isle_risk_analizi(
     # Bugünkü fiyat alınamadıysa ücret değiştirilmez ve yakıt puanı eklenmez.
     fiyatlar_listesi = [float(y["fiyat_tl"]) for y in veri["akaryakit_fiyatlari"]]
     ort_motorin = sum(fiyatlar_listesi) / len(fiyatlar_listesi) if fiyatlar_listesi else None
-    genel_yakit_carpani = round(ort_motorin / baz_motorin_tl, 4) if fiyatlar_listesi else 1.0
 
     # 2. MGM uyarıları il bazlı indeksleme
     mgm_il_uyarilari = defaultdict(list)
@@ -618,12 +616,9 @@ def isle_risk_analizi(
         baz_ucret = float(s["ucret_tl"])
 
         yakit_kaydi = yakit_haritasi.get(cikis_norm) or yakit_haritasi.get(varis_norm)
-        if yakit_kaydi:
-            sehir_yakit_carpani = round(float(yakit_kaydi["fiyat_tl"]) / baz_motorin_tl, 4)
-        else:
-            sehir_yakit_carpani = genel_yakit_carpani
-        guncel_ucret = round(baz_ucret * sehir_yakit_carpani, 2)
-        yakit_pahali = sehir_yakit_carpani >= 1.02
+        # #132: Sabit baz fiyat yoktur. Yakıt yalnız v2'de, güzergâh ortalamasına göre etki eder.
+        guncel_ucret = baz_ucret
+        yakit_pahali = False
 
         # Harita verisi kamyon içindir; diğer modlarda şirketin planladığı süre kalır.
         guzergah, ters_yon = (
@@ -636,9 +631,7 @@ def isle_risk_analizi(
                 s, veri, guzergah, araclar or [], gecis_ucretleri or [], analiz_gunu, genel_erisim
             )
         yakit_bilgisi = None
-        if v2 and durum == "iptal":
-            guncel_ucret = baz_ucret
-        elif v2:
+        if v2 and durum != "iptal":
             yakit_bilgisi, yakit_pahali, eklenen, red_nedeni = _yakit_hesabi_v2(
                 s, veri, guzergah, guzergah_illeri or {}, araclar or [], analiz_gunu, genel_erisim
             )
@@ -864,7 +857,6 @@ def isle_risk_analizi(
         "yuksek_ve_kritik_risk_sayisi": len(yuksek_riskliler),
         "ortalama_risk_puani": ort_risk,
         "ortalama_motorin_tl": round(ort_motorin, 2) if ort_motorin is not None else None,
-        "genel_yakit_carpani": genel_yakit_carpani,
         "en_riskli_rotalar": top_rotalar,
     }
     if ufuk_gun is not None:
@@ -887,8 +879,6 @@ def isle_risk_analizi(
             {"guzergah": g, "neden": "Yolun koordinatı bilinmiyor; bu yolun etkisi hesaplanamadı."}
             for g in dict.fromkeys(k["guzergah"] for k, konum in kgm_yollari if konum is None)
         ]
-        # Sabit baz fiyat v2'de kullanılmaz; ona dayanan çarpan özette yer almaz.
-        del ozet["genel_yakit_carpani"]
 
     return {
         "ozet": ozet,
@@ -1104,7 +1094,7 @@ def calistir(
     referans_tarih=None,
     max_yas_gun=3,
     ufuk_gun=None,
-    hesap_surumu="v1",
+    hesap_surumu="v2",
     guzergah_illeri_csv=VARSAYILAN_GUZERGAH_ILLERI,
     arac_csv=VARSAYILAN_ARAC_TABLOSU,
     gecis_ucretleri_csv=VARSAYILAN_GECIS_UCRETLERI,
@@ -1253,9 +1243,9 @@ def main():
     parser.add_argument(
         "--hesap",
         choices=HESAP_SURUMLERI,
-        default="v1",
-        help="Puan kuralları: v1 mevcut kurallar; v2 10 günlük hava tahmini, araç ağırlığı ve güzergâh "
-        "yakıt ortalaması (#129, #131, #132). Ajan 3 v2'yi destekleyene kadar zincirde v1 kullanılır",
+        default="v2",
+        help="Puan kuralları (varsayılan: v2): v2 10 günlük hava tahmini, araç ağırlığı ve güzergâh yakıt "
+        "ortalaması (#129, #131, #132); v1 yalnız MGM uyarısı ve KGM bülteni, yakıt etkisi yok",
     )
     parser.add_argument(
         "--referans-tarih",

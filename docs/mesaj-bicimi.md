@@ -129,7 +129,6 @@ Ajan 2 (Risk Analiz Motoru), Ajan 1 dış verilerini şirket içi sentetik sevki
     "yuksek_ve_kritik_risk_sayisi": 1,
     "ortalama_risk_puani": 13.13,
     "ortalama_motorin_tl": 86.1,
-    "genel_yakit_carpani": 1.0129,
     "en_riskli_rotalar": [
       {
         "rota": "Gaziantep -> Trabzon",
