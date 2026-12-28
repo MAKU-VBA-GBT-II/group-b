@@ -1,0 +1,4 @@
+arac_tipi,bos_agirlik_kg,kapasite_kg,bos_tuketim_l100km,dolu_tuketim_l100km,aks_sayisi,kaynak_adi,kaynak_url
+kamyonet,2150,1350,9.5,11.0,2,Ford Otosan Transit 350L Kamyonet Teknik Katalog,https://www.ford.com.tr/ticari-araclar/transit-kamyonet
+kamyon,7200,10800,22.0,28.0,2,Ford Trucks 1833 4x2 Yol Kamyonu Teknik Katalog,https://www.fordtrucks.com.tr/tr/yol-kamyonlari/1833
+tir,15500,24500,28.0,33.0,5,Ford Trucks F-MAX 4x2 Cekici + 3 Aks Dorse Teknik Katalog,https://www.fordtrucks.com.tr/tr/cekiciler/f-max

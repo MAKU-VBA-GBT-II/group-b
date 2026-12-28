@@ -104,7 +104,48 @@ Ajan 1'den Ajan 2'ye ve Ajan 2'den Ajan 3'e aktarılan mesaj paketlerinde bulunm
 
 ---
 
-## 7. Kabul ve Doğrulama Kriterleri
+## 7. Referans Tabloları (Araç, Güzergâh İlleri ve Geçiş Ücretleri — #131, #132, #143)
+
+### 7.1 Araç Tipleri Tablosu (`data/arac_tipleri.csv` — #131, #143)
+Yakıt tüketimi ve köprü/feribot araç sınıfı eşleşmesi için kullanılan teknik katalog tablosudur (UTF-8 BOM'suz, virgül ayraçlı):
+
+| Alan Adı | Veri Tipi | Zorunlu | Açıklama | Örnek |
+|---|---|:---:|---|---|
+| `arac_tipi` | String | Evet | Araç tipi kısa adı (`kamyonet`, `kamyon`, `tir`) | `kamyon` |
+| `bos_agirlik_kg` | Float | Evet | Boş araç ağırlığı (kg) | `7200` |
+| `kapasite_kg` | Float | Evet | Yasal taşıma kapasitesi / istiap haddi (kg, > 0) | `10800` |
+| `bos_tuketim_l100km` | Float | Evet | Boş tüketim (L/100 km) | `22.0` |
+| `dolu_tuketim_l100km` | Float | Evet | Tam yüklü tüketim (L/100 km, `>= bos_tuketim_l100km`) | `28.0` |
+| `aks_sayisi` | Integer | Evet | Yere değen toplam aks sayısı (`2`, `5` vb. — #143 geçiş sınıfı için) | `2` |
+| `kaynak_adi` | String | Evet | Üretici katalog / referans adı | `Ford Trucks 1833 4x2 Yol Kamyonu Teknik Katalog` |
+| `kaynak_url` | String (URL) | Evet | Kaynak web bağlantısı | `https://www.fordtrucks.com.tr/tr/yol-kamyonlari/1833` |
+
+### 7.2 Güzergâh İlleri Tablosu (`data/guzergah_illeri.csv` — #132)
+8 lojistik merkez arasındaki 28 karayolu güzergâhının sırasıyla geçtiği illeri tanımlar (dönüş yönü ters sırayla otomatik okunur):
+
+| Alan Adı | Veri Tipi | Zorunlu | Açıklama | Örnek |
+|---|---|:---:|---|---|
+| `cikis` | String | Evet | Çıkış merkezi | `Istanbul` |
+| `varis` | String | Evet | Varış merkezi | `Ankara` |
+| `iller` | String | Evet | Noktalı virgül (`;`) ile ayrılmış sıralı il listesi | `Istanbul;Kocaeli;Sakarya;Duzce;Bolu;Ankara` |
+| `kaynak_url` | String (URL) | Evet | Harita / güzergâh doğrulama bağlantısı | `https://www.openstreetmap.org/directions` |
+
+### 7.3 Geçiş Ücretleri Tablosu (`data/gecis_ucretleri.csv` — #143)
+İstanbul seferlerinde kara (Osmangazi Köprüsü + Altınova çıkışı) ve feribot (İDO Eskihisar–Topçular) geçiş ücretlerini taşır:
+
+| Alan Adı | Veri Tipi | Zorunlu | Açıklama | Örnek |
+|---|---|:---:|---|---|
+| `gecis` | String | Evet | Geçiş kodu: `osmangazi_koprusu`, `altinova_cikisi`, `eskihisar_topcular` | `osmangazi_koprusu` |
+| `arac_sinifi` | String | Evet | İşletmeci resmî sınıf adı (`1. sınıf`, `2. sınıf`, `Kamyon 2 Aks`, `Tır`) | `2. sınıf` |
+| `aks_sayisi` | Integer | Evet | Eşleşecek aks sayısı | `2` |
+| `arac_tipi` | String | Hayır | Aynı aks sayısında özel sınıf ayrımı için (ör. `kamyonet`); boşsa o aks sayısının genel satırıdır | `kamyonet` |
+| `ucret_tl` | Float | Evet | Tek yön KDV dâhil geçiş ücreti (TL, 2 ondalık) | `1870.00` |
+| `gecerlilik_tarihi` | String (ISO) | Evet | Tarifenin yürürlük tarihi (`YYYY-MM-DD`) | `2026-07-01` |
+| `kaynak_url` | String (URL) | Evet | Resmî tarife sayfası bağlantısı | `https://isletme.otoyolas.com.tr/gecis-ucreti-hesapla/` |
+
+---
+
+## 8. Kabul ve Doğrulama Kriterleri
 - [x] `src/simulasyon.py` betiği `--sehirler` argümanıyla sadece seçilen iller arasında sevkiyat üretebilmelidir.
 - [x] Dış web kaynaklarındaki il isimleri ile simülasyondaki `cikis_sehri` ve `varis_sehri` birebir uyumlu olmalıdır.
 - [x] `durum == 'iptal'` kayıtlarında `teslim_suresi_saat` alanı kesinlikle boş bırakılmalıdır.

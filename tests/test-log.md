@@ -1,7 +1,42 @@
 # Lojistik Sevkiyat Veri Kalitesi ve Sistem Test Sonuç Günlüğü (test-log.md)
 
 **Şirket:** Grup B — Logistics Intelligence Network (LIN)  
-**Mevcut Aşama:** Görev 3 — İnşa Haftası 3 (Final: Çapraz-OS Kurulum, Temiz Klasör Provası ve Temizlik Taraması)  
+**Mevcut Aşama:** Görev 4 — Referans Veri Tabloları, Boş CSV Şablonu Excel Denemesi ve Geçiş Ücretleri Doğrulaması (#131, #132, #133, #134, #143)  
+
+---
+
+## 6. Koşum: Görev 4 — Boş CSV Şablonu Excel Denemesi (#134) ve Referans Tabloları Doğrulaması (#131, #132, #133, #143) (2026-12-27)
+
+**Test Eden:** İpek Özarslan (Junior — `@ipek0-0`)  
+**İlgili Issue'lar:** [#131](https://github.com/MAKU-VBA-GBT-II/group-b/issues/131), [#132](https://github.com/MAKU-VBA-GBT-II/group-b/issues/132), [#133](https://github.com/MAKU-VBA-GBT-II/group-b/issues/133), [#134](https://github.com/MAKU-VBA-GBT-II/group-b/issues/134), [#143](https://github.com/MAKU-VBA-GBT-II/group-b/issues/143)  
+**İşletim Sistemi / Kabuk:** Windows 11 (`win32`) / PowerShell  
+**Python Sürümü:** `3.14.8`  
+**Node.js Sürümü:** `v26.14.0`  
+**Test Edilen Dal:** `feature/junior-veri-tablolari-131-143` (`main` @ `4b8a1d4` üzerine)
+
+### A. Boş CSV Şablonu İndirme ve Türkçe Excel Biçimiyle Yükleme Denemesi (#134)
+
+Yerel panel sunucusu (`web/sunucu.py`) üzerinde izole geçici veri klasörüyle demo oturumu açılarak boş şablon indirme ve 5 Türkçe Excel sevkiyatı geri yükleme akışı uçtan uca test edildi:
+
+| No | Adım / Senaryo | Beklenen | Gerçekleşen Sonuç | Durum |
+|---:|---|---|---|---|
+| **1** | `GET /api/sevkiyatlar/sablon` (boş şablon indirme) | `sevkiyat-sablonu.csv`, UTF-8 BOM + `;` ayraçlı 7 sütun başlığı | HTTP `200`, `attachment; filename="sevkiyat-sablonu.csv"`, UTF-8 BOM mevcut, başlık: `tarih;cikis_sehri;varis_sehri;agirlik_kg;ucret_tl;durum;arac_tipi` | **GEÇTİ** |
+| **2** | Türkçe Excel biçiminde 5 sevkiyat doldurma | `;` ayraçlı, `GG.AA.YYYY` tarihli, `İstanbul`/`İzmir` Türkçe karakterli, ondalık virgüllü (`3400,50`) ve boş isteğe bağlı alanlı satırlar hazırlanır | 5 satır hazırlandı: (1) `28.12.2026;İstanbul;İzmir;4500;3400,50;zamaninda;kamyon`, (2) `29.12.2026;İstanbul;Bursa;1200;;zamaninda;kamyonet`, (3) `30.12.2026;İzmir;Antalya;8200;4100;gecikmeli;kamyon`, (4) `31.12.2026;Trabzon;Gaziantep;15000;;zamaninda;tir`, (5) `2026-12-28;Ankara;Adana;950;1850;zamaninda;` | **GEÇTİ** |
+| **3** | `POST /api/sevkiyatlar/ice-aktar` (UTF-8 BOM'lu geri yükleme) | 5/5 sevkiyat hatasız eklenir, Türkçe şehirler ve tarihler normalleşir | HTTP `201`, `eklenen: 5`, `atlanan: 0`, `hatalar: []` | **GEÇTİ** |
+| **4** | `GET /api/sevkiyatlar` (Türkçe karakter ve alan doğrulaması) | Bozuk karakter yok; `İstanbul` → `Istanbul`, `İzmir` → `Izmir`, `GG.AA.YYYY` → `YYYY-MM-DD`, boş `ucret_tl` otomatik hesaplanır | 5 kayıt sorunsuz geri okundu (`SVK-G3-0001`..`SVK-G3-0005`): `3400,50` → `3400.50`, boş ücretler (`848.00 TL`, `8708.00 TL`) otomatik dolduruldu, `kamyonet`/`kamyon`/`tir` ve boş `arac_tipi` korundu | **GEÇTİ** |
+| **5** | `GET /api/sabitler` (`arac_tipleri.csv` entegrasyonu) | Yeni `data/arac_tipleri.csv` panel sabitlerine yansır | `kamyonet` (`1350 kg`), `kamyon` (`10800 kg`), `tir` (`24500 kg`) eksiksiz döndü | **GEÇTİ** |
+
+**Excel Kodlama Notu (#134):** İndirilen `sevkiyat-sablonu.csv` dosyası UTF-8 BOM (`\ufeff`) ve noktalı virgül (`;`) ile üretildiği için Türkçe Excel'de sütunlar tek hamlede ayrı açılır ve **CSV UTF-8 (Virgülle ayrılmış)** olarak kaydedildiğinde Türkçe karakterler bozulmadan geri yüklenir. Eski Excel sürümlerinde dosya yanlışlıkla **ANSI / Windows-1254** olarak kaydedilirse tarayıcıdaki `dosya.text()` (UTF-8) okuması `İ/ı/ş/ğ/ç/ö/ü` karakterlerini bozabilir; kullanıcıların UTF-8 CSV biçimini koruması gerekir.
+
+### B. Referans Tabloları ve Birim Test Doğrulaması (#131, #132, #133, #143)
+
+| No | Kontrol | Gerçekleşen Sonuç | Durum |
+|---:|---|---|---|
+| **1** | `data/arac_tipleri.csv` (#131, #143) | 3 araç tipi (`kamyonet` 2 aks, `kamyon` 2 aks, `tir` 5 aks), üretici katalog kaynak URL'leriyle eklendi; `ajan2_hesap.arac_tablosu_oku` ve `ajan3_denetim` ile okundu | **GEÇTİ** |
+| **2** | `data/guzergah_illeri.csv` (#132) | 8 merkezin tüm 28 şehir çifti (çift yönlü 56 kayıt), `data/guzergah_onbellek.json` rota çizgileriyle doğrulandı (`Istanbul>Ankara`: `Istanbul;Kocaeli;Sakarya;Duzce;Bolu;Ankara`) | **GEÇTİ** |
+| **3** | `docs/navigasyon-karsilastirma.md` (#133) | 5 rota için Valhalla (`data/guzergah_onbellek.json`) ile canlı OSRM ölçümü ve KGM mesafe matrisi karşılaştırıldı, fark nedenleri belgelendi | **GEÇTİ** |
+| **4** | `data/gecis_ucretleri.csv` + PR #147 uyumluluk (#143) | 15 satırlık resmi 1 Temmuz 2026 Osmangazi/Altınova/Eskihisar–Topçular tarifesi PR #147 `gecis_karsilastir` ile doğrulandı (`kamyonet` Ford Transit 350L dingil mesafesi 3.954 mm ≥ 3,20 m olduğundan 2. sınıf): `Istanbul>Bursa` kamyon → feribot 695 TL ucuz (+32 dk); tır → feribot 1.216 TL ucuz (+32 dk); kamyonet → feribot 648 TL ucuz (+32 dk); `Istanbul>Antalya` kamyon → kara 902 TL ucuz (+44 dk) | **GEÇTİ** |
+| **5** | Tam birim test paketi (`python -m unittest discover -s tests -p "test_*.py"`) | **158 / 158 test geçti** | **GEÇTİ** |
 
 ---
 
