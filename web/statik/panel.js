@@ -1001,9 +1001,9 @@ async function gAyarlar(bolum) {
             <label class="alan"><span>Geri gönderme sınırı</span><input class="girdi" type="number" name="max_red_turu" min="0" max="5" value="${an.max_red_turu}"><small>Red turu sayısı.</small></label>
           </div>
           <label class="alan"><span>Hava ve yakıt hesabı</span><select class="girdi" name="hesap_surumu">
-              <option value="v1" ${an.hesap_surumu !== "v2" ? "selected" : ""}>Bugünkü uyarılar (v1): MGM uyarısı + KGM bülteni, tahmin penceresiyle</option>
-              <option value="v2" ${an.hesap_surumu === "v2" ? "selected" : ""}>10 günlük hava tahmini (v2): sevkiyat gününün tahmini, güzergâh yakıt fiyatı, araç ağırlığı</option>
-            </select><small>v2'de tahmin penceresi bugün + 10 gündür ve aşağıdaki pencere ayarı kullanılmaz. Ajan 3 v2 kurallarını bağımsız hesaplayana kadar denetim v2 paketini reddedebilir (#129).</small></label>
+              <option value="v2" ${an.hesap_surumu === "v2" ? "selected" : ""}>10 günlük hava tahmini (v2, önerilen): sevkiyat gününün tahmini, güzergâh yakıt fiyatı, araç ağırlığı, İstanbul'da kara/feribot karşılaştırması</option>
+              <option value="v1" ${an.hesap_surumu !== "v2" ? "selected" : ""}>Bugünkü uyarılar (v1): yalnız MGM uyarısı + KGM bülteni, tahmin penceresiyle</option>
+            </select><small>v2'de tahmin penceresi bugün + 10 gündür ve aşağıdaki pencere ayarı kullanılmaz. Ajan 3 her iki hesabı da ham veriden bağımsız denetler.</small></label>
           <div class="izgara-2">
             <label class="alan"><span>Tahmin penceresi (gün)</span><input class="girdi" type="number" name="tarih_ufku_gun" min="0" max="14" value="${an.tarih_ufku_gun ?? 3}"><small>Hava/yol uyarıları Ajan 1 veri gününden itibaren bu kadar gün içindeki sevkiyatlara uygulanır. 0 = kapalı.</small></label>
             <label class="alan"><span>Ajan 2 paketi en fazla kaç günlük olabilir?</span><input class="girdi" type="number" name="max_yas_gun" min="1" max="30" value="${an.max_yas_gun}"></label>
