@@ -5,6 +5,23 @@
 
 ---
 
+## 7. Koşum: Ekip Dışı Panel Denemesi (#130) (2026-12-29)
+
+**Deneyen:** Sude Çukurtaş (`@sudecukurtas`)  
+**Ortam:** Windows 11 / PowerShell, `python baslat.py --web`, demo şirketi, hızlı deneme (`sahte`), varsayılan v2 hesabı
+
+| No | Adım | Sonuç | Durum |
+|---:|---|---|---|
+| **1** | Panel demo şirketiyle açıldı, analiz tamamlandı | "Analiz tamamlandı" bildirimi, iki sekme dolu | **GEÇTİ** |
+| **2** | Panel ekip dışından bir aile üyesine, açıklama yapılmadan gösterildi | Genel izlenim olumlu ("güzel") | **YAPILDI** |
+| **3** | "Hangisi şirketin girdiği plan, hangisi programın hesapladığı sonuç?" (sekme altındaki "analiz öncesi/sonrası" yazıları gösterilmeden) | Biraz düşündükten sonra doğru sekmeleri gösterdi | **GEÇTİ** |
+| **4** | Riskli sevkiyatlar kartında "planlanan ücret ne kadar, hesaplanan ücret ne kadar?" | İki ücreti de buldu | **GEÇTİ** |
+| **5** | "+ Sevkiyat ekle" formunda "uçakla ya da gemiyle gönderebilir misin?" | Taşıma şekli seçeneği olmadığını gördü (yalnız karayolu) | **GEÇTİ** |
+
+**Değerlendirme:** Paneli ilk kez gören kişi, sekmelerin analiz öncesi/sonrası ayrımını kimseye sormadan buldu; kısa bir düşünme süresi gerekti. Planlanan ve hesaplanan ücret bulundu. Karayolu dışı mod seçilemiyor. #130'un ekip dışı deneme maddesi karşılandı.
+
+---
+
 ## 6. Koşum: Görev 4 — Boş CSV Şablonu Excel Denemesi (#134) ve Referans Tabloları Doğrulaması (#131, #132, #133, #143) (2026-12-27)
 
 **Test Eden:** İpek Özarslan (Junior — `@ipek0-0`)  
