@@ -132,6 +132,61 @@ class Ajan1EkTestleri(unittest.TestCase):
         self.assertEqual(kod, 0)
         self.assertEqual(paket["veri"]["yol_verisi_durumu"], "alinamadi")
 
+    def test_kgm_atla_ile_yol_verisi_toplanmaz_ve_rapor_bunu_yazar(self):
+        gelen = []
+
+        def toplayici(hedefler, bugun_str, **_):
+            gelen.append(set(hedefler))
+            return {"mgm_uyarilari": [], "akaryakit_fiyatlari": [
+                {**_yakit_listesi()[0], "erisim_tarihi": bugun_str}]}, {}
+
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            kod, _ = ajan1_alma.calistir(d / "a1.json", ham_cikti_yolu=d / "ham.json", toplayici_fn=toplayici,
+                                         kgm_atla=True)
+            paket = json.loads((d / "a1.json").read_text(encoding="utf-8"))
+            ham = json.loads((d / "ham.json").read_text(encoding="utf-8"))
+            for komut in (
+                ["src/ajan2_risk.py", "--ajan1-json", str(d / "a1.json"), "--cikti-json", str(d / "a2.json"),
+                 "--cikti-csv", str(d / "a2.csv")],
+                ["src/ajan3_denetim.py", "--ajan2-json", str(d / "a2.json"), "--ajan1-json", str(d / "a1.json"),
+                 "--cikti", str(d / "a3.json")],
+            ):
+                sonuc = subprocess.run([sys.executable, *komut], cwd=KOK, capture_output=True, text=True,
+                                       encoding="utf-8", env={**os.environ, "PYTHONIOENCODING": "utf-8"})
+                self.assertEqual(sonuc.returncode, 0, msg=sonuc.stdout + sonuc.stderr)
+            rapor = (d / "ajan3_rapor.md").read_text(encoding="utf-8")
+        self.assertEqual((kod, gelen), (0, [{"mgm", "akaryakit"}]))
+        self.assertEqual(paket["veri"]["kgm_yol_durumu"], [])
+        self.assertEqual(paket["veri"]["yol_verisi_durumu"], "alinamadi")
+        self.assertTrue(ham["kgm_atlandi"])
+        self.assertIn("Yol verisi kullanılmadı", rapor)
+        self.assertNotIn("hava/yol uyarısı", rapor)
+
+    def test_kgm_atla_red_turunda_eski_bulteni_korumaz(self):
+        bugun = ajan1_alma.datetime.date.today().isoformat()
+        eski = {"mesaj_id": "MSG-G3-1-A1-001", "uretim_zamani": f"{bugun}T00:00:00Z", "veri": {
+            "mgm_uyarilari": [], "akaryakit_fiyatlari": [],
+            "kgm_yol_durumu": [{"guzergah": "Eski yol", "erisim_tarihi": bugun}]}}
+        red = {"durum": "red", "gerekce": "MGM verisi eksik", "sorunlu_alanlar": ["veri.mgm_uyarilari"]}
+        gelen = []
+
+        def toplayici(hedefler, bugun_str, **_):
+            gelen.append(set(hedefler))
+            return {"mgm_uyarilari": [], "akaryakit_fiyatlari": [
+                {**_yakit_listesi()[0], "erisim_tarihi": bugun_str}]}, {}
+
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            (d / "a1.json").write_text(json.dumps(eski), encoding="utf-8")
+            (d / "red.json").write_text(json.dumps(red), encoding="utf-8")
+            kod, paket = ajan1_alma.calistir(d / "a1.json", ham_cikti_yolu=None, red_json_yolu=d / "red.json",
+                                             onceki_cikti_yolu=d / "a1.json", toplayici_fn=toplayici, kgm_atla=True)
+        self.assertEqual(kod, 0)
+        self.assertNotIn("kgm", gelen[0])
+        self.assertEqual(paket["veri"]["kgm_yol_durumu"], [])
+        self.assertEqual(paket["veri"]["yol_verisi_durumu"], "alinamadi")
+
     def test_yakit_alinamazsa_rapor_bunu_yazar(self):
         def toplayici(hedefler, bugun_str, **_):
             return {"mgm_uyarilari": [], "kgm_yol_durumu": [], "akaryakit_fiyatlari": [],

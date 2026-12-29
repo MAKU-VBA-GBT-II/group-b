@@ -1559,11 +1559,13 @@ def denetim_raporu_markdown_olustur(mesaj_paketi, cikti_json_yolu=None):
         )
     else:
         bagimsiz_satiri = "| Bağımsız Yeniden Hesap | Yapılmadı | Ajan 1 ham verisi verilmedi |"
+    yol_verisi_yok = ozet.get("yol_verisi_durumu") == "alinamadi"
+    uygulanan_uyari = "yalnız hava uyarısı" if yol_verisi_yok else "hava/yol uyarısı"
     pencere = bagimsiz.get("tarih_penceresi")
     if pencere:
         bagimsiz_satiri += (
             f"\n| Tarih Penceresi | {pencere['ufuk_gun']} gün ({pencere['referans_tarih']}'den itibaren) | "
-            f"{pencere['ufuk_ici']} sevkiyat pencere içinde (hava/yol uyarısı uygulandı), "
+            f"{pencere['ufuk_ici']} sevkiyat pencere içinde ({uygulanan_uyari} uygulandı), "
             f"{pencere['ufuk_disi']} ufuk dışında, {pencere['gecmis']} geçmiş tarihli |"
         )
 
@@ -1579,6 +1581,12 @@ def denetim_raporu_markdown_olustur(mesaj_paketi, cikti_json_yolu=None):
         "---",
         "",
         *(
+            ["> **Yol verisi kullanılmadı.** Bu pakette KGM bülteni yok; risk yalnız hava tahminiyle hesaplandı. "
+             "Yollarda kapanma olmadığı anlamına gelmez.", ""]
+            if yol_verisi_yok
+            else []
+        ),
+        *(
             ["> **Bugünkü yakıt fiyatı alınamadı.** Ücretlere yakıt farkı ve yakıt risk puanı eklenmedi.", ""]
             if ozet.get("yakit_verisi_durumu") == "alinamadi"
             else []
@@ -1593,7 +1601,8 @@ def denetim_raporu_markdown_olustur(mesaj_paketi, cikti_json_yolu=None):
         f"| İptal Sevkiyat | {ozet['iptal_sevkiyat']} | Operasyonel teslim süresi boş bırakılan iptal kayıtları |",
         f"| Ortalama Risk Puanı | {ozet['ortalama_risk_puani']} / 100 | Şirket genel ortalama gecikme riski |",
         f"| Kritik Eşik Değeri | **{ozet['kritik_esik_puani']} Puan** | Eşik üstü sevkiyatlar için müşteri bildirimi zorunludur |",
-        f"| Kritik Riskli Sevkiyat Sayısı | **{ozet['onaylanan_yuksek_riskli_adet']} Adet** | KGM kapalı yol bülteniyle eşleşen rota |",
+        f"| Kritik Riskli Sevkiyat Sayısı | **{ozet['onaylanan_yuksek_riskli_adet']} Adet** | "
+        + ("Hava tahminine göre eşiği aşan rota |" if yol_verisi_yok else "KGM kapalı yol bülteniyle eşleşen rota |"),
         bagimsiz_satiri,
         "",
     ]
@@ -1819,6 +1828,8 @@ def calistir(
 
     if (ajan2_paketi.get("ozet") or {}).get("yakit_verisi_durumu") == "alinamadi":
         nihai_paket["denetim_ozeti"]["yakit_verisi_durumu"] = "alinamadi"
+    if (ajan2_paketi.get("ozet") or {}).get("yol_verisi_durumu") == "alinamadi":
+        nihai_paket["denetim_ozeti"]["yol_verisi_durumu"] = "alinamadi"
 
     cikti_json_yol.parent.mkdir(parents=True, exist_ok=True)
     with cikti_json_yol.open("w", encoding="utf-8") as f:
