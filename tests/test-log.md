@@ -14,9 +14,11 @@
 |---:|---|---|---|
 | **1** | Panel demo şirketiyle açıldı, analiz tamamlandı | "Analiz tamamlandı" bildirimi, iki sekme dolu | **GEÇTİ** |
 | **2** | Panel ekip dışından bir aile üyesine, açıklama yapılmadan gösterildi | Genel izlenim olumlu ("güzel") | **YAPILDI** |
-| **3** | "Hangi sekme analiz öncesi, hangisi analiz sonrası?" sorusu | Ayrıca sorulmadı; sekme ayrımını sormadan anlayıp anlamadığı **ölçülmedi** | **EKSİK** |
+| **3** | "Hangisi şirketin girdiği plan, hangisi programın hesapladığı sonuç?" (sekme altındaki "analiz öncesi/sonrası" yazıları gösterilmeden) | Biraz düşündükten sonra doğru sekmeleri gösterdi | **GEÇTİ** |
+| **4** | Riskli sevkiyatlar kartında "planlanan ücret ne kadar, hesaplanan ücret ne kadar?" | İki ücreti de buldu | **GEÇTİ** |
+| **5** | "+ Sevkiyat ekle" formunda "uçakla ya da gemiyle gönderebilir misin?" | Taşıma şekli seçeneği olmadığını gördü (yalnız karayolu) | **GEÇTİ** |
 
-**Not:** #130'un "paneli ilk kez gören biri, hangi sekmenin analiz öncesi, hangisinin analiz sonrası olduğunu sormadan anlıyor" kabul maddesi bu denemeyle **tam karşılanmış sayılmaz**. Kayıt, yapılanı olduğu gibi göstermek için eklenmiştir.
+**Değerlendirme:** Paneli ilk kez gören kişi, sekmelerin analiz öncesi/sonrası ayrımını kimseye sormadan buldu; kısa bir düşünme süresi gerekti. Planlanan ve hesaplanan ücret bulundu. Karayolu dışı mod seçilemiyor. #130'un ekip dışı deneme maddesi karşılandı.
 
 ---
 
