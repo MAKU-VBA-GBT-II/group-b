@@ -1,0 +1,595 @@
+{
+  "mesaj_id": "MSG-G3-20261229-A2-001",
+  "uretim_zamani": "2026-12-29T14:08:51Z",
+  "kaynak_ajan": "Ajan_2_RiskAnaliz",
+  "hedef_ajan": "Ajan_3_Denetim",
+  "referans_mesaj_id": "MSG-G3-20261229-A1-001",
+  "durum": "onay",
+  "kaynaklar": [
+    {
+      "kaynak": "MGM",
+      "kaynak_url": "https://www.mgm.gov.tr/Meteouyari/turkiye.aspx?Gun=1",
+      "erisim_tarihi": "2026-12-29"
+    },
+    {
+      "kaynak": "MGM",
+      "kaynak_url": "https://www.mgm.gov.tr/Meteouyari/turkiye.aspx?Gun=2",
+      "erisim_tarihi": "2026-12-29"
+    },
+    {
+      "kaynak": "AKARYAKIT",
+      "kaynak_url": "https://www.petrolofisi.com.tr/akaryakit-fiyatlari",
+      "erisim_tarihi": "2026-12-29"
+    },
+    {
+      "kaynak": "HAVA_TAHMINI",
+      "kaynak_url": "https://api.open-meteo.com/v1/forecast?latitude=37.0&longitude=35.321&daily=precipitation_sum%2Csnowfall_sum%2Cwind_gusts_10m_max%2Ctemperature_2m_min&forecast_days=11&timezone=Europe%2FIstanbul",
+      "erisim_tarihi": "2026-12-29"
+    },
+    {
+      "kaynak": "HAVA_TAHMINI",
+      "kaynak_url": "https://api.open-meteo.com/v1/forecast?latitude=39.92&longitude=32.854&daily=precipitation_sum%2Csnowfall_sum%2Cwind_gusts_10m_max%2Ctemperature_2m_min&forecast_days=11&timezone=Europe%2FIstanbul",
+      "erisim_tarihi": "2026-12-29"
+    },
+    {
+      "kaynak": "HAVA_TAHMINI",
+      "kaynak_url": "https://api.open-meteo.com/v1/forecast?latitude=36.897&longitude=30.713&daily=precipitation_sum%2Csnowfall_sum%2Cwind_gusts_10m_max%2Ctemperature_2m_min&forecast_days=11&timezone=Europe%2FIstanbul",
+      "erisim_tarihi": "2026-12-29"
+    },
+    {
+      "kaynak": "HAVA_TAHMINI",
+      "kaynak_url": "https://api.open-meteo.com/v1/forecast?latitude=40.183&longitude=29.067&daily=precipitation_sum%2Csnowfall_sum%2Cwind_gusts_10m_max%2Ctemperature_2m_min&forecast_days=11&timezone=Europe%2FIstanbul",
+      "erisim_tarihi": "2026-12-29"
+    },
+    {
+      "kaynak": "HAVA_TAHMINI",
+      "kaynak_url": "https://api.open-meteo.com/v1/forecast?latitude=37.066&longitude=37.383&daily=precipitation_sum%2Csnowfall_sum%2Cwind_gusts_10m_max%2Ctemperature_2m_min&forecast_days=11&timezone=Europe%2FIstanbul",
+      "erisim_tarihi": "2026-12-29"
+    },
+    {
+      "kaynak": "HAVA_TAHMINI",
+      "kaynak_url": "https://api.open-meteo.com/v1/forecast?latitude=41.008&longitude=28.978&daily=precipitation_sum%2Csnowfall_sum%2Cwind_gusts_10m_max%2Ctemperature_2m_min&forecast_days=11&timezone=Europe%2FIstanbul",
+      "erisim_tarihi": "2026-12-29"
+    },
+    {
+      "kaynak": "HAVA_TAHMINI",
+      "kaynak_url": "https://api.open-meteo.com/v1/forecast?latitude=38.423&longitude=27.143&daily=precipitation_sum%2Csnowfall_sum%2Cwind_gusts_10m_max%2Ctemperature_2m_min&forecast_days=11&timezone=Europe%2FIstanbul",
+      "erisim_tarihi": "2026-12-29"
+    },
+    {
+      "kaynak": "HAVA_TAHMINI",
+      "kaynak_url": "https://api.open-meteo.com/v1/forecast?latitude=41.005&longitude=39.717&daily=precipitation_sum%2Csnowfall_sum%2Cwind_gusts_10m_max%2Ctemperature_2m_min&forecast_days=11&timezone=Europe%2FIstanbul",
+      "erisim_tarihi": "2026-12-29"
+    },
+    {
+      "kaynak": "GUZERGAH",
+      "kaynak_url": "https://valhalla1.openstreetmap.de/route",
+      "erisim_tarihi": "2026-12-26"
+    }
+  ],
+  "ozet": {
+    "toplam_sevkiyat": 143,
+    "aktif_sevkiyat": 137,
+    "iptal_sevkiyat": 6,
+    "yuksek_ve_kritik_risk_sayisi": 3,
+    "ortalama_risk_puani": 11.97,
+    "ortalama_motorin_tl": 91.05,
+    "en_riskli_rotalar": [
+      {
+        "rota": "Trabzon -> Antalya",
+        "aktif_sevkiyat": 2,
+        "ortalama_risk_puani": 37.5,
+        "yuksek_riskli_adet": 1
+      },
+      {
+        "rota": "Gaziantep -> Bursa",
+        "aktif_sevkiyat": 2,
+        "ortalama_risk_puani": 37.5,
+        "yuksek_riskli_adet": 0
+      },
+      {
+        "rota": "Ankara -> Izmir",
+        "aktif_sevkiyat": 3,
+        "ortalama_risk_puani": 28.33,
+        "yuksek_riskli_adet": 0
+      },
+      {
+        "rota": "Antalya -> Ankara",
+        "aktif_sevkiyat": 2,
+        "ortalama_risk_puani": 27.5,
+        "yuksek_riskli_adet": 0
+      },
+      {
+        "rota": "Adana -> Antalya",
+        "aktif_sevkiyat": 1,
+        "ortalama_risk_puani": 25.0,
+        "yuksek_riskli_adet": 0
+      }
+    ],
+    "tarih_penceresi": {
+      "ufuk_gun": 11,
+      "referans_tarih": "2026-12-29",
+      "son_gecerli_tarih": "2027-01-08",
+      "ufuk_ici": 137,
+      "ufuk_disi": 0,
+      "gecmis": 0
+    },
+    "yol_verisi_durumu": "alinamadi",
+    "hesap_surumu": "v2",
+    "reddedilen_sevkiyat": 0,
+    "reddedilenler": [],
+    "etkisi_hesaplanamayan_yollar": [],
+    "ajan1_mesaj_id": "MSG-G3-20261229-A1-001",
+    "ajan1_uretim_zamani": "2026-12-29T13:54:36Z",
+    "uretim_zamani": "2026-12-29T14:08:51Z"
+  },
+  "yuksek_riskli_sevkiyatlar": [
+    {
+      "sevkiyat_id": "SVK-G3-0102",
+      "tarih": "2027-01-05",
+      "rota": "Antalya -> Istanbul",
+      "tasima_modu": "kara",
+      "durum": "zamaninda",
+      "baz_ucret_tl": "3700.50",
+      "yakit_etkili_ucret_tl": "3914.13",
+      "risk_puani": 80,
+      "risk_seviyesi": "kritik",
+      "ek_gecikme_saat": 0.0,
+      "tahmini_teslim_suresi_saat": "25.7",
+      "risk_nedenleri": [
+        "yuksek_akaryakit_maliyeti",
+        "tahmin_ruzgar_Antalya_2027-01-05"
+      ],
+      "dayanak_kaynaklar": [
+        {
+          "kaynak": "AKARYAKIT",
+          "detay": "Antalya motorin 91.6 TL/LT",
+          "kaynak_url": "https://www.petrolofisi.com.tr/akaryakit-fiyatlari",
+          "erisim_tarihi": "2026-12-29"
+        },
+        {
+          "kaynak": "HAVA_TAHMINI",
+          "detay": "Antalya 2027-01-05 tahmini: ruzgar 99,4 km/s (eşik 89)",
+          "kaynak_url": "https://api.open-meteo.com/v1/forecast?latitude=36.897&longitude=30.713&daily=precipitation_sum%2Csnowfall_sum%2Cwind_gusts_10m_max%2Ctemperature_2m_min&forecast_days=11&timezone=Europe%2FIstanbul",
+          "erisim_tarihi": "2026-12-29"
+        }
+      ],
+      "planlanan_teslim_suresi_saat": "16.4",
+      "sure_dokumu": {
+        "yontem": "harita",
+        "mesafe_km": 781.0,
+        "surus_dk": 596,
+        "mola_dk": 45,
+        "dinlenme_dk": 660,
+        "yukleme_bosaltma_dk": 240,
+        "gecikme_dk": 0,
+        "yolda_gecen_dk": 1301,
+        "toplam_dk": 1541,
+        "varsayilan_baslangic": "2027-01-05T08:00",
+        "tahmini_varis": "2027-01-06T09:41",
+        "ters_yon_kullanildi": false,
+        "kaynak_url": "https://valhalla1.openstreetmap.de/route",
+        "erisim_tarihi": "2026-12-26",
+        "aciklama": "Toplam 25 sa 41 dk = sürüş 9 sa 56 dk (781 km) + zorunlu mola 0 sa 45 dk + günlük dinlenme 11 sa 00 dk + yükleme ve boşaltma 4 sa 00 dk (varsayım)."
+      },
+      "tahmin_penceresi": "ufuk_ici",
+      "yakit": {
+        "normal_fiyat_tl": 90.5,
+        "iller": [
+          {
+            "il": "Antalya",
+            "fiyat_tl": 91.6,
+            "fark_tl": 1.1,
+            "sinif": "pahali"
+          },
+          {
+            "il": "Burdur",
+            "fiyat_tl": 91.5,
+            "fark_tl": 1.0,
+            "sinif": "pahali"
+          },
+          {
+            "il": "Afyon",
+            "fiyat_tl": 91.5,
+            "fark_tl": 1.0,
+            "sinif": "pahali"
+          },
+          {
+            "il": "Kutahya",
+            "fiyat_tl": 91.0,
+            "fark_tl": 0.5,
+            "sinif": "pahali"
+          },
+          {
+            "il": "Eskisehir",
+            "fiyat_tl": 90.3,
+            "fark_tl": -0.2,
+            "sinif": "normal"
+          },
+          {
+            "il": "Bilecik",
+            "fiyat_tl": 90.1,
+            "fark_tl": -0.4,
+            "sinif": "normal"
+          },
+          {
+            "il": "Sakarya",
+            "fiyat_tl": 89.8,
+            "fark_tl": -0.7,
+            "sinif": "ucuz"
+          },
+          {
+            "il": "Kocaeli",
+            "fiyat_tl": 89.5,
+            "fark_tl": -1.0,
+            "sinif": "ucuz"
+          },
+          {
+            "il": "Istanbul",
+            "fiyat_tl": 89.2,
+            "fark_tl": -1.3,
+            "sinif": "ucuz"
+          }
+        ],
+        "en_ucuz": {
+          "il": "Istanbul",
+          "fiyat_tl": 89.2,
+          "fark_tl": -1.3,
+          "sinif": "ucuz"
+        },
+        "en_pahali": {
+          "il": "Antalya",
+          "fiyat_tl": 91.6,
+          "fark_tl": 1.1,
+          "sinif": "pahali"
+        },
+        "fiyati_bilinmeyen_iller": [],
+        "durum": "hesaplandi",
+        "fiyat_tarihi": "2026-12-29",
+        "guzergah_kapsami": "tum_iller",
+        "aciklama": "Güzergâh ortalaması 90,50 TL/L. En ucuz Istanbul (89,20 TL), en pahalı Antalya (91,60 TL). Fiyat tarihi: 2026-12-29.",
+        "tuketim": {
+          "arac_tipi": "kamyon",
+          "toplam_agirlik_kg": 12361.0,
+          "mesafe_km": 781.0,
+          "tuketim_l100km": 24.87,
+          "yakit_litre": 194.21,
+          "yakit_maliyeti_tl": 17789.91,
+          "ucrete_eklenen_tl": 213.63,
+          "aciklama": "781 km × 24,9 L/100 km = 194,2 L; 91,60 TL/L ile 17789,91 TL.",
+          "arac_otomatik_secildi": true
+        }
+      },
+      "hava": {
+        "dayanak": "yalniz_hava_tahmini",
+        "yol_verisi_kullanildi": false,
+        "guven": "dusuk",
+        "cikis_gunu": "2027-01-05",
+        "varis_gunu": "2027-01-06",
+        "eksik_tahminler": []
+      },
+      "gecis_karsilastirma": {
+        "kara": {
+          "mesafe_km": 781.0,
+          "yakit_litre": 194.21,
+          "yakit_tl": 17789.91,
+          "gecis_ucreti_tl": 0,
+          "gecisler": [],
+          "toplam_tl": 17789.91,
+          "sure_dk": 596
+        },
+        "feribot": {
+          "mesafe_km": 750.0,
+          "yakit_litre": 186.5,
+          "yakit_tl": 17083.78,
+          "gecis_ucreti_tl": 1610.0,
+          "gecisler": [
+            "Eskihisar-Topçular"
+          ],
+          "toplam_tl": 18693.78,
+          "sure_dk": 637
+        },
+        "kar_farki_tl": -903.87,
+        "sure_farki_dk": 41,
+        "oneri": "kara",
+        "arac_sinifi": {
+          "kopru": null,
+          "feribot": "Kamyon 2 Aks"
+        },
+        "ucret_tarihi": "2026-07-01",
+        "ucret_kaynaklari": [
+          "https://www.idoarabali.com.tr/Home/PriceList"
+        ],
+        "oneri_aciklamasi": "Kara 904 TL ucuz ve feribot en az 41 dakika daha geç."
+      },
+      "ajan1_mesaj_id": "MSG-G3-20261229-A1-001",
+      "uretim_zamani": "2026-12-29T14:08:51Z"
+    },
+    {
+      "sevkiyat_id": "SVK-G3-0091",
+      "tarih": "2027-01-04",
+      "rota": "Trabzon -> Antalya",
+      "tasima_modu": "kara",
+      "durum": "zamaninda",
+      "baz_ucret_tl": "6426.50",
+      "yakit_etkili_ucret_tl": "6404.08",
+      "risk_puani": 75,
+      "risk_seviyesi": "yuksek",
+      "ek_gecikme_saat": 0.0,
+      "tahmini_teslim_suresi_saat": "32.4",
+      "risk_nedenleri": [
+        "tahmin_ruzgar_Antalya_2027-01-05"
+      ],
+      "dayanak_kaynaklar": [
+        {
+          "kaynak": "AKARYAKIT",
+          "detay": "Trabzon motorin 91.0 TL/LT",
+          "kaynak_url": "https://www.petrolofisi.com.tr/akaryakit-fiyatlari",
+          "erisim_tarihi": "2026-12-29"
+        },
+        {
+          "kaynak": "HAVA_TAHMINI",
+          "detay": "Antalya 2027-01-05 tahmini: ruzgar 99,4 km/s (eşik 89)",
+          "kaynak_url": "https://api.open-meteo.com/v1/forecast?latitude=36.897&longitude=30.713&daily=precipitation_sum%2Csnowfall_sum%2Cwind_gusts_10m_max%2Ctemperature_2m_min&forecast_days=11&timezone=Europe%2FIstanbul",
+          "erisim_tarihi": "2026-12-29"
+        }
+      ],
+      "planlanan_teslim_suresi_saat": "24.1",
+      "sure_dokumu": {
+        "yontem": "harita",
+        "mesafe_km": 1245.0,
+        "surus_dk": 956,
+        "mola_dk": 90,
+        "dinlenme_dk": 660,
+        "yukleme_bosaltma_dk": 240,
+        "gecikme_dk": 0,
+        "yolda_gecen_dk": 1706,
+        "toplam_dk": 1946,
+        "varsayilan_baslangic": "2027-01-04T08:00",
+        "tahmini_varis": "2027-01-05T16:26",
+        "ters_yon_kullanildi": false,
+        "kaynak_url": "https://valhalla1.openstreetmap.de/route",
+        "erisim_tarihi": "2026-12-26",
+        "aciklama": "Toplam 32 sa 26 dk = sürüş 15 sa 56 dk (1245 km) + zorunlu mola 1 sa 30 dk + günlük dinlenme 11 sa 00 dk + yükleme ve boşaltma 4 sa 00 dk (varsayım)."
+      },
+      "tahmin_penceresi": "ufuk_ici",
+      "yakit": {
+        "normal_fiyat_tl": 91.0667,
+        "iller": [
+          {
+            "il": "Trabzon",
+            "fiyat_tl": 91.0,
+            "fark_tl": -0.07,
+            "sinif": "normal"
+          },
+          {
+            "il": "Giresun",
+            "fiyat_tl": 91.1,
+            "fark_tl": 0.03,
+            "sinif": "normal"
+          },
+          {
+            "il": "Ordu",
+            "fiyat_tl": 90.9,
+            "fark_tl": -0.17,
+            "sinif": "normal"
+          },
+          {
+            "il": "Samsun",
+            "fiyat_tl": 90.9,
+            "fark_tl": -0.17,
+            "sinif": "normal"
+          },
+          {
+            "il": "Amasya",
+            "fiyat_tl": 90.9,
+            "fark_tl": -0.17,
+            "sinif": "normal"
+          },
+          {
+            "il": "Corum",
+            "fiyat_tl": 91.0,
+            "fark_tl": -0.07,
+            "sinif": "normal"
+          },
+          {
+            "il": "Kirikkale",
+            "fiyat_tl": 90.6,
+            "fark_tl": -0.47,
+            "sinif": "ucuz"
+          },
+          {
+            "il": "Ankara",
+            "fiyat_tl": 90.3,
+            "fark_tl": -0.77,
+            "sinif": "ucuz"
+          },
+          {
+            "il": "Afyon",
+            "fiyat_tl": 91.5,
+            "fark_tl": 0.43,
+            "sinif": "normal"
+          },
+          {
+            "il": "Isparta",
+            "fiyat_tl": 91.5,
+            "fark_tl": 0.43,
+            "sinif": "normal"
+          },
+          {
+            "il": "Burdur",
+            "fiyat_tl": 91.5,
+            "fark_tl": 0.43,
+            "sinif": "normal"
+          },
+          {
+            "il": "Antalya",
+            "fiyat_tl": 91.6,
+            "fark_tl": 0.53,
+            "sinif": "pahali"
+          }
+        ],
+        "en_ucuz": {
+          "il": "Ankara",
+          "fiyat_tl": 90.3,
+          "fark_tl": -0.77,
+          "sinif": "ucuz"
+        },
+        "en_pahali": {
+          "il": "Antalya",
+          "fiyat_tl": 91.6,
+          "fark_tl": 0.53,
+          "sinif": "pahali"
+        },
+        "fiyati_bilinmeyen_iller": [],
+        "durum": "hesaplandi",
+        "fiyat_tarihi": "2026-12-29",
+        "guzergah_kapsami": "tum_iller",
+        "aciklama": "Güzergâh ortalaması 91,07 TL/L. En ucuz Ankara (90,30 TL), en pahalı Antalya (91,60 TL). Fiyat tarihi: 2026-12-29.",
+        "tuketim": {
+          "arac_tipi": "kamyon",
+          "toplam_agirlik_kg": 16197.0,
+          "mesafe_km": 1245.0,
+          "tuketim_l100km": 27.0,
+          "yakit_litre": 336.13,
+          "yakit_maliyeti_tl": 30587.76,
+          "ucrete_eklenen_tl": -22.42,
+          "aciklama": "1245 km × 27,0 L/100 km = 336,1 L; 91,00 TL/L ile 30587,76 TL.",
+          "arac_otomatik_secildi": true
+        }
+      },
+      "hava": {
+        "dayanak": "yalniz_hava_tahmini",
+        "yol_verisi_kullanildi": false,
+        "guven": "orta",
+        "cikis_gunu": "2027-01-04",
+        "varis_gunu": "2027-01-05",
+        "eksik_tahminler": []
+      },
+      "ajan1_mesaj_id": "MSG-G3-20261229-A1-001",
+      "uretim_zamani": "2026-12-29T14:08:51Z"
+    },
+    {
+      "sevkiyat_id": "SVK-G3-0097",
+      "tarih": "2027-01-05",
+      "rota": "Antalya -> Gaziantep",
+      "tasima_modu": "kara",
+      "durum": "zamaninda",
+      "baz_ucret_tl": "1471.50",
+      "yakit_etkili_ucret_tl": "1501.70",
+      "risk_puani": 75,
+      "risk_seviyesi": "yuksek",
+      "ek_gecikme_saat": 0.0,
+      "tahmini_teslim_suresi_saat": "27.4",
+      "risk_nedenleri": [
+        "tahmin_ruzgar_Antalya_2027-01-05"
+      ],
+      "dayanak_kaynaklar": [
+        {
+          "kaynak": "AKARYAKIT",
+          "detay": "Antalya motorin 91.6 TL/LT",
+          "kaynak_url": "https://www.petrolofisi.com.tr/akaryakit-fiyatlari",
+          "erisim_tarihi": "2026-12-29"
+        },
+        {
+          "kaynak": "HAVA_TAHMINI",
+          "detay": "Antalya 2027-01-05 tahmini: ruzgar 99,4 km/s (eşik 89)",
+          "kaynak_url": "https://api.open-meteo.com/v1/forecast?latitude=36.897&longitude=30.713&daily=precipitation_sum%2Csnowfall_sum%2Cwind_gusts_10m_max%2Ctemperature_2m_min&forecast_days=11&timezone=Europe%2FIstanbul",
+          "erisim_tarihi": "2026-12-29"
+        }
+      ],
+      "planlanan_teslim_suresi_saat": "14.6",
+      "sure_dokumu": {
+        "yontem": "harita",
+        "mesafe_km": 762.0,
+        "surus_dk": 701,
+        "mola_dk": 45,
+        "dinlenme_dk": 660,
+        "yukleme_bosaltma_dk": 240,
+        "gecikme_dk": 0,
+        "yolda_gecen_dk": 1406,
+        "toplam_dk": 1646,
+        "varsayilan_baslangic": "2027-01-05T08:00",
+        "tahmini_varis": "2027-01-06T11:26",
+        "ters_yon_kullanildi": false,
+        "kaynak_url": "https://valhalla1.openstreetmap.de/route",
+        "erisim_tarihi": "2026-12-26",
+        "aciklama": "Toplam 27 sa 26 dk = sürüş 11 sa 41 dk (762 km) + zorunlu mola 0 sa 45 dk + günlük dinlenme 11 sa 00 dk + yükleme ve boşaltma 4 sa 00 dk (varsayım)."
+      },
+      "tahmin_penceresi": "ufuk_ici",
+      "yakit": {
+        "normal_fiyat_tl": 91.2,
+        "iller": [
+          {
+            "il": "Antalya",
+            "fiyat_tl": 91.6,
+            "fark_tl": 0.4,
+            "sinif": "normal"
+          },
+          {
+            "il": "Mersin",
+            "fiyat_tl": 91.1,
+            "fark_tl": -0.1,
+            "sinif": "normal"
+          },
+          {
+            "il": "Adana",
+            "fiyat_tl": 91.1,
+            "fark_tl": -0.1,
+            "sinif": "normal"
+          },
+          {
+            "il": "Osmaniye",
+            "fiyat_tl": 91.0,
+            "fark_tl": -0.2,
+            "sinif": "normal"
+          },
+          {
+            "il": "Gaziantep",
+            "fiyat_tl": 91.2,
+            "fark_tl": 0.0,
+            "sinif": "normal"
+          }
+        ],
+        "en_ucuz": {
+          "il": "Osmaniye",
+          "fiyat_tl": 91.0,
+          "fark_tl": -0.2,
+          "sinif": "normal"
+        },
+        "en_pahali": {
+          "il": "Antalya",
+          "fiyat_tl": 91.6,
+          "fark_tl": 0.4,
+          "sinif": "normal"
+        },
+        "fiyati_bilinmeyen_iller": [],
+        "durum": "hesaplandi",
+        "fiyat_tarihi": "2026-12-29",
+        "guzergah_kapsami": "tum_iller",
+        "aciklama": "Güzergâh ortalaması 91,20 TL/L. En ucuz Osmaniye (91,00 TL), en pahalı Antalya (91,60 TL). Fiyat tarihi: 2026-12-29.",
+        "tuketim": {
+          "arac_tipi": "kamyonet",
+          "toplam_agirlik_kg": 2517.0,
+          "mesafe_km": 762.0,
+          "tuketim_l100km": 9.91,
+          "yakit_litre": 75.5,
+          "yakit_maliyeti_tl": 6915.55,
+          "ucrete_eklenen_tl": 30.2,
+          "aciklama": "762 km × 9,9 L/100 km = 75,5 L; 91,60 TL/L ile 6915,55 TL.",
+          "arac_otomatik_secildi": true
+        }
+      },
+      "hava": {
+        "dayanak": "yalniz_hava_tahmini",
+        "yol_verisi_kullanildi": false,
+        "guven": "dusuk",
+        "cikis_gunu": "2027-01-05",
+        "varis_gunu": "2027-01-06",
+        "eksik_tahminler": []
+      },
+      "ajan1_mesaj_id": "MSG-G3-20261229-A1-001",
+      "uretim_zamani": "2026-12-29T14:08:51Z"
+    }
+  ]
+}
