@@ -5,6 +5,21 @@
 
 ---
 
+## 7. Koşum: Ekip Dışı Panel Denemesi (#130) (2026-12-29)
+
+**Deneyen:** Sude Çukurtaş (`@sudecukurtas`)  
+**Ortam:** Windows 11 / PowerShell, `python baslat.py --web`, demo şirketi, hızlı deneme (`sahte`), varsayılan v2 hesabı
+
+| No | Adım | Sonuç | Durum |
+|---:|---|---|---|
+| **1** | Panel demo şirketiyle açıldı, analiz tamamlandı | "Analiz tamamlandı" bildirimi, iki sekme dolu | **GEÇTİ** |
+| **2** | Panel ekip dışından bir aile üyesine, açıklama yapılmadan gösterildi | Genel izlenim olumlu ("güzel") | **YAPILDI** |
+| **3** | "Hangi sekme analiz öncesi, hangisi analiz sonrası?" sorusu | Ayrıca sorulmadı; sekme ayrımını sormadan anlayıp anlamadığı **ölçülmedi** | **EKSİK** |
+
+**Not:** #130'un "paneli ilk kez gören biri, hangi sekmenin analiz öncesi, hangisinin analiz sonrası olduğunu sormadan anlıyor" kabul maddesi bu denemeyle **tam karşılanmış sayılmaz**. Kayıt, yapılanı olduğu gibi göstermek için eklenmiştir.
+
+---
+
 ## 6. Koşum: Görev 4 — Boş CSV Şablonu Excel Denemesi (#134) ve Referans Tabloları Doğrulaması (#131, #132, #133, #143) (2026-12-27)
 
 **Test Eden:** İpek Özarslan (Junior — `@ipek0-0`)  
