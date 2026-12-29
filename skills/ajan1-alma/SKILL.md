@@ -18,6 +18,7 @@ MGM uyarı haritası (bugün `Gun=1` ve yarın `Gun=2`), KGM Günlük Yol Durumu
 - `--zaman-asimi-ms`: sayfa ve seçici bekleme zaman aşımı (varsayılan `60000` ms)
 - `--deneme`: zaman aşımı veya boş sonuçta yeniden deneme sayısı (varsayılan `3`)
 - `--red-json`: Ajan 2, Ajan 3 veya Çekirdek'ten gelen red zarfı; verilirse yalnızca sorunlu kaynağı yeniden toplar.
+- `--kgm-atla`: KGM bültenine hiç gidilmez; paket `yol_verisi_durumu: "alinamadi"` taşır, zincir yalnız hava tahminiyle sürer (#129). Yalnız istendiğinde kullanılır; Çekirdek: `--ek "ajan1=--kgm-atla"`.
 
 ## Adımlar
 1. `docs/kaynak-notlari-ajan1.md` içindeki robots.txt ve kullanım koşulları notlarının geçerli olduğunu kontrol et.

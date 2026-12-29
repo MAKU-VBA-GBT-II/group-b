@@ -643,12 +643,14 @@ def calistir(
     bugun=None,
     toplayici_fn=None,
     ek_toplayici_fn=None,
+    kgm_atla=False,
 ):
     """
     Ajan 1 uçtan uca akışı:
     - Red zarfı varsa (--red-json) yalnızca ilgili kaynakları yeniden toplar.
     - Başarıda §2 onay paketini `cikti_yolu`na, ham veriyi `ham_cikti_yolu`na yazar (çıkış 0).
     - Hata durumunda standart §4 red zarfını `cikti_red_yolu`na yazar (çıkış 2).
+    - `kgm_atla` ise KGM'ye hiç gidilmez; paket yol verisini "alinamadi" diye işaretler (#129).
     """
     cikti_yolu = repo_yolu_coz(cikti_yolu)
     ham_cikti_yolu = repo_yolu_coz(ham_cikti_yolu) if ham_cikti_yolu else None
@@ -705,6 +707,12 @@ def calistir(
             hedef_kaynaklar = {"mgm", "kgm", "akaryakit"}
             mesaj_sira = 2
 
+    if kgm_atla:
+        # Eski bülten de korunmaz; yoksa paket hem "alinamadi" der hem dolu liste taşırdı.
+        hedef_kaynaklar.discard("kgm")
+        korunan_veri.pop("kgm_yol_durumu", None)
+        print("[BILGI - AJAN 1] --kgm-atla: yol verisi bilerek toplanmadı.", file=sys.stderr)
+
     toplayici = toplayici_fn or canli_kaynaklari_topla
     try:
         yeni_veri, ham_veri = toplayici(
@@ -723,6 +731,8 @@ def calistir(
         for durum_alani in ("yol_verisi_durumu", "yakit_verisi_durumu"):
             if yeni_veri.get(durum_alani):
                 birlesik_veri[durum_alani] = yeni_veri[durum_alani]
+        if kgm_atla:
+            birlesik_veri["yol_verisi_durumu"] = "alinamadi"
         paket = sozlesme_paketi_olustur(birlesik_veri, bugun_str=bugun_str, mesaj_sira=mesaj_sira)
         ek = ek_toplayici_fn or (ek_bolumleri_topla if toplayici_fn is None else None)
         if ek:
@@ -749,6 +759,7 @@ def calistir(
             "alinma_zamani": paket["uretim_zamani"],
             "toplanan_kaynaklar": sorted(hedef_kaynaklar),
             "red_referansi": gelen_red.get("mesaj_id") if gelen_red else None,
+            **({"kgm_atlandi": True} if kgm_atla else {}),
             **ham_veri,
         }
         ham_cikti_yolu.write_text(json.dumps(ham_kayit, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -816,6 +827,11 @@ def main():
         default=VARSAYILAN_DENEME,
         help="Hata veya boş sonuçta yeniden deneme sayısı (varsayılan: 3)",
     )
+    parser.add_argument(
+        "--kgm-atla",
+        action="store_true",
+        help="KGM yol bültenini toplamadan devam eder; paket yol_verisi_durumu='alinamadi' taşır (#129)",
+    )
     args = parser.parse_args()
 
     try:
@@ -829,6 +845,7 @@ def main():
             bekleme_sn=args.bekleme_sn,
             zaman_asimi_ms=args.zaman_asimi_ms,
             deneme_sayisi=args.deneme,
+            kgm_atla=args.kgm_atla,
         )
     except (OSError, ValueError, json.JSONDecodeError) as hata:
         print(f"[HATA - AJAN 1] {hata}", file=sys.stderr)
