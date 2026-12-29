@@ -103,9 +103,9 @@ python baslat.py --web                              # Şirket web paneli (http:/
 |---|---|
 | ![Web paneli — sevkiyat listesi (analiz öncesi)](visuals/web-panel-analiz-oncesi.jpg) | ![Web paneli — riskli sevkiyatlar (analiz sonrası)](visuals/web-panel-analiz-sonrasi.jpg) |
 
-*Görüntüler demo şirketiyle, hızlı deneme (`sahte`) aracıyla panelden yapılmış bir analizden alınmıştır.*
+*Görüntüler 29 Aralık'ta demo şirketiyle, hızlı deneme (`sahte`) aracı ve varsayılan **v2** hesabıyla panelden yapılmış bir analizden alınmıştır. Hızlı deneme arşivdeki 2 Aralık Ajan 1 verisini kullanır; bu pakette güzergâh ve günlük yakıt verisi olmadığı için kartlarda "harita verisi yok" ve "yakıt fiyatı alınamadı" yazar. Bu alanlar canlı (Claude/Codex) koşuda dolar.*
 
-**Tarih penceresi:** Hava/yol uyarıları yalnızca Ajan 1 verisinin toplandığı gün ve sonraki 2 gün içindeki sevkiyatlara uygulanır (Ayarlar → *Tahmin penceresi*, varsayılan 3 gün). Daha ileri ya da geçmiş tarihli sevkiyatlar işaretlenir ve uyarı puanı almaz; böylece paneldeki tarih aralığı sonucu gerçekten değiştirir.
+**Tarih penceresi:** Varsayılan **v2** hesabında her sevkiyat, Ajan 1 verisinin toplandığı günden itibaren 11 günlük pencerede kendi gününün hava tahminiyle puanlanır (#129). Eski **v1** hesabında pencere Ayarlar → *Tahmin penceresi* ile seçilir (varsayılan 3 gün). Daha ileri ya da geçmiş tarihli sevkiyatlar işaretlenir ve uyarı puanı almaz; böylece paneldeki tarih aralığı sonucu gerçekten değiştirir.
 
 **Gerçek koşudan ekran görüntüleri** (18 Aralık, #130 öncesi arayüz) — Claude Code ile panelden başlatılan, 4 izni elle onaylanmış canlı koşu: [`runs/2026-12-18T20-53-24Z-claude`](runs/2026-12-18T20-53-24Z-claude) (350 sevkiyat, 70'i pencere içinde, 8 yüksek riskli, 5 müşteri mesajı, Ajan 3 bağımsız denetim uyumlu):
 
