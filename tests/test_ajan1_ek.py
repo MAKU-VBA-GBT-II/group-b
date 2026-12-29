@@ -162,6 +162,8 @@ class Ajan1EkTestleri(unittest.TestCase):
         self.assertTrue(ham["kgm_atlandi"])
         self.assertIn("Yol verisi kullanılmadı", rapor)
         self.assertNotIn("hava/yol uyarısı", rapor)
+        self.assertIn("kapalı yol kontrolü yapılmadı", rapor)
+        self.assertNotIn("rota tutarlılığı teyit edildi", rapor)
 
     def test_kgm_atla_red_turunda_eski_bulteni_korumaz(self):
         bugun = ajan1_alma.datetime.date.today().isoformat()

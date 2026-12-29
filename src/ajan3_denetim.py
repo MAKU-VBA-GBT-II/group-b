@@ -1658,7 +1658,9 @@ def denetim_raporu_markdown_olustur(mesaj_paketi, cikti_json_yolu=None):
             if bagimsiz.get("yapildi")
             else "- **Bağımsız Yeniden Hesap:** Ajan 1 ham verisi verilmediği için yapılmadı."
         ),
-        f"- **İşleme Skill'i (`skills/ajan3-isleme`):** Risk puanı eşiği ({ozet['kritik_esik_puani']}) filtresi çalıştı; KGM kapalı yol bülteniyle rota tutarlılığı teyit edildi.",
+        f"- **İşleme Skill'i (`skills/ajan3-isleme`):** Risk puanı eşiği ({ozet['kritik_esik_puani']}) filtresi çalıştı; "
+        + ("yol verisi olmadığı için kapalı yol kontrolü yapılmadı." if yol_verisi_yok
+           else "KGM kapalı yol bülteniyle rota tutarlılığı teyit edildi."),
         f"- **Teslim Skill'i (`skills/ajan3-teslim`):** Resmi duyuru linki içeren müşteri mesajı üretilerek `{cikti_metni}` oluşturuldu.",
         "",
         "*Bu rapor Logistics Intelligence Network (LIN) Ajan 3 denetim motoru tarafından üretilmiştir.*",
