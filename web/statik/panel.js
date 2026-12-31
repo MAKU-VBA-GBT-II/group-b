@@ -56,6 +56,65 @@ function nedenMetni(n) {
   return [n, ""];
 }
 
+// Risk puanı dökümü: hangi neden kaç puan getirdi. Değerler Ajan 2'nin sabitleriyle aynıdır
+// (src/ajan2_risk.py MGM_RISK_PUANI / KGM_ETKI, src/ajan2_hesap.py HAVA_ESIKLERI). Toplam
+// Ajan 2'nin puanını tutmazsa döküm gösterilmez; panel yanlış bir döküm uydurmaz.
+const PUAN = {
+  operasyonel: 20, yakit: 5, buzlanma: 25, don: 10,
+  mgm: { sari: 25, turuncu: 50, kirmizi: 75 }, mgmDiger: 15,
+  kgm: { kapali: 35, tek_serit: 15 }, kgmDiger: 10,
+  hava: { kar: { 15: 75, 5: 50, 1: 25 }, yagis: { 76: 75, 51: 50, 21: 25 }, ruzgar: { 89: 75, 75: 50, 62: 25 } },
+};
+function nedenPuani(n, det) {
+  if (n === "operasyonel_gecikme") return PUAN.operasyonel;
+  if (n === "yuksek_akaryakit_maliyeti") return PUAN.yakit;
+  let m = n.match(/^mgm_([a-z]+)_/);
+  if (m) return PUAN.mgm[m[1]] ?? PUAN.mgmDiger;
+  m = n.match(/^kgm_(kapali|tek_serit|[a-z]+)_/);
+  if (m) return PUAN.kgm[m[1]] ?? PUAN.kgmDiger;
+  m = n.match(/^tahmin_([a-z]+)_(.+)_(\d{4}-\d{2}-\d{2})$/);
+  if (m) {
+    if (m[1] === "buzlanma" || m[1] === "don") return PUAN[m[1]];
+    const d = (det?.dayanak_kaynaklar || []).find((k) => k.kaynak === "HAVA_TAHMINI" && String(k.detay).startsWith(`${m[2]} ${m[3]} `));
+    const esik = d && String(d.detay).match(/\(eşik ([\d.,]+)\)/);
+    return esik ? PUAN.hava[m[1]]?.[Number(esik[1].replace(",", "."))] ?? null : null;
+  }
+  return 0; // puan getirmeyen bilgi (pencere dışı, eksik tahmin, olağan akış)
+}
+function puanRehberi() {
+  const esik = (t) => Object.entries(PUAN.hava[t]).sort((a, b) => b[1] - a[1]).map(([s, p]) => `≥ ${s} → ${p}`).join(" · ");
+  return `<details class="puan-rehber"><summary>Puanlar neye göre verilir?</summary>
+    <p>Her sevkiyatın puanı aşağıdaki kalemlerin toplamıdır, en fazla 100. Her kartta “Puan nasıl oluştu” satırı o sevkiyatın kalemlerini gösterir.</p>
+    <table>
+      <tr><td>Hava (çıkış ili ve varış ili ayrı ayrı)</td><td>Her il için o günün en ağır olayı sayılır; kar, yağış ve rüzgâr toplanmaz. MGM uyarısı varsa tahminle uyarıdan ağır olanı alınır.</td></tr>
+      <tr><td class="cok-soluk">· Rüzgâr hamlesi (km/s)</td><td>${esik("ruzgar")}</td></tr>
+      <tr><td class="cok-soluk">· Yağış (mm)</td><td>${esik("yagis")}</td></tr>
+      <tr><td class="cok-soluk">· Kar (cm)</td><td>${esik("kar")}</td></tr>
+      <tr><td class="cok-soluk">· Buzlanma / don</td><td>${PUAN.buzlanma} / ${PUAN.don}</td></tr>
+      <tr><td class="cok-soluk">· MGM uyarısı (bugün, yarın)</td><td>kırmızı ${PUAN.mgm.kirmizi} · turuncu ${PUAN.mgm.turuncu} · sarı ${PUAN.mgm.sari}</td></tr>
+      <tr><td>Kapalı yol (KGM, yalnız bugünkü seferler)</td><td>kapalı ${PUAN.kgm.kapali} · tek şerit ${PUAN.kgm.tek_serit} · diğer ${PUAN.kgmDiger}</td></tr>
+      <tr><td>Sevkiyat zaten gecikmeli</td><td>${PUAN.operasyonel}</td></tr>
+      <tr><td>Çıkış ilinde motorin pahalı</td><td>${PUAN.yakit}</td></tr>
+    </table>
+    <p class="cok-soluk">Seviye: 0–29 düşük · 30–59 orta · 60–79 yüksek · 80+ kritik. Güven düzeyi puanı değiştirmez, kartta ayrıca yazar.</p>
+  </details>`;
+}
+function puanDokumu(r, det) {
+  if (r.durum === "iptal") return "";
+  const kalemler = r.risk_nedenleri.map((n) => ({ n, p: nedenPuani(n, det) })).filter((k) => k.p !== 0);
+  if (!kalemler.length) return "";
+  const bilinen = kalemler.filter((k) => k.p != null).reduce((t, k) => t + k.p, 0);
+  const bilinmeyen = kalemler.filter((k) => k.p == null);
+  // Ayrıntısı panele gelmeyen sevkiyatlarda tek hava kalemi kalan puandan bulunur.
+  if (bilinmeyen.length === 1 && r.risk_puani < 100) bilinmeyen[0].p = r.risk_puani - bilinen;
+  if (kalemler.some((k) => k.p == null || k.p < 0)) return "";
+  const ham = kalemler.reduce((t, k) => t + k.p, 0);
+  if (Math.min(100, ham) !== r.risk_puani) return "";
+  const satir = kalemler.map((k) => `<span class="puan-kalem">${esc(nedenMetni(k.n)[0])} <b>+${k.p}</b></span>`).join('<span class="cok-soluk">+</span>');
+  return `<div class="puan-dokumu"><span class="etiket">Puan nasıl oluştu</span><span>${satir}
+    <span class="cok-soluk">=</span> <b>${r.risk_puani}</b>${ham > 100 ? ` <span class="cok-soluk">(toplam ${ham}, en fazla 100)</span>` : ""}</span></div>`;
+}
+
 // ------------------------------------------------------------ başlangıç
 async function baslat() {
   try {
@@ -848,6 +907,7 @@ async function gSonuclar(kosu) {
           <input class="girdi ara" id="rfAra" placeholder="Sevkiyat no veya şehir ara…" value="${esc(RF.ara)}">
           <select class="girdi" id="rfSeviye"><option value="">Riskli (≥ 60)</option><option value="kritik" ${RF.seviye === "kritik" ? "selected" : ""}>Yalnız kritik (≥ 80)</option><option value="esik" ${RF.seviye === "esik" ? "selected" : ""}>Müşteri bildirimi gerekenler (≥ ${a3?.denetim_ozeti?.kritik_esik_puani ?? 65})</option><option value="tum" ${RF.seviye === "tum" ? "selected" : ""}>Tüm sevkiyatlar</option></select>
         </div>
+        ${puanRehberi()}
         <div id="riskListe"></div>
       </div>
       <div class="yigin">
@@ -879,6 +939,7 @@ async function gSonuclar(kosu) {
           <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b class="mono">${esc(r.sevkiyat_id)}</b><b>${rotaMetin(r.rota)}</b><span class="cok-soluk">${LIN.tarih(r.tarih)}${r.tasima_modu && r.tasima_modu !== "kara" ? ` · ${esc(eskiModAd(r.tasima_modu))} (eski analiz)` : ""}</span>
             ${kritikIdler.has(r.sevkiyat_id) ? '<span class="rozet kirmizi">Müşteri bildirimi</span>' : ""}</div>
           ${planTahmin(r)}
+          ${puanDokumu(r, det)}
           ${analizAyrintisi(r, det)}
           <div class="neden-liste">${r.risk_nedenleri.map((n) => rozet(nedenMetni(n))).join("")}</div>
           ${kaynaklar.length ? `<div style="margin-top:8px;display:flex;gap:12px;flex-wrap:wrap">${[...new Map(kaynaklar.map((k) => [k.kaynak_url + k.detay, k])).values()].slice(0, 4).map((k) => `<a class="kaynak-link" href="${esc(k.kaynak_url)}" target="_blank" rel="noopener noreferrer">↗ ${esc(k.kaynak)}: ${esc(k.detay)}</a>`).join("")}</div>` : ""}
