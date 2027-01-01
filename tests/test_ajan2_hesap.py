@@ -379,6 +379,84 @@ class KapaliYolTestleri(unittest.TestCase):
                 self.assertIs(h.yol_konumu_bul(satir["yol"], self.TABLO, norm), satir)
 
 
+class AlternatifGuzergahTestleri(unittest.TestCase):
+    """#168: kapalı yolda sabit 12 saat yerine alternatif yolun gerçek farkı."""
+
+    YOLLAR = [
+        {"yol": "A", "anahtarlar": [frozenset({"kapaligecit"})], "noktalar": [(39.0, 30.5)]},
+        {"yol": "B", "anahtarlar": [frozenset({"ikincigecit"})], "noktalar": [(39.5, 30.5)]},
+    ]
+    NORMAL = guzergah("Ankara", "Adana", 490, 420, rota_cizgisi=[[39.0, 30.0], [39.0, 31.0]])
+    FIYATLAR = {"Ankara": 92.0, "Adana": 90.0}
+
+    def _alternatif(self, km=560, dk=480, enlem=39.5, **ek):
+        return guzergah("Ankara", "Adana", km, dk, **{"rota_cizgisi": [[enlem, 30.0], [enlem, 31.0]], **ek})
+
+    def _sonuc(self, alternatifler, yollar=(("KAPALIGECIT", "kapali"),), **sefer):
+        kgm = [{"guzergah": y, "durum": d, "kaynak_url": URL, "erisim_tarihi": BUGUN.isoformat()} for y, d in yollar]
+        p = paket(kgm=kgm, fiyatlar=self.FIYATLAR, hava_tahmini=acik_hava("Ankara", "Adana"),
+                  guzergah_sureleri=[self.NORMAL], alternatif_guzergahlar=alternatifler)
+        s = sevkiyat(**{"cikis": "Ankara", "varis": "Adana", **sefer})
+        return tek(p, s, yol_konumlari=self.YOLLAR, araclar=ARACLAR)
+
+    def test_ek_sure_iki_yolun_farkidir_puan_degismez(self):
+        r, eski = self._sonuc([self._alternatif()]), self._sonuc([])
+        self.assertEqual((r["ek_gecikme_saat"], r["sure_dokumu"]["gecikme_dk"]), (1.0, 60))
+        self.assertEqual((eski["ek_gecikme_saat"], r["risk_puani"]), (12.0, eski["risk_puani"]))
+        self.assertEqual(r["alternatif_guzergah"]["durum"], "kullanildi")
+        self.assertEqual((r["alternatif_guzergah"]["ek_mesafe_km"], r["alternatif_guzergah"]["ek_sure_dk"]), (70, 60))
+
+    def test_dokuz_saati_asan_alternatifte_dinlenme_de_eklenir(self):
+        r = self._sonuc([self._alternatif(dk=560)])
+        self.assertEqual(r["sure_dokumu"]["gecikme_dk"], 560 - 420 + 660)
+        self.assertEqual(r["sure_dokumu"]["toplam_dk"], 560 + 45 + 660 + 240)
+
+    def test_yakit_alternatif_mesafeyle_hesaplanir(self):
+        r, eski = self._sonuc([self._alternatif()]), self._sonuc([])
+        self.assertEqual((r["yakit"]["tuketim"]["mesafe_km"], eski["yakit"]["tuketim"]["mesafe_km"]), (560, 490))
+        self.assertAlmostEqual(
+            r["yakit"]["tuketim"]["yakit_litre"] / eski["yakit"]["tuketim"]["yakit_litre"], 560 / 490, places=3)
+        self.assertEqual(float(r["yakit_etkili_ucret_tl"]), 10000 + r["yakit"]["tuketim"]["ucrete_eklenen_tl"])
+
+    def test_alternatif_kullanilamazsa_12_saat_ve_neden_yazilir(self):
+        durumlar = {
+            "alternatif yok": [],
+            "rota çizgisi yok": [self._alternatif(rota_cizgisi=None)],
+            "km'den yakın": [self._alternatif(enlem=39.01)],
+        }
+        for neden, alternatifler in durumlar.items():
+            with self.subTest(neden=neden):
+                r = self._sonuc(alternatifler)
+                self.assertEqual((r["ek_gecikme_saat"], r["alternatif_guzergah"]["durum"]), (12.0, "bulunamadi"))
+                self.assertIn(neden, r["alternatif_guzergah"]["neden"])
+                self.assertEqual(r["yakit"]["tuketim"]["mesafe_km"], 490)
+
+    def test_alternatif_baska_kapali_yola_girmez_tek_serit_eklenir(self):
+        kapali = self._sonuc([self._alternatif()], (("KAPALIGECIT", "kapali"), ("IKINCIGECIT", "kapali")))
+        self.assertEqual(kapali["ek_gecikme_saat"], 12.0)
+        serit = self._sonuc([self._alternatif()], (("KAPALIGECIT", "kapali"), ("IKINCIGECIT", "tek_serit")))
+        self.assertEqual(serit["ek_gecikme_saat"], 5.0)
+
+    def test_en_kisa_uygun_alternatif_secilir_ve_sure_eksiye_dusmez(self):
+        r = self._sonuc([self._alternatif(dk=500), self._alternatif(dk=450), self._alternatif(dk=430, enlem=39.0)])
+        self.assertEqual(r["alternatif_guzergah"]["surus_dk"], 450)
+        self.assertEqual(self._sonuc([self._alternatif(dk=400)])["ek_gecikme_saat"], 0.0)
+
+    def test_ters_yon_ve_yalniz_bultenin_gunu(self):
+        ters = self._sonuc([self._alternatif()], cikis="Adana", varis="Ankara")
+        self.assertEqual(ters["ek_gecikme_saat"], 1.0)
+        for r in (self._sonuc([self._alternatif()], gun=BUGUN + timedelta(days=1)),
+                  self._sonuc([self._alternatif()], yollar=())):
+            self.assertEqual(r["ek_gecikme_saat"], 0.0)
+            self.assertNotIn("alternatif_guzergah", r)
+
+    def test_eksik_alanli_alternatif_reddedilir(self):
+        bozuk = self._alternatif()
+        del bozuk["surus_dk"]
+        with self.assertRaises(ajan2_risk.GeriGonderimHatasi):
+            ajan2_risk._ek_bolumleri_dogrula({"alternatif_guzergahlar": [bozuk]})
+
+
 class FeribotKaraTestleri(unittest.TestCase):
     """#143: rota çizgileri Issue'daki yöntemle Valhalla'dan alınıp seyreltildi; ücretler Issue'daki tarifedir."""
 

@@ -90,6 +90,11 @@ def mola_ve_dinlenme(surus_dk):
     return mola, dinlenme
 
 
+def yolda_gecen_dk(surus_dk):
+    """Sürüş + zorunlu mola + günlük dinlenme (#168: iki güzergâh bu toplamla karşılaştırılır)."""
+    return int(round(float(surus_dk))) + sum(mola_ve_dinlenme(surus_dk))
+
+
 def guzergah_bul(guzergahlar, cikis, varis, normallestir):
     """Ajan 1'in güzergâh kayıtlarından rotayı bulur. Dönüş: (kayıt, ters_yon_mu)."""
     aranan = (normallestir(cikis), normallestir(varis))
