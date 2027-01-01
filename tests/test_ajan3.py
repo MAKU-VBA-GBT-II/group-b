@@ -953,6 +953,153 @@ class TestAjan3V2BagimsizDenetim(unittest.TestCase):
             )
         self.assertEqual(ctx4.exception.hata_kodu, "ERR_RECOMPUTE_MISMATCH")
 
+    def test_39_168_alternatif_guzergah_bagimsiz_denetim_ve_musteri_mesaji(self):
+        """#168: Alternatif rota >5 km uzaklık, ek süre/dinlenme, yakıt mesafesi ve yeni varış saati bağımsız doğrulanır."""
+        araclar = [
+            {"arac_tipi": "kamyon", "bos_agirlik_kg": 8000.0, "kapasite_kg": 10000.0,
+             "bos_tuketim_l100km": 20.0, "dolu_tuketim_l100km": 28.0, "aks_sayisi": 2},
+        ]
+        yol_konumlari = [
+            {"yol": "A", "anahtarlar": [frozenset({"kapaligecit"})], "noktalar": [(39.0, 30.5)]},
+            {"yol": "B", "anahtarlar": [frozenset({"ikincigecit"})], "noktalar": [(39.5, 30.5)]},
+        ]
+        normal_rota = {
+            "cikis": "Ankara", "varis": "Adana", "mesafe_km": 490.0, "surus_dk": 420,
+            "rota_cizgisi": [[39.0, 30.0], [39.0, 31.0]],
+            "kaynak_url": "https://valhalla1.openstreetmap.de/route", "erisim_tarihi": "2026-12-24",
+        }
+        alt_uygun = {
+            "cikis": "Ankara", "varis": "Adana", "mesafe_km": 560.0, "surus_dk": 480,
+            "rota_cizgisi": [[39.5, 30.0], [39.5, 31.0]],
+            "kaynak_url": "https://valhalla1.openstreetmap.de/route", "erisim_tarihi": "2026-12-24",
+        }
+        ajan1 = {
+            "mesaj_id": "MSG-G3-20261224-A1-168",
+            "uretim_zamani": "2026-12-24T09:00:00Z",
+            "kaynak_ajan": "Ajan_1_WebToplayici",
+            "hedef_ajan": "Ajan_2_RiskAnaliz",
+            "durum": "onay",
+            "veri": {
+                "mgm_uyarilari": [{"il": "Adana", "seviye": "turuncu", "tur": "firtina_bugun",
+                                   "kaynak_url": "https://www.mgm.gov.tr/Meteouyari/turkiye.aspx?Gun=1",
+                                   "erisim_tarihi": "2026-12-24"}],
+                "kgm_yol_durumu": [{"guzergah": "KAPALIGECIT", "durum": "kapali",
+                                    "kaynak_url": "https://yol.kgm.gov.tr/KGMBL/Root/KGMBL.aspx",
+                                    "erisim_tarihi": "2026-12-24"}],
+                "akaryakit_fiyatlari": [
+                    {"il": "Ankara", "urun": "motorin", "fiyat_tl": 92.0, "birim": "TL/LT",
+                     "kaynak_url": "https://www.petrolofisi.com.tr/akaryakit-fiyatlari", "erisim_tarihi": "2026-12-24"},
+                    {"il": "Adana", "urun": "motorin", "fiyat_tl": 90.0, "birim": "TL/LT",
+                     "kaynak_url": "https://www.petrolofisi.com.tr/akaryakit-fiyatlari", "erisim_tarihi": "2026-12-24"},
+                ],
+                "guzergah_sureleri": [normal_rota],
+                "alternatif_guzergahlar": [alt_uygun],
+                "hava_tahmini": [
+                    {"il": il, "tarih": gun, "yagis_mm": 0.0, "kar_cm": 0.0,
+                     "ruzgar_hamle_kmh": 15.0, "en_dusuk_sicaklik_c": 10.0,
+                     "kaynak_url": "https://api.open-meteo.com/v1/forecast", "erisim_tarihi": "2026-12-24"}
+                    for il in ("Ankara", "Adana") for gun in ("2026-12-24", "2026-12-25")
+                ],
+            },
+        }
+        sevkiyatlar = [
+            {"sevkiyat_id": "SVK-ALT-0001", "tarih": "2026-12-24", "cikis_sehri": "Ankara", "varis_sehri": "Adana",
+             "tasima_modu": "kara", "agirlik_kg": "5000", "mesafe_km": "490", "ucret_tl": "10000.00",
+             "teslim_suresi_saat": "7.0", "durum": "zamaninda", "arac_tipi": "kamyon"},
+        ]
+
+        # Bağımsız hesap: turuncu MGM (+50) + kapalı yol (+35) + pahalı yakıt (+5) = 90 puan;
+        # alternatif 480 dk - normal 420 dk = +60 dk (+1.0 saat); yakıt mesafesi 560 km.
+        hesap, ozet = ajan3_denetim.bagimsiz_risk_hesapla(
+            ajan1, sevkiyatlar, hesap_surumu="v2", analiz_gunu=date(2026, 12, 24),
+            araclar=araclar, yol_konumlari=yol_konumlari,
+        )
+        r = hesap["SVK-ALT-0001"]
+        self.assertEqual(r["risk_puani"], 90)
+        self.assertEqual(r["ek_gecikme_saat"], 1.0)
+        self.assertEqual(r["sure_dokumu"]["gecikme_dk"], 60)
+        self.assertEqual(r["sure_dokumu"]["tahmini_varis"], "2026-12-24T20:45")
+        self.assertEqual(r["yakit"]["tuketim"]["mesafe_km"], 560.0)
+        self.assertEqual(r["alternatif_guzergah"]["durum"], "kullanildi")
+        self.assertEqual(r["alternatif_guzergah"]["ek_mesafe_km"], 70.0)
+        self.assertEqual(r["alternatif_guzergah"]["ek_sure_dk"], 60)
+
+        # Uyumlu Ajan 2 paketi onaylanmalı
+        ajan2_paket = {
+            "mesaj_id": "MSG-G3-20261224-A2-168", "uretim_zamani": "2026-12-24T09:30:00Z",
+            "kaynak_ajan": "Ajan_2_RiskAnaliz", "hedef_ajan": "Ajan_3_Denetim",
+            "referans_mesaj_id": ajan1["mesaj_id"], "durum": "onay",
+            "kaynaklar": [
+                {"kaynak": "KGM", "kaynak_url": "https://yol.kgm.gov.tr/KGMBL/Root/KGMBL.aspx", "erisim_tarihi": "2026-12-24"},
+            ],
+            "ozet": ozet,
+            "yuksek_riskli_sevkiyatlar": [{
+                "sevkiyat_id": "SVK-ALT-0001", "tarih": "2026-12-24", "rota": "Ankara -> Adana",
+                "tasima_modu": "kara", "durum": "zamaninda",
+                "baz_ucret_tl": "10000.00", "yakit_etkili_ucret_tl": f"{r['yakit_etkili_ucret_tl']:.2f}",
+                "risk_puani": r["risk_puani"], "risk_seviyesi": "kritik",
+                "ek_gecikme_saat": r["ek_gecikme_saat"],
+                "tahmini_teslim_suresi_saat": f"{r['tahmini_teslim_suresi_saat']:.1f}",
+                "sure_dokumu": r["sure_dokumu"], "hava": r["hava"], "yakit": r["yakit"],
+                "alternatif_guzergah": {**r["alternatif_guzergah"], "kaynak_url": alt_uygun["kaynak_url"], "erisim_tarihi": "2026-12-24"},
+                "risk_nedenleri": ["kgm_kapali_KAPALIGECIT", "mgm_turuncu_Adana", "yuksek_akaryakit_maliyeti"],
+                "dayanak_kaynaklar": [
+                    {"kaynak": "KGM", "detay": "KAPALIGECIT kapali",
+                     "kaynak_url": "https://yol.kgm.gov.tr/KGMBL/Root/KGMBL.aspx", "erisim_tarihi": "2026-12-24"},
+                ],
+            }],
+        }
+        sonuc = ajan3_denetim.bagimsiz_yeniden_denetle(
+            ajan2_paket, ajan1, sevkiyatlar, analiz_gunu=date(2026, 12, 24),
+            araclar=araclar, yol_konumlari=yol_konumlari,
+        )
+        self.assertEqual(sonuc["uyusmazlik_sayisi"], 0)
+
+        # Müşteri mesajında yeni tahmini varış saati ve alternatif güzergâh bilgisi yer almalı (iç maliyet sızmamalı)
+        mesaj = ajan3_denetim.musteri_mesaji_hazirla(ajan2_paket["yuksek_riskli_sevkiyatlar"][0])["musteri_mesaji_metni"]
+        self.assertIn("alternatif güzergâh", mesaj)
+        self.assertIn("yeni tahmini varış: 2026-12-24T20:45", mesaj)
+        self.assertNotIn("motorin", mesaj.lower())
+
+        # Hata 1: Ajan 2 sabit 12 saat bırakıp alternatif_guzergah'ı silerse -> red
+        bozuk_sil = copy.deepcopy(ajan2_paket)
+        del bozuk_sil["yuksek_riskli_sevkiyatlar"][0]["alternatif_guzergah"]
+        with self.assertRaises(ajan3_denetim.GeriGonderimHatasi) as c1:
+            ajan3_denetim.bagimsiz_yeniden_denetle(
+                bozuk_sil, ajan1, sevkiyatlar, analiz_gunu=date(2026, 12, 24),
+                araclar=araclar, yol_konumlari=yol_konumlari,
+            )
+        self.assertEqual(c1.exception.hata_kodu, "ERR_RECOMPUTE_MISMATCH")
+
+        # Hata 2: Yakıt hâlâ eski 490 km ile hesaplanmışsa -> red
+        bozuk_yakit = copy.deepcopy(ajan2_paket)
+        bozuk_yakit["yuksek_riskli_sevkiyatlar"][0]["yakit"]["tuketim"]["mesafe_km"] = 490.0
+        with self.assertRaises(ajan3_denetim.GeriGonderimHatasi) as c2:
+            ajan3_denetim.bagimsiz_yeniden_denetle(
+                bozuk_yakit, ajan1, sevkiyatlar, analiz_gunu=date(2026, 12, 24),
+                araclar=araclar, yol_konumlari=yol_konumlari,
+            )
+        self.assertEqual(c2.exception.hata_kodu, "ERR_RECOMPUTE_MISMATCH")
+
+        # Hata 3: Alternatif kapalı yola <=5 km yakından geçiyorsa Ajan 2 "kullanildi" diyemez -> red
+        ajan1_yakin = copy.deepcopy(ajan1)
+        ajan1_yakin["veri"]["alternatif_guzergahlar"][0]["rota_cizgisi"] = [[39.01, 30.0], [39.01, 31.0]]
+        with self.assertRaises(ajan3_denetim.GeriGonderimHatasi) as c3:
+            ajan3_denetim.bagimsiz_yeniden_denetle(
+                ajan2_paket, ajan1_yakin, sevkiyatlar, analiz_gunu=date(2026, 12, 24),
+                araclar=araclar, yol_konumlari=yol_konumlari,
+            )
+        self.assertEqual(c3.exception.hata_kodu, "ERR_RECOMPUTE_MISMATCH")
+
+        # Hata 4: 9 saati aşan alternatifte 11 saat günlük dinlenme de eklenmeli (560 - 420 + 660 = 800 dk)
+        ajan1_uzun = copy.deepcopy(ajan1)
+        ajan1_uzun["veri"]["alternatif_guzergahlar"][0]["surus_dk"] = 560
+        hesap_uzun, _ = ajan3_denetim.bagimsiz_risk_hesapla(
+            ajan1_uzun, sevkiyatlar, hesap_surumu="v2", analiz_gunu=date(2026, 12, 24),
+            araclar=araclar, yol_konumlari=yol_konumlari,
+        )
+        self.assertEqual(hesap_uzun["SVK-ALT-0001"]["sure_dokumu"]["gecikme_dk"], 560 - 420 + 660)
+
 
 if __name__ == "__main__":
     unittest.main()
