@@ -1378,6 +1378,7 @@ def bagimsiz_yeniden_denetle(
             a2_alt = sev.get("alternatif_guzergah")
             a3_alt = beklenen.get("alternatif_guzergah")
             if isinstance(a3_alt, dict):
+                a3_kapali = sorted(metin_normallestir(y) for y in (a3_alt.get("kapali_yollar") or []))
                 if a3_alt.get("durum") == "kullanildi":
                     if not isinstance(a2_alt, dict):
                         sorunlar.append(f"{sid} alternatif_guzergah: bağımsız hesapta kullanildi, Ajan 2 paketinde eksik")
@@ -1394,18 +1395,40 @@ def bagimsiz_yeniden_denetle(
                             ("surus_dk", SURE_DK_TOLERANSI),
                             ("ek_sure_dk", SURE_DK_TOLERANSI),
                         ):
-                            if a_alan in a2_alt and abs(float(a2_alt[a_alan]) - float(a3_alt[a_alan])) > tol:
+                            if a_alan not in a2_alt or a2_alt[a_alan] is None:
+                                sorunlar.append(
+                                    f"{sid} alternatif_guzergah.{a_alan}: Ajan 2 paketinde eksik, "
+                                    f"bağımsız hesap {a3_alt[a_alan]}"
+                                )
+                                alanlar.append(f"yuksek_riskli_sevkiyatlar[{idx}].alternatif_guzergah.{a_alan}")
+                            elif abs(float(a2_alt[a_alan]) - float(a3_alt[a_alan])) > tol:
                                 sorunlar.append(
                                     f"{sid} alternatif_guzergah.{a_alan}: Ajan 2 {a2_alt[a_alan]}, "
                                     f"bağımsız hesap {a3_alt[a_alan]}"
                                 )
                                 alanlar.append(f"yuksek_riskli_sevkiyatlar[{idx}].alternatif_guzergah.{a_alan}")
-                elif isinstance(a2_alt, dict) and a2_alt.get("durum") != "bulunamadi":
-                    sorunlar.append(
-                        f"{sid} alternatif_guzergah.durum: Ajan 2 {a2_alt.get('durum')}, "
-                        f"bağımsız hesap bulunamadi (kapalı yoldan >5 km uzak geçerli alternatif yok)"
-                    )
-                    alanlar.append(f"yuksek_riskli_sevkiyatlar[{idx}].alternatif_guzergah.durum")
+                        a2_kapali = sorted(metin_normallestir(y) for y in (a2_alt.get("kapali_yollar") or []))
+                        if a2_kapali != a3_kapali:
+                            sorunlar.append(
+                                f"{sid} alternatif_guzergah.kapali_yollar: Ajan 2 {a2_alt.get('kapali_yollar')}, "
+                                f"bağımsız hesap {a3_alt.get('kapali_yollar')}"
+                            )
+                            alanlar.append(f"yuksek_riskli_sevkiyatlar[{idx}].alternatif_guzergah.kapali_yollar")
+                elif isinstance(a2_alt, dict):
+                    if a2_alt.get("durum") != "bulunamadi":
+                        sorunlar.append(
+                            f"{sid} alternatif_guzergah.durum: Ajan 2 {a2_alt.get('durum')}, "
+                            f"bağımsız hesap bulunamadi (kapalı yoldan >5 km uzak geçerli alternatif yok)"
+                        )
+                        alanlar.append(f"yuksek_riskli_sevkiyatlar[{idx}].alternatif_guzergah.durum")
+                    else:
+                        a2_kapali = sorted(metin_normallestir(y) for y in (a2_alt.get("kapali_yollar") or []))
+                        if a2_kapali != a3_kapali:
+                            sorunlar.append(
+                                f"{sid} alternatif_guzergah.kapali_yollar: Ajan 2 {a2_alt.get('kapali_yollar')}, "
+                                f"bağımsız hesap {a3_alt.get('kapali_yollar')}"
+                            )
+                            alanlar.append(f"yuksek_riskli_sevkiyatlar[{idx}].alternatif_guzergah.kapali_yollar")
             elif isinstance(a2_alt, dict):
                 sorunlar.append(f"{sid} alternatif_guzergah: kapalı yol yokken Ajan 2 alternatif bildirdi")
                 alanlar.append(f"yuksek_riskli_sevkiyatlar[{idx}].alternatif_guzergah")
