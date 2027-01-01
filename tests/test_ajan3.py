@@ -1100,6 +1100,28 @@ class TestAjan3V2BagimsizDenetim(unittest.TestCase):
         )
         self.assertEqual(hesap_uzun["SVK-ALT-0001"]["sure_dokumu"]["gecikme_dk"], 560 - 420 + 660)
 
+        # PR #170 inceleme notu: mesafe_km / ek_mesafe_km / surus_dk / ek_sure_dk silinirse -> red
+        for silinecek in ("mesafe_km", "ek_mesafe_km", "surus_dk", "ek_sure_dk"):
+            with self.subTest(silinecek=silinecek):
+                eksik_alan = copy.deepcopy(ajan2_paket)
+                del eksik_alan["yuksek_riskli_sevkiyatlar"][0]["alternatif_guzergah"][silinecek]
+                with self.assertRaises(ajan3_denetim.GeriGonderimHatasi) as c_eksik:
+                    ajan3_denetim.bagimsiz_yeniden_denetle(
+                        eksik_alan, ajan1, sevkiyatlar, analiz_gunu=date(2026, 12, 24),
+                        araclar=araclar, yol_konumlari=yol_konumlari,
+                    )
+                self.assertEqual(c_eksik.exception.hata_kodu, "ERR_RECOMPUTE_MISMATCH")
+
+        # PR #170 inceleme notu: kapali_yollar silinirse veya değiştirilirse -> red
+        bozuk_kapali = copy.deepcopy(ajan2_paket)
+        bozuk_kapali["yuksek_riskli_sevkiyatlar"][0]["alternatif_guzergah"]["kapali_yollar"] = ["BASKA_YOL"]
+        with self.assertRaises(ajan3_denetim.GeriGonderimHatasi) as c_kapali:
+            ajan3_denetim.bagimsiz_yeniden_denetle(
+                bozuk_kapali, ajan1, sevkiyatlar, analiz_gunu=date(2026, 12, 24),
+                araclar=araclar, yol_konumlari=yol_konumlari,
+            )
+        self.assertEqual(c_kapali.exception.hata_kodu, "ERR_RECOMPUTE_MISMATCH")
+
 
 if __name__ == "__main__":
     unittest.main()
