@@ -105,8 +105,13 @@ function puanDokumu(r, det) {
   if (!kalemler.length) return "";
   const bilinen = kalemler.filter((k) => k.p != null).reduce((t, k) => t + k.p, 0);
   const bilinmeyen = kalemler.filter((k) => k.p == null);
-  // Ayrıntısı panele gelmeyen sevkiyatlarda tek hava kalemi kalan puandan bulunur.
-  if (bilinmeyen.length === 1 && r.risk_puani < 100) bilinmeyen[0].p = r.risk_puani - bilinen;
+  // Ayrıntısı panele gelmeyen sevkiyatlarda tek hava kalemi kalan puandan bulunur. Kalan puan
+  // o olayın tablodaki değerlerinden biri değilse (sabitler değişmiş olabilir) döküm gösterilmez.
+  if (bilinmeyen.length === 1 && r.risk_puani < 100) {
+    const kalan = r.risk_puani - bilinen;
+    const tur = bilinmeyen[0].n.match(/^tahmin_([a-z]+)_/)?.[1];
+    if (Object.values(PUAN.hava[tur] || {}).includes(kalan)) bilinmeyen[0].p = kalan;
+  }
   if (kalemler.some((k) => k.p == null || k.p < 0)) return "";
   const ham = kalemler.reduce((t, k) => t + k.p, 0);
   if (Math.min(100, ham) !== r.risk_puani) return "";
