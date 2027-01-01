@@ -94,6 +94,7 @@ Bu bölümler yoksa paket geçerliliğini korur; varsa Ajan 2 bunları doğrular
 - `yol_verisi_durumu`: yalnız KGM alınamadığında ya da `--kgm-atla` ile bilerek toplanmadığında `"alinamadi"`; bu durumda `kgm_yol_durumu` boş ya da yoktur. "Kapalı yol yok" için alan yazılmaz, liste boş bırakılır.
 - `guzergah_sureleri[]`: yalnız **net sürüş** dakikası; mola ve dinlenmeyi Ajan 2 ekler. `iller` isteğe bağlıdır, yoksa `data/guzergah_illeri.csv` kullanılır. `rota_cizgisi` (#141, isteğe bağlı): sırayla `[enlem, boylam]` noktaları, yaklaşık 1 km aralıkla; kapalı yol kontrolü için gereklidir.
 - `feribot_guzergahlari[]` (#143, isteğe bağlı): yalnız İstanbul güzergâhları. `mesafe_km` ve `surus_dk` iki kara parçasının toplamıdır; `sure_dk` = `surus_dk` + `gecis_dk` (34). Bekleme, mola ve ücret dahil değildir.
+- `alternatif_guzergahlar[]` (#168, isteğe bağlı): kapalı yoldan geçmeyen ikinci rota. Alanları `guzergah_sureleri[]` ile aynıdır (`cikis`, `varis`, `mesafe_km`, `surus_dk`, `rota_cizgisi`, `kaynak_url`, `erisim_tarihi`); ters yön için de kullanılır. `rota_cizgisi` yoksa Ajan 2 alternatifi kullanmaz. Alternatif bulunamayan güzergâh için kayıt yazılmaz.
 - `hava_tahmini[]`: il ve gün başına bir kayıt; dört ölçüm de zorunludur (yoksa `0` değil, kayıt hiç yazılmaz).
 
 ---
@@ -169,6 +170,9 @@ Ajan 2 (Risk Analiz Motoru), Ajan 1 dış verilerini şirket içi sentetik sevki
 - `sure_dokumu` (#133): `yontem` (`harita`|`planlanan_sure`), `surus_dk`, `mola_dk`, `dinlenme_dk`, `yukleme_bosaltma_dk`, `gecikme_dk`, `toplam_dk`, `tahmini_varis`, `aciklama`. `tahmini_teslim_suresi_saat` = `toplam_dk ÷ 60`.
 - Yalnız `--hesap v2` ile: `hava` (`dayanak`, `guven`, `cikis_gunu`, `varis_gunu`, `eksik_tahminler`), `yakit` (`normal_fiyat_tl`, `iller[]`, `en_ucuz`, `en_pahali`, `fiyat_tarihi`, `tuketim`), `ozet.hesap_surumu`, `ozet.reddedilen_sevkiyat`, `ozet.reddedilenler`. `yol_kontrolu` (#141: `yontem` `rota_cizgisi`|`rota_cizgisi_yok`, `esik_km`, `hesaplanamayan[]`) ve `ozet.etkisi_hesaplanamayan_yollar[]` (`guzergah`, `neden`; raporda gösterilmelidir). `ozet.toplam_sevkiyat` reddedilen kayıtları içermez. Kurallar: `skills/ajan2-isleme/SKILL.md`.
 
+- `alternatif_guzergah` (#168, yalnız v2 ve kapalı yoldan geçen seferler; CSV'de aynı adlı sütunda `aciklama` yazar):
+  - `durum: "kullanildi"`: `kapali_yollar[]`, `mesafe_km`, `surus_dk`, `ek_mesafe_km`, `ek_sure_dk`, `kaynak_url`, `erisim_tarihi`, `aciklama`. `ek_gecikme_saat` = `ek_sure_dk ÷ 60`; `yakit.tuketim` alternatif mesafeyle hesaplanır.
+  - `durum: "bulunamadi"`: `kapali_yollar[]`, `neden`, `aciklama`. Sabit 12 saat kuralı geçerlidir.
 - `gecis_karsilastirma` (#143, yalnız v2 ve bir ucu İstanbul olan karayolu seferleri; şirket içidir, müşteri mesajına konmaz):
   - `kara` / `feribot`: `mesafe_km`, `yakit_litre`, `yakit_tl`, `gecis_ucreti_tl`, `gecisler[]`, `toplam_tl`, `sure_dk` (sürüş + feribotta 34 dk geçiş; bekleme, mola ve dinlenme hariç).
   - `kar_farki_tl` = kara − feribot toplamı, `sure_farki_dk` = feribot − kara süresi, `oneri` (`kara`|`feribot`; eşitlikte `kara`), `oneri_aciklamasi`, `arac_sinifi`, `ucret_tarihi`, `ucret_kaynaklari[]`.

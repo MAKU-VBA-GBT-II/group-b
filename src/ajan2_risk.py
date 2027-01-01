@@ -300,6 +300,7 @@ YOL_VERISI_ALINAMADI = "alinamadi"
 EK_BOLUMLER = {
     "guzergah_sureleri": (("cikis", "varis"), ("mesafe_km", "surus_dk"), ("erisim_tarihi",)),
     "feribot_guzergahlari": (("cikis", "varis"), ("mesafe_km", "surus_dk"), ("erisim_tarihi",)),
+    "alternatif_guzergahlar": (("cikis", "varis"), ("mesafe_km", "surus_dk"), ("erisim_tarihi",)),
     "hava_tahmini": (
         ("il",),
         ("yagis_mm", "kar_cm", "ruzgar_hamle_kmh", "en_dusuk_sicaklik_c"),
@@ -308,7 +309,7 @@ EK_BOLUMLER = {
 }
 
 
-GUZERGAH_BOLUMLERI = ("guzergah_sureleri", "feribot_guzergahlari")
+GUZERGAH_BOLUMLERI = ("guzergah_sureleri", "feribot_guzergahlari", "alternatif_guzergahlar")
 
 
 def _ek_bolumleri_dogrula(veri):
@@ -383,6 +384,69 @@ def _kapali_yollar_v2(kgm_yollari, guzergah):
             if onceki is None or _kgm_etkisi(kayit)["risk"] > _kgm_etkisi(onceki)["risk"]:
                 yol_basina[yol] = kayit
     return etkileyen, list(yol_basina.values()), bilgi
+
+
+def _alternatif_guzergah_v2(alternatifler, cikis, varis, guzergah, sayilanlar, kgm_yollari):
+    """
+    Kapalı yol için alternatif güzergâh (#168). Kapalı yol yoksa (None, None) döner.
+    Ajan 1'in verdiği alternatif, bültendeki başka bir kapalı yola yaklaşıyorsa kullanılmaz;
+    uygun olanların en kısa süreni seçilir. Ek süre = iki yolun (sürüş + mola + dinlenme)
+    farkı + alternatifin üstündeki tek şerit gibi engellerin gecikmesi.
+    Dönüş: (ek gecikme saati veya None, çıktıya yazılacak özet).
+    """
+    kapali_mi = lambda k: metin_normallestir(k.get("durum", "")) == "kapali"  # noqa: E731
+    kapalilar = [k["guzergah"] for k in sayilanlar if kapali_mi(k)]
+    if not kapalilar:
+        return None, None
+
+    def bulunamadi(neden):
+        saat = sum(_kgm_etkisi(k)["gecikme_saat"] for k in sayilanlar)
+        return None, {
+            "durum": "bulunamadi",
+            "kapali_yollar": kapalilar,
+            "neden": neden,
+            "aciklama": f"Alternatif güzergâh kullanılamadı: {neden} Sabit gecikme varsayımı uygulandı (+{saat:g} saat).",
+        }
+
+    if guzergah.get("feribot_gecis_dk"):
+        return bulunamadi("Sefer feribotlu planlandı; feribotlu yol için alternatif hesaplanmıyor.")
+    uclar = {metin_normallestir(cikis), metin_normallestir(varis)}
+    adaylar = [
+        a for a in alternatifler or [] if {metin_normallestir(a["cikis"]), metin_normallestir(a["varis"])} == uclar
+    ]
+    if not adaylar:
+        return bulunamadi("Ajan 1 paketinde bu güzergâh için alternatif yok.")
+    cizgililer = [a for a in adaylar if a.get("rota_cizgisi")]
+    if not cizgililer:
+        return bulunamadi("Alternatifin rota çizgisi yok; kapalı yoldan kaçındığı doğrulanamadı.")
+    kapali_konumlar = [konum for k, konum in kgm_yollari if konum and kapali_mi(k)]
+    uygunlar = [
+        a for a in cizgililer
+        if all(hesap.kapali_yol_etkisi(y["noktalar"], a["rota_cizgisi"])[0] == "etkilenmez" for y in kapali_konumlar)
+    ]
+    if not uygunlar:
+        return bulunamadi(f"Alternatif de kapalı bir yola {hesap.YOL_YAKINLIK_KM:g} km'den yakın geçiyor.")
+
+    alternatif = min(uygunlar, key=lambda a: float(a["surus_dk"]))
+    yolda = [hesap.yolda_gecen_dk(g["surus_dk"]) for g in (alternatif, guzergah)]
+    engeller = _kapali_yollar_v2(kgm_yollari, alternatif)[1]
+    ek_dk = max(0, yolda[0] - yolda[1]) + sum(_kgm_etkisi(k)["gecikme_saat"] * 60 for k in engeller)
+    mesafe = float(alternatif["mesafe_km"])
+    ek_km = round(mesafe - float(guzergah["mesafe_km"]), 1)
+    return ek_dk / 60, {
+        "durum": "kullanildi",
+        "kapali_yollar": kapalilar,
+        "mesafe_km": mesafe,
+        "surus_dk": int(round(float(alternatif["surus_dk"]))),
+        "ek_mesafe_km": ek_km,
+        "ek_sure_dk": int(round(ek_dk)),
+        "kaynak_url": alternatif["kaynak_url"],
+        "erisim_tarihi": alternatif["erisim_tarihi"],
+        "aciklama": (
+            f"Kapalı yol yerine alternatif güzergâh: {ek_km:+g} km, +{hesap.dakika_metni(int(round(ek_dk)))} "
+            "(zorunlu mola ve dinlenme farkı dahil)."
+        ),
+    }
 
 
 def _kgm_etkilenen_sehirler(guzergah_metni):
@@ -753,13 +817,16 @@ def isle_risk_analizi(
         # binmez: rotanın her ucu için yalnızca en ağır kayıt puanlanır; iki ucu birden
         # etkileyen tek kayıt bir kez sayılır. Eşleşen tüm kayıtlar dayanak olarak kalır.
         # v2 şehir eşleşmesi yerine rota çizgisine uzaklığı kullanır (#141).
-        yol_kontrolu = None
+        yol_kontrolu = alternatif_bilgisi = alternatif_gecikme = None
         if mod == "kara" and uyari_uygula and yol_gecerli:
             if v2:
                 rota_anahtari = (cikis_norm, varis_norm, bool((guzergah or {}).get("feribot_gecis_dk")))
                 if rota_anahtari not in yol_onbellegi:
                     yol_onbellegi[rota_anahtari] = _kapali_yollar_v2(kgm_yollari, guzergah)
                 eslesenler, sayilanlar, yol_kontrolu = yol_onbellegi[rota_anahtari]
+                alternatif_gecikme, alternatif_bilgisi = _alternatif_guzergah_v2(
+                    veri.get("alternatif_guzergahlar"), cikis, varis, guzergah, sayilanlar, kgm_yollari
+                )
             else:
                 eslesenler = [
                     k for k, etkilenen_normlar in kgm_kayitlari
@@ -778,6 +845,15 @@ def isle_risk_analizi(
                 risk_puani += etki["risk"]
                 ek_gecikme += etki["gecikme_saat"]
                 nedenler.append(f"kgm_{yol_durumu}_{k['guzergah']}")
+            if alternatif_gecikme is not None:
+                # #168: Puan değişmez; sabit 12 saat yerine alternatif yolun farkı yazılır. Yakıt
+                # alternatifin mesafesiyle hesaplanır, fiyat ortalaması asıl güzergâhtan kalır.
+                ek_gecikme = alternatif_gecikme
+                yakit_bilgisi, _, eklenen, _ = _yakit_hesabi_v2(
+                    s, veri, {**guzergah, "mesafe_km": alternatif_bilgisi["mesafe_km"]},
+                    guzergah_illeri or {}, araclar or [], analiz_gunu, genel_erisim,
+                )
+                guncel_ucret = round(baz_ucret + eklenen, 2)
             for k in eslesenler:
                 yol_durumu = metin_normallestir(k.get("durum", ""))
                 puanlandi = any(k is s for s in sayilanlar)
@@ -831,6 +907,8 @@ def isle_risk_analizi(
             sonuc["gecis_karsilastirma"] = gecis_bilgisi
         if yol_kontrolu:
             sonuc["yol_kontrolu"] = yol_kontrolu
+        if alternatif_bilgisi:
+            sonuc["alternatif_guzergah"] = alternatif_bilgisi
         sevkiyat_sonuclari.append(sonuc)
 
     aktifler = [r for r in sevkiyat_sonuclari if r["durum"] != "iptal"]
@@ -900,6 +978,7 @@ def _benzersiz_kaynaklar_cikar(ajan1_veri):
         ("akaryakit_fiyatlari", "AKARYAKIT"),
         ("hava_tahmini", "HAVA_TAHMINI"),
         ("guzergah_sureleri", "GUZERGAH"),
+        ("alternatif_guzergahlar", "GUZERGAH"),
     ):
         if bolum in EK_BOLUMLER and not ajan1_veri["veri"].get(bolum):
             continue
@@ -1011,6 +1090,7 @@ def teslim_paketi_hazirla(
         "tahmini_varis",
         "sure_aciklamasi",
         "gecis_onerisi",
+        "alternatif_guzergah",
     ]
     with cikti_csv_yolu.open("w", newline="", encoding="utf-8") as f:
         yazici = csv.DictWriter(f, fieldnames=csv_alanlari)
@@ -1042,6 +1122,7 @@ def teslim_paketi_hazirla(
                 )},
                 "sure_aciklamasi": sure.get("aciklama", ""),
                 "gecis_onerisi": (r.get("gecis_karsilastirma") or {}).get("oneri_aciklamasi", ""),
+                "alternatif_guzergah": (r.get("alternatif_guzergah") or {}).get("aciklama", ""),
             })
 
     return paket
